@@ -1,0 +1,228 @@
+/*
+ * Body.java
+ * Copyright 2025 Rob Spoor
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.github.robtimus.test.httpserver;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalLong;
+
+/**
+ * A representation of a request or response body.
+ *
+ * @author Rob Spoor
+ */
+@SuppressWarnings("nls")
+public final class Body {
+
+    private final byte[] content;
+    private final Optional<ContentType> contentType;
+    private final OptionalLong contentLength;
+    private final Optional<String> contentEncoding;
+    private final boolean chunked;
+
+    Body(byte[] content, Optional<ContentType> contentType, OptionalLong contentLength, Optional<String> contentEncoding, boolean chunked) {
+        this.content = content;
+        this.contentType = contentType;
+        this.contentLength = contentLength;
+        this.contentEncoding = contentEncoding;
+        this.chunked = chunked;
+    }
+
+    /**
+     * Returns the content.
+     *
+     * @return An input stream containing the content.
+     */
+    public InputStream content() {
+        return new ByteArrayInputStream(content);
+    }
+
+    /**
+     * Returns the content type.
+     *
+     * @return An {@link Optional} describing the content type, or {@link Optional#empty()} if no content type is available.
+     */
+    public Optional<ContentType> contentType() {
+        return contentType;
+    }
+
+    /**
+     * Returns the content length.
+     *
+     * @return An {@link OptionalLong} describing the content length, or {@link OptionalLong#empty()} if no content length is available.
+     */
+    public OptionalLong contentLength() {
+        return contentLength;
+    }
+
+    /**
+     * Returns the content encoding.
+     *
+     * @return An {@link Optional} describing the content encoding, or {@link Optional#empty()} if no content encoding is available.
+     */
+    public Optional<String> contentEncoding() {
+        return contentEncoding;
+    }
+
+    /**
+     * Returns whether the transfer encoding should be set to {@code chunked}.
+     *
+     * @return {@code true} if the transfer encoding should be set to {@code chunked}, or {@code false} otherwise.
+     */
+    public boolean isChunked() {
+        return chunked;
+    }
+
+    /**
+     * Creates a new body with the same settings as this object but a different content length.
+     *
+     * @param contentLength The content length for the new body.
+     * @return The created body.
+     * @throws IllegalArgumentException If the given content length is negative.
+     */
+    public Body withContentLength(long contentLength) {
+        if (contentLength < 0) {
+            throw new IllegalArgumentException(contentLength + " < 0");
+        }
+        return new Body(content, contentType, OptionalLong.of(contentLength), contentEncoding, chunked);
+    }
+
+    /**
+     * Creates a new body with the same settings as this object but no content length.
+     *
+     * @return The created body.
+     */
+    public Body withoutContentLength() {
+        return new Body(content, contentType, OptionalLong.empty(), contentEncoding, chunked);
+    }
+
+    /**
+     * Creates a new body with the same settings as this object but a different content encoding.
+     *
+     * @param contentEncoding The content encoding for the new body.
+     * @return The created body.
+     * @throws NullPointerException If the given content encoding is {@code null}.
+     */
+    public Body withContentEncoding(String contentEncoding) {
+        return new Body(content, contentType, contentLength, Optional.of(contentEncoding), chunked);
+    }
+
+    /**
+     * Creates a new body with the same settings as this object but no content encoding.
+     *
+     * @return The created body.
+     */
+    public Body withoutContentEncoding() {
+        return new Body(content, contentType, contentLength, Optional.empty(), chunked);
+    }
+
+    /**
+     * Creates a new body with the same settings as this object but a different value for {@link #isChunked()}.
+     *
+     * @param chunked The value for {@link #isChunked()}.
+     * @return The created body.
+     */
+    public Body chunked(boolean chunked) {
+        return new Body(content, contentType, contentLength, contentEncoding, chunked);
+    }
+
+    void writeTo(OutputStream outputStream) throws IOException {
+        outputStream.write(content);
+    }
+
+    /**
+     * Creates a body with the content taken from a string. The content type's charset, if available, will be used to convert the string to bytes.
+     * If the content type has no charset, UTF-8 will be used.
+     *
+     * @param content The string containing the content for the body.
+     * @param contentType The content type for the body.
+     * @return The created body.
+     * @throws NullPointerException If the given content or content type is {@code null}.
+     */
+    public static Body fromString(String content, ContentType contentType) {
+        Charset charset = contentType.charset().orElse(StandardCharsets.UTF_8);
+        byte[] contentBytes = content.getBytes(charset);
+
+        return fromSharedBytes(contentBytes, contentType);
+    }
+
+    /**
+     * Creates a body with the content taken from zero or more bytes.
+     *
+     * @param content An array containing the content for the body.
+     * @param contentType The content type for the body.
+     * @return The created body.
+     * @throws NullPointerException If the given content or content type is {@code null}.
+     */
+    public static Body fromBytes(byte[] content, ContentType contentType) {
+        byte[] contentCopy = content.clone();
+        Objects.requireNonNull(contentType);
+
+        return fromSharedBytes(contentCopy, contentType);
+    }
+
+    /**
+     * Creates a body with the content taken from a resource.
+     *
+     * @param c The class to use for loading the resource.
+     * @param resource The name of the resource.
+     * @param contentType The content type for the body.
+     * @return The created body.
+     * @throws NullPointerException If the given class, resource name or content type is {@code null}.
+     * @throws FileNotFoundException If the resource could not be found.
+     * @throws IOException If an I/O error occurs.
+     */
+    public static Body fromResource(Class<?> c, String resource, ContentType contentType) throws IOException {
+        try (InputStream inputStream = c.getResourceAsStream(resource)) {
+            if (inputStream == null) {
+                throw new FileNotFoundException(String.format("Could not find resource '%s' for %s", resource, c));
+            }
+            return fromInputStream(inputStream, contentType);
+        }
+    }
+
+    /**
+     * Creates a body with the content taken from an {@link InputStream}.
+     * The returned body has no ties to the given {@link InputStream}, which should be closed after this method returns.
+     *
+     * @param inputStream An {@link InputStream} containing the content for the body.
+     * @param contentType The content type for the body.
+     * @return The created body.
+     * @throws NullPointerException If the given {@link InputStream} or content type is {@code null}.
+     * @throws IOException If an I/O error occurs.
+     */
+    public static Body fromInputStream(InputStream inputStream, ContentType contentType) throws IOException {
+        Objects.requireNonNull(contentType);
+
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        inputStream.transferTo(outputStream);
+        return fromSharedBytes(outputStream.toByteArray(), contentType);
+    }
+
+    private static Body fromSharedBytes(byte[] content, ContentType contentType) {
+        return new Body(content, Optional.of(contentType), OptionalLong.of(content.length), Optional.empty(), false);
+    }
+}
