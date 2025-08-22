@@ -26,10 +26,24 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("nls")
 class ResponseTest {
+
+    @Nested
+    class StatusCodeTest {
+
+        @Test
+        void testSupportedStatusCode() {
+            TestResponse response = new TestResponse();
+            response.statusCode(200);
+            assertEquals(OptionalInt.of(200), response.statusCode);
+            assertEquals("OK", response.reasonPhrase);
+        }
+    }
 
     @Test
     void testAddIntHeader() {
@@ -95,6 +109,9 @@ class ResponseTest {
 
     private static final class TestResponse implements Response {
 
+        private OptionalInt statusCode;
+        private String reasonPhrase;
+
         private final Map<String, List<String>> headers = new HashMap<>();
 
         @Override
@@ -103,17 +120,14 @@ class ResponseTest {
         }
 
         @Override
-        public Response statusCode(int statusCode) {
-            throw new UnsupportedOperationException();
+        public Response statusCode(int statusCode, String reasonPhrase) {
+            this.statusCode = OptionalInt.of(statusCode);
+            this.reasonPhrase = reasonPhrase;
+            return this;
         }
 
         @Override
         public Optional<String> reasonPhrase() {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public Response reasonPhrase(String reasonPhrase) {
             throw new UnsupportedOperationException();
         }
 

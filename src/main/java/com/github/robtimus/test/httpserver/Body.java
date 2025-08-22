@@ -222,6 +222,18 @@ public final class Body {
         return fromSharedBytes(outputStream.toByteArray(), contentType);
     }
 
+    /**
+     * Creates a body with as body the reason phrase for an HTTP status code.
+     *
+     * @param statusCode The HTTP status code for which to use the reason phrase as body.
+     * @return An {@link Optional} describing the created body,
+     *         or {@link Optional#empty()} if the reason phrase for the given status code could not be determined.
+     */
+    public static Optional<Body> forStatusCode(int statusCode) {
+        return StatusCode.reasonPhrase(statusCode)
+                .map(reason -> fromString(reason, ContentType.TEXT_PLAIN));
+    }
+
     private static Body fromSharedBytes(byte[] content, ContentType contentType) {
         return new Body(content, Optional.of(contentType), OptionalLong.of(content.length), Optional.empty(), false);
     }

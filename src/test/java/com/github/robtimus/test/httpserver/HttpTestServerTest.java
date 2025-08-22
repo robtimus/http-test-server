@@ -58,7 +58,6 @@ import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.HttpEntity;
-import org.apache.hc.core5.http.ReasonPhraseCatalog;
 import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.apache.hc.core5.http.message.BasicClassicHttpResponse;
 import org.apache.hc.core5.http.message.BasicHeader;
@@ -68,6 +67,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EmptySource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.github.robtimus.junit.support.OptionalAssertions;
 import com.github.robtimus.test.httpserver.HttpTestServer.ClassicHttpRequestWrapper;
@@ -599,49 +599,79 @@ class HttpTestServerTest extends HttpTestServerTestBase {
     @Nested
     class ClassicHttpResponseWrapperTest {
 
-        @Test
-        void testStatusCode() throws IOException {
-            try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                Response response = new ClassicHttpResponseWrapper(httpResponse);
-
-                assertEquals(200, response.statusCode());
-
-                assertSame(response, response.statusCode(400));
-
-                assertEquals(400, response.statusCode());
-                assertEquals(400, httpResponse.getCode());
-            }
-        }
-
         @Nested
-        class ReasonPhraseTest {
+        class StatusCodeTest {
 
             @Test
-            void testNoReasonPhrase() throws IOException {
-                ReasonPhraseCatalog catalog = (status, locale) -> null;
-                try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200, catalog, null)) {
+            void testSupportedStatusCode() throws IOException {
+                try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
                     Response response = new ClassicHttpResponseWrapper(httpResponse);
 
-                    assertEquals(Optional.empty(), response.reasonPhrase());
-
-                    assertSame(response, response.reasonPhrase("OK"));
-
+                    assertEquals(200, response.statusCode());
                     assertEquals(Optional.of("OK"), response.reasonPhrase());
-                    assertEquals("OK", httpResponse.getReasonPhrase());
+
+                    assertSame(response, response.statusCode(400));
+
+                    assertEquals(400, response.statusCode());
+                    assertEquals(400, httpResponse.getCode());
+
+                    assertEquals(Optional.of("Bad Request"), response.reasonPhrase());
+                    assertEquals("Bad Request", httpResponse.getReasonPhrase());
                 }
             }
 
             @Test
-            void testWithReasonPhrase() throws IOException {
+            void testUnsupportedStatusCode() throws IOException {
                 try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
                     Response response = new ClassicHttpResponseWrapper(httpResponse);
 
+                    assertEquals(200, response.statusCode());
                     assertEquals(Optional.of("OK"), response.reasonPhrase());
 
-                    assertSame(response, response.reasonPhrase("Fine"));
+                    assertSame(response, response.statusCode(499));
 
-                    assertEquals(Optional.of("Fine"), response.reasonPhrase());
-                    assertEquals("Fine", httpResponse.getReasonPhrase());
+                    assertEquals(499, response.statusCode());
+                    assertEquals(499, httpResponse.getCode());
+
+                    assertEquals(Optional.empty(), response.reasonPhrase());
+                    assertNull(httpResponse.getReasonPhrase());
+                }
+            }
+
+            @Test
+            void testExplicitReasonPhrase() throws IOException {
+                try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
+                    Response response = new ClassicHttpResponseWrapper(httpResponse);
+
+                    assertEquals(200, response.statusCode());
+                    assertEquals(Optional.of("OK"), response.reasonPhrase());
+
+                    assertSame(response, response.statusCode(499, "You did a bad thing"));
+
+                    assertEquals(499, response.statusCode());
+                    assertEquals(499, httpResponse.getCode());
+
+                    assertEquals(Optional.of("You did a bad thing"), response.reasonPhrase());
+                    assertEquals("You did a bad thing", httpResponse.getReasonPhrase());
+                }
+            }
+
+            @ParameterizedTest
+            @NullAndEmptySource
+            void testBlankReasonPhrase(String reasonPhrase) throws IOException {
+                try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
+                    Response response = new ClassicHttpResponseWrapper(httpResponse);
+
+                    assertEquals(200, response.statusCode());
+                    assertEquals(Optional.of("OK"), response.reasonPhrase());
+
+                    assertSame(response, response.statusCode(499, reasonPhrase));
+
+                    assertEquals(499, response.statusCode());
+                    assertEquals(499, httpResponse.getCode());
+
+                    assertEquals(Optional.empty(), response.reasonPhrase());
+                    assertNull(httpResponse.getReasonPhrase());
                 }
             }
         }

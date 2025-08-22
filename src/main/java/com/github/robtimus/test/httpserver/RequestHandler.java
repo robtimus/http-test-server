@@ -31,7 +31,6 @@ import java.util.function.Supplier;
  * @author Rob Spoor
  */
 @FunctionalInterface
-@SuppressWarnings("nls")
 public interface RequestHandler {
 
     /**
@@ -119,7 +118,7 @@ public interface RequestHandler {
     }
 
     private static Supplier<Body> methodNotAllowedBody() {
-        return () -> Body.fromString("Method Not Allowed", ContentType.TEXT_PLAIN);
+        return () -> Body.fromString(StatusCode.internalReasonPhrase(StatusCode.METHOD_NOT_ALLOWED), ContentType.TEXT_PLAIN);
     }
 
     /**
@@ -198,6 +197,6 @@ public interface RequestHandler {
     }
 
     private static Supplier<Body> unsupportedMediaTypeBody() {
-        return () -> Body.fromString("Unsupported Media Type", ContentType.TEXT_PLAIN);
+        return () -> Body.fromString(StatusCode.internalReasonPhrase(StatusCode.UNSUPPORTED_MEDIA_TYPE), ContentType.TEXT_PLAIN);
     }
 }

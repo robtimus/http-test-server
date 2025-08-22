@@ -39,6 +39,7 @@ import java.util.Spliterators;
 import java.util.TreeSet;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import javax.net.ServerSocketFactory;
@@ -364,30 +365,23 @@ public final class HttpTestServer implements Closeable {
         }
 
         @Override
+        public Response statusCode(int statusCode, String reasonPhrase) {
+            response.setCode(statusCode);
+            response.setReasonPhrase(Optional.ofNullable(reasonPhrase)
+                    .filter(Predicate.not(String::isBlank))
+                    .or(() -> StatusCode.reasonPhrase(statusCode))
+                    .orElse(null));
+            return this;
+        }
+
+        @Override
         public int statusCode() {
             return response.getCode();
         }
 
         @Override
-        public Response statusCode(int statusCode) {
-            response.setCode(statusCode);
-            return this;
-        }
-
-        @Override
         public Optional<String> reasonPhrase() {
             return Optional.ofNullable(response.getReasonPhrase());
-        }
-
-        @Override
-        public Response reasonPhrase(String reasonPhrase) {
-            response.setReasonPhrase(reasonPhrase);
-            return this;
-        }
-
-        @Override
-        public Headers headers() {
-            return headers;
         }
 
         @Override
@@ -427,8 +421,8 @@ public final class HttpTestServer implements Closeable {
         }
 
         @Override
-        public Optional<Body> body() {
-            return body;
+        public Headers headers() {
+            return headers;
         }
 
         @Override
@@ -438,6 +432,11 @@ public final class HttpTestServer implements Closeable {
             response.setEntity(entity);
             this.body = Optional.ofNullable(body);
             return this;
+        }
+
+        @Override
+        public Optional<Body> body() {
+            return body;
         }
     }
 

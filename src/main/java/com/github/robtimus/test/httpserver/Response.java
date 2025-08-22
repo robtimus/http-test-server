@@ -29,6 +29,29 @@ import java.util.Optional;
 public interface Response {
 
     /**
+     * Sets the status code. This method will also set the reason phrase, if available.
+     *
+     * @implSpec This method calls {@link #statusCode(int, String)} with the given status code and a {@code null} reason phrase.
+     * @param statusCode The status code to set.
+     * @return This object.
+     */
+    default Response statusCode(int statusCode) {
+        String reasonPhrase = StatusCode.reasonPhrase(statusCode).orElse(null);
+        return statusCode(statusCode, reasonPhrase);
+    }
+
+    /**
+     * Sets the status code and the reason phrase.
+     *
+     * @param statusCode The status code to set.
+     * @param reasonPhrase The reason phrase to set.
+     *                     If {@code null} or {@link String#isBlank() blank}, a default reason phrase will be used, if available.
+     * @return This object.
+     * @see StatusCode#reasonPhrase(int)
+     */
+    Response statusCode(int statusCode, String reasonPhrase);
+
+    /**
      * Returns the status code.
      *
      * @return The status code; 200 if not {@linkplain #statusCode(int) set} yet.
@@ -36,34 +59,11 @@ public interface Response {
     int statusCode();
 
     /**
-     * Sets the status code.
-     *
-     * @param statusCode The status code to set.
-     * @return This object.
-     */
-    Response statusCode(int statusCode);
-
-    /**
      * Returns the reason phrase.
      *
      * @return An {@link Optional} describing the reason phrase, or {@link Optional#empty()} if not set yet.
      */
     Optional<String> reasonPhrase();
-
-    /**
-     * Sets the reason phrase.
-     *
-     * @param reasonPhrase The reason phrase to set.
-     * @return This object.
-     */
-    Response reasonPhrase(String reasonPhrase);
-
-    /**
-     * Returns the response headers.
-     *
-     * @return The response headers.
-     */
-    Headers headers();
 
     /**
      * Adds a response header.
@@ -185,11 +185,11 @@ public interface Response {
     Response removeHeaders();
 
     /**
-     * Returns the response body.
+     * Returns the response headers.
      *
-     * @return An {@link Optional} describing the response body, or {@link Optional#empty()} if no response body is present.
+     * @return The response headers.
      */
-    Optional<Body> body();
+    Headers headers();
 
     /**
      * Sets the response body.
@@ -198,4 +198,11 @@ public interface Response {
      * @return This object.
      */
     Response body(Body body);
+
+    /**
+     * Returns the response body.
+     *
+     * @return An {@link Optional} describing the response body, or {@link Optional#empty()} if no response body is present.
+     */
+    Optional<Body> body();
 }

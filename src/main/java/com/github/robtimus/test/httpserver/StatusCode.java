@@ -17,11 +17,14 @@
 
 package com.github.robtimus.test.httpserver;
 
+import java.util.Optional;
+
 /**
  * A collection of known HTTP status codes.
  *
  * @author Rob Spoor
  */
+@SuppressWarnings("nls")
 public final class StatusCode {
 
     // 1xx
@@ -454,6 +457,149 @@ public final class StatusCode {
      */
     public static final int NETWORK_AUTHENTICATION_REQUIRED = 511;
 
+    private static final String[][] REASON_PHRASES = {
+            // 0xx
+            {},
+            {
+                /* 100 */ "Continue",
+                /* 101 */ "Switching Protocols",
+                /* 102 */ "Processing",
+                /* 103 */ "Early Hints",
+            },
+            {
+                /* 200 */ "OK",
+                /* 201 */ "Created",
+                /* 202 */ "Accepted",
+                /* 203 */ "Non-Authoritative Information",
+                /* 204 */ "No Content",
+                /* 205 */ "Reset Content",
+                /* 206 */ "Partial Content",
+                /* 207 */ "Multi-Status",
+                /* 208 */ "Already Reported",
+                /* 209 */ null,
+                /* 210 */ null,
+                /* 211 */ null,
+                /* 212 */ null,
+                /* 213 */ null,
+                /* 214 */ null,
+                /* 215 */ null,
+                /* 216 */ null,
+                /* 217 */ null,
+                /* 218 */ null,
+                /* 219 */ null,
+                /* 220 */ null,
+                /* 221 */ null,
+                /* 222 */ null,
+                /* 223 */ null,
+                /* 224 */ null,
+                /* 225 */ null,
+                /* 226 */ "IM Used",
+            },
+            {
+                /* 300 */ "Multiple Choices",
+                /* 301 */ "Moved Permanently",
+                /* 302 */ "Found",
+                /* 303 */ "See Other",
+                /* 304 */ "Not Modified",
+                /* 305 */ null,
+                /* 306 */ null,
+                /* 307 */ "Temporary Redirect",
+                /* 308 */ "Permanent Redirect",
+            },
+            {
+                /* 400 */ "Bad Request",
+                /* 401 */ "Unauthorized",
+                /* 402 */ "Payment Required",
+                /* 403 */ "Forbidden",
+                /* 404 */ "Not Found",
+                /* 405 */ "Method Not Allowed",
+                /* 406 */ "Not Acceptable",
+                /* 407 */ "Proxy Authentication Required",
+                /* 408 */ "Request Timeout",
+                /* 409 */ "Conflict",
+                /* 410 */ "Gone",
+                /* 411 */ "Length Required",
+                /* 412 */ "Precondition Failed",
+                /* 413 */ "Content Too Large",
+                /* 414 */ "URI Too Long",
+                /* 415 */ "Unsupported Media Type",
+                /* 416 */ "Range Not Satisfiable",
+                /* 417 */ "Expectation Failed",
+                /* 418 */ null,
+                /* 419 */ null,
+                /* 420 */ null,
+                /* 421 */ "Misdirected Request",
+                /* 422 */ "Unprocessable Content",
+                /* 423 */ "Locked",
+                /* 424 */ "Failed Dependency",
+                /* 425 */ "Too Early",
+                /* 426 */ "Upgrade Required",
+                /* 427 */ null,
+                /* 428 */ "Precondition Required",
+                /* 429 */ "Too Many Requests",
+                /* 430 */ null,
+                /* 431 */ "Request Header Fields Too Large",
+                /* 432 */ null,
+                /* 433 */ null,
+                /* 434 */ null,
+                /* 435 */ null,
+                /* 436 */ null,
+                /* 437 */ null,
+                /* 438 */ null,
+                /* 439 */ null,
+                /* 440 */ null,
+                /* 441 */ null,
+                /* 442 */ null,
+                /* 443 */ null,
+                /* 444 */ null,
+                /* 445 */ null,
+                /* 446 */ null,
+                /* 447 */ null,
+                /* 448 */ null,
+                /* 449 */ null,
+                /* 450 */ null,
+                /* 451 */ "Unavailable For Legal Reasons",
+            },
+            {
+                /* 500 */ "Internal Server Error",
+                /* 501 */ "Not Implemented",
+                /* 502 */ "Bad Gateway",
+                /* 503 */ "Service Unavailable",
+                /* 504 */ "Gateway Timeout",
+                /* 505 */ "HTTP Version Not Supported",
+                /* 506 */ "Variant Also Negotiates",
+                /* 507 */ "Insufficient Storage",
+                /* 508 */ "Loop Detected",
+                /* 509 */ null,
+                /* 510 */ "Not Extended",
+                /* 511 */ "Network Authentication Required",
+            },
+    };
+
     private StatusCode() {
+    }
+
+    /**
+     * Returns the reason phrase for a status code.
+     *
+     * @param statusCode The status code to get the reason phrase for.
+     * @return An {@link Optional} describing the reason phrase for the given status code,
+     *         or {@link Optional#empty()} if the reason phrase for the given status code could not be determined.
+     */
+    public static Optional<String> reasonPhrase(int statusCode) {
+        int category = statusCode / 100;
+        if (category < 0 || category >= REASON_PHRASES.length) {
+            return Optional.empty();
+        }
+        int subCode = statusCode % 100;
+        String[] reasonPhrases = REASON_PHRASES[category];
+        if (subCode < 0 || subCode >= reasonPhrases.length) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(reasonPhrases[subCode]);
+    }
+
+    static String internalReasonPhrase(int statusCode) {
+        return REASON_PHRASES[statusCode / 100][statusCode % 100];
     }
 }

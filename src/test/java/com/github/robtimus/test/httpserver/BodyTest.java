@@ -17,6 +17,7 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static com.github.robtimus.junit.support.OptionalAssertions.assertIsPresent;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -31,12 +32,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.OptionalLong;
+import org.apache.hc.core5.http.message.BasicHttpResponse;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ArgumentsSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.github.robtimus.junit.support.extension.testresource.EOL;
 import com.github.robtimus.junit.support.extension.testresource.TestResource;
+import com.github.robtimus.test.httpserver.StatusCodeTest.SupportedStatusCodeProvider;
 
 @SuppressWarnings("nls")
 class BodyTest {
@@ -188,6 +192,31 @@ class BodyTest {
             assertEquals(OptionalLong.of(expected.length), body.contentLength());
             assertEquals(Optional.empty(), body.contentEncoding());
             assertFalse(body.isChunked());
+        }
+    }
+
+    @Nested
+    class ForStatusCodeTest {
+
+        @ParameterizedTest
+        @ArgumentsSource(SupportedStatusCodeProvider.class)
+        void testSupportedStatusCode(int statusCode) throws IOException {
+            Body body = assertIsPresent(Body.forStatusCode(statusCode));
+
+            String expected = new BasicHttpResponse(statusCode).getReasonPhrase();
+            expected = StatusCodeTest.REASON_PHRASE_MAPPING.getOrDefault(expected, expected);
+
+            assertEqualContent(expected, StandardCharsets.US_ASCII, body);
+            assertEquals(Optional.of(ContentType.TEXT_PLAIN), body.contentType());
+            assertEquals(OptionalLong.of(expected.length()), body.contentLength());
+            assertEquals(Optional.empty(), body.contentEncoding());
+            assertFalse(body.isChunked());
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = { 0, 99, 199, 299, 399, 499, 599, 600 })
+        void testUnsupportedStatusCode(int statusCode) {
+            assertEquals(Optional.empty(), Body.forStatusCode(statusCode));
         }
     }
 
