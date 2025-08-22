@@ -52,7 +52,6 @@ import org.apache.hc.core5.http.ExceptionListener;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.HttpException;
 import org.apache.hc.core5.http.HttpMessage;
-import org.apache.hc.core5.http.HttpStatus;
 import org.apache.hc.core5.http.NameValuePair;
 import org.apache.hc.core5.http.impl.DefaultConnectionReuseStrategy;
 import org.apache.hc.core5.http.impl.HttpProcessors;
@@ -215,7 +214,7 @@ public final class HttpTestServer implements Closeable {
         public void handle(ClassicHttpRequest request, ClassicHttpResponse response, HttpContext context) throws HttpException, IOException {
             RequestHandler requestHandler = findRequestHandler(request.getPath());
             if (requestHandler == null) {
-                response.setCode(HttpStatus.SC_NOT_IMPLEMENTED);
+                response.setCode(StatusCode.NOT_IMPLEMENTED);
                 return;
             }
             requestHandler.handle(new ClassicHttpRequestWrapper(request), new ClassicHttpResponseWrapper(response));

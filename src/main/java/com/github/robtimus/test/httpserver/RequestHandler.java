@@ -24,7 +24,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import org.apache.hc.core5.http.HttpStatus;
 
 /**
  * A handler for requests.
@@ -113,7 +112,7 @@ public interface RequestHandler {
             if (methodMatcher.test(method)) {
                 handler.handle(request, response);
             } else {
-                response.statusCode(HttpStatus.SC_METHOD_NOT_ALLOWED)
+                response.statusCode(StatusCode.METHOD_NOT_ALLOWED)
                         .body(bodySupplier.get());
             }
         };
@@ -192,7 +191,7 @@ public interface RequestHandler {
             if (contentType != null && contentTypeMatcher.test(contentType)) {
                 handler.handle(request, response);
             } else {
-                response.statusCode(HttpStatus.SC_UNSUPPORTED_MEDIA_TYPE)
+                response.statusCode(StatusCode.UNSUPPORTED_MEDIA_TYPE)
                         .body(bodySupplier.get());
             }
         };

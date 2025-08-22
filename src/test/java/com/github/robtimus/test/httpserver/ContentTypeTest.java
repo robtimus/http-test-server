@@ -393,7 +393,7 @@ class ContentTypeTest {
     private static final class ContentTypeArgumentsProvider implements ArgumentsProvider {
 
         @Override
-        public Stream<? extends Arguments> provideArguments(ParameterDeclarations parameters, ExtensionContext context) throws Exception {
+        public Stream<? extends Arguments> provideArguments(ParameterDeclarations parameters, ExtensionContext context) {
             return Arrays.stream(ContentType.class.getDeclaredFields())
                     .filter(field -> field.getType() == ContentType.class)
                     .map(field -> assertDoesNotThrow(() -> (ContentType) field.get(null)))
