@@ -61,6 +61,20 @@ public final class Body {
     }
 
     /**
+     * Converts the content and returns the result.
+     *
+     * @param <R> The type of the conversion result.
+     * @param <X> The type of exception that can be thrown.
+     * @param converter The {@link ContentConverter} to use for converting the content.
+     * @return The converted content.
+     * @throws NullPointerException If the given {@link ContentConverter} is {@code null}.
+     * @throws X If the content could not be converted.
+     */
+    public <R, X extends Exception> R content(ContentConverter<? extends R, X> converter) throws X {
+        return converter.convert(new ByteArrayInputStream(content));
+    }
+
+    /**
      * Returns the content type.
      *
      * @return An {@link Optional} describing the content type, or {@link Optional#empty()} if no content type is available.
@@ -236,5 +250,25 @@ public final class Body {
 
     private static Body fromSharedBytes(byte[] content, ContentType contentType) {
         return new Body(content, Optional.of(contentType), OptionalLong.of(content.length), Optional.empty(), false);
+    }
+
+    /**
+     * A converter for the content of a body.
+     *
+     * @author Rob Spoor
+     * @param <R> The type of the conversion result.
+     * @param <X> The type of exception that can be thrown.
+     */
+    public interface ContentConverter<R, X extends Exception> {
+
+        /**
+         * Converts the content of the given {@link InputStream}.
+         *
+         * @param inputStream The {@link InputStream} with the content to convert.
+         * @return The conversion result.
+         * @throws NullPointerException If the given {@link InputStream} is {@code null}.
+         * @throws X If the content could not be converted.
+         */
+        R convert(InputStream inputStream) throws X;
     }
 }

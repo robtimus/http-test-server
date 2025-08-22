@@ -74,6 +74,12 @@ class BodyTest {
             assertEquals(OptionalLong.of(content.getBytes(charset).length), body.contentLength());
             assertEquals(Optional.empty(), body.contentEncoding());
             assertFalse(body.isChunked());
+
+            assertEquals(content, body.content(is -> {
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                is.transferTo(os);
+                return os.toString(charset);
+            }));
         }
 
         @Test
@@ -88,6 +94,12 @@ class BodyTest {
             assertEquals(OptionalLong.of(content.getBytes(StandardCharsets.UTF_8).length), body.contentLength());
             assertEquals(Optional.empty(), body.contentEncoding());
             assertFalse(body.isChunked());
+
+            assertEquals(content, body.content(is -> {
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                is.transferTo(os);
+                return os.toString(StandardCharsets.UTF_8);
+            }));
         }
 
         @Test
@@ -101,6 +113,12 @@ class BodyTest {
             assertEquals(OptionalLong.of(0), body.contentLength());
             assertEquals(Optional.empty(), body.contentEncoding());
             assertFalse(body.isChunked());
+
+            assertEquals("", body.content(is -> {
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                is.transferTo(os);
+                return os.toString(StandardCharsets.UTF_8);
+            }));
         }
     }
 
@@ -132,6 +150,12 @@ class BodyTest {
             assertEquals(OptionalLong.of(content.length), body.contentLength());
             assertEquals(Optional.empty(), body.contentEncoding());
             assertFalse(body.isChunked());
+
+            assertArrayEquals(expected, body.content(is -> {
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                is.transferTo(os);
+                return os.toByteArray();
+            }));
         }
 
         @Test
@@ -145,6 +169,12 @@ class BodyTest {
             assertEquals(OptionalLong.of(0), body.contentLength());
             assertEquals(Optional.empty(), body.contentEncoding());
             assertFalse(body.isChunked());
+
+            assertArrayEquals(new byte[0], body.content(is -> {
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                is.transferTo(os);
+                return os.toByteArray();
+            }));
         }
     }
 
@@ -192,6 +222,12 @@ class BodyTest {
             assertEquals(OptionalLong.of(expected.length), body.contentLength());
             assertEquals(Optional.empty(), body.contentEncoding());
             assertFalse(body.isChunked());
+
+            assertArrayEquals(expected, body.content(is -> {
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                is.transferTo(os);
+                return os.toByteArray();
+            }));
         }
     }
 
@@ -211,6 +247,12 @@ class BodyTest {
             assertEquals(OptionalLong.of(expected.length()), body.contentLength());
             assertEquals(Optional.empty(), body.contentEncoding());
             assertFalse(body.isChunked());
+
+            assertEquals(expected, body.content(is -> {
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                is.transferTo(os);
+                return os.toString(StandardCharsets.US_ASCII);
+            }));
         }
 
         @ParameterizedTest
