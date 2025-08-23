@@ -80,6 +80,8 @@ class BodyTest {
                 is.transferTo(os);
                 return os.toString(charset);
             }));
+
+            assertEquals(content, body.contentString());
         }
 
         @Test
@@ -100,6 +102,8 @@ class BodyTest {
                 is.transferTo(os);
                 return os.toString(StandardCharsets.UTF_8);
             }));
+
+            assertEquals(content, body.contentString());
         }
 
         @Test
@@ -119,6 +123,8 @@ class BodyTest {
                 is.transferTo(os);
                 return os.toString(StandardCharsets.UTF_8);
             }));
+
+            assertEquals("", body.contentString());
         }
     }
 
@@ -156,6 +162,8 @@ class BodyTest {
                 is.transferTo(os);
                 return os.toByteArray();
             }));
+
+            assertEquals(new String(expected, StandardCharsets.UTF_8), body.contentString());
         }
 
         @Test
@@ -175,6 +183,8 @@ class BodyTest {
                 is.transferTo(os);
                 return os.toByteArray();
             }));
+
+            assertEquals("", body.contentString());
         }
     }
 
@@ -228,6 +238,8 @@ class BodyTest {
                 is.transferTo(os);
                 return os.toByteArray();
             }));
+
+            assertEquals(new String(expected, StandardCharsets.UTF_8), body.contentString());
         }
     }
 
@@ -253,6 +265,8 @@ class BodyTest {
                 is.transferTo(os);
                 return os.toString(StandardCharsets.US_ASCII);
             }));
+
+            assertEquals(expected, body.contentString());
         }
 
         @ParameterizedTest

@@ -75,6 +75,17 @@ public final class Body {
     }
 
     /**
+     * Returns the content as a string. It will use the content type's charset if available, otherwise UTF-8.
+     *
+     * @return The content as a string.
+     */
+    public String contentString() {
+        Charset charset = contentType.flatMap(ContentType::charset)
+                .orElse(StandardCharsets.UTF_8);
+        return new String(content, charset);
+    }
+
+    /**
      * Returns the content type.
      *
      * @return An {@link Optional} describing the content type, or {@link Optional#empty()} if no content type is available.
