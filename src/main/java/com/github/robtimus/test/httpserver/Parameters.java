@@ -58,6 +58,8 @@ public interface Parameters extends Iterable<Parameter> {
     /**
      * Returns the first value for a specific parameter.
      *
+     * @apiNote If this method returns {@link Optional#empty()}, {@link #contains(String)} can be used to determine whether the parameter is present
+     *          or has no value.
      * @param name The name of the parameter to return the first value for.
      * @return An {@link Optional} describing the first value for the given parameter,
      *         or {@link Optional#empty()} if the given parameter is not present or has no value.
@@ -73,6 +75,7 @@ public interface Parameters extends Iterable<Parameter> {
     /**
      * Returns all values for a specific parameter.
      *
+     * @apiNote If any occurrence of the parameter has no {@link Parameter#value()}, the result will contain {@code null} values.
      * @param name The name of the parameter to return all values for.
      * @return A possibly empty stream with all values for the given parameter.
      */

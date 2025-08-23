@@ -34,7 +34,7 @@ public final class Parameter {
      * Creates a new parameter.
      *
      * @param name The parameter name.
-     * @param value The parameter value.
+     * @param value The parameter value. It may be {@code null}, e.g. when a parameter name is not followed by an {@code =} sign.
      * @throws NullPointerException If the given parameter name is {@code null}.
      */
     public Parameter(String name, String value) {
