@@ -374,7 +374,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
                 assertParameters(queryParameters, List.of());
 
-                assertEquals(0, queryParameters.names().count());
+                assertParameterNames(queryParameters, List.of());
 
                 assertNoParameters(queryParameters, "param1");
                 assertNoParameters(queryParameters, "test");
@@ -397,7 +397,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                         new Parameter("param2", "value2a"),
                         new Parameter("PARAM1", "VALUE1")));
 
-                assertEquals(5, queryParameters.names().count());
+                assertParameterNames(queryParameters, List.of("param1", "param2", "param3", "param4", "PARAM1"));
 
                 assertParameters(queryParameters, "param1", List.of("value1"));
                 assertParameters(queryParameters, "param2", List.of("value2", "value2a"));
@@ -447,6 +447,11 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
                 verifyNoMoreInteractions(action, parameterAction);
             }
+
+            private void assertParameterNames(Parameters queryParameters, List<String> expectedNames) {
+                List<String> names = queryParameters.names().collect(Collectors.toList());
+                assertEquals(expectedNames, names);
+            }
         }
 
         @Nested
@@ -462,7 +467,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
                 assertHeaders(headers, List.of());
 
-                assertEquals(0, headers.names().count());
+                assertHeaderNames(headers, List.of());
 
                 assertNoHeaders(headers, "header1");
                 assertNoHeaders(headers, "test");
@@ -490,7 +495,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                         new Header("header2", "value2a"),
                         new Header("HEADER1", "VALUE1")));
 
-                assertEquals(4, headers.names().count());
+                assertHeaderNames(headers, List.of("header1", "header2", "header3", "header4"));
 
                 assertHeaders(headers, "header1", List.of("value1", "VALUE1"));
                 assertHeaders(headers, "header2", List.of("value2", "value2a"));
@@ -688,7 +693,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
                     assertHeaders(headers, List.of());
 
-                    assertEquals(0, headers.names().count());
+                    assertHeaderNames(headers, List.of());
 
                     assertNoHeaders(headers, "header1");
                     assertNoHeaders(headers, "test");
@@ -717,7 +722,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                             new Header("header2", "value2a"),
                             new Header("HEADER1", "VALUE1")));
 
-                    assertEquals(4, headers.names().count());
+                    assertHeaderNames(headers, List.of("header1", "header2", "header3", "header4"));
 
                     assertHeaders(headers, "header1", List.of("value1", "VALUE1"));
                     assertHeaders(headers, "header2", List.of("value2", "value2a"));
@@ -1107,6 +1112,11 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         expectedHeaders.forEach(header -> verify(headerAction).accept(header));
 
         verifyNoMoreInteractions(action, headerAction);
+    }
+
+    private void assertHeaderNames(Headers headers, List<String> expectedNames) {
+        List<String> names = headers.names().collect(Collectors.toList());
+        assertEquals(expectedNames, names);
     }
 
     private static final class HeaderMatcher extends TypeSafeMatcher<org.apache.hc.core5.http.Header> {
