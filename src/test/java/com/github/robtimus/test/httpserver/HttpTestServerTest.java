@@ -30,14 +30,19 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.SocketException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
@@ -120,6 +125,99 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             assertEquals(0, response.getEntity().getContentLength());
             return null;
         });
+    }
+
+    @Nested
+    class ErrorHandlerTest {
+
+        @Test
+        void testNoErrorHandlerFound() {
+            server.addEndpoint(".*", (request, response) -> {
+                throw new IOException();
+            });
+
+            ClassicHttpRequest request = new HttpGet(server.baseUri());
+            assertThrows(SocketException.class, () -> httpClient.execute(request, response -> {
+                return null;
+            }));
+        }
+
+        @ParameterizedTest
+        @ValueSource(classes = { IOException.class, IllegalArgumentException.class, AssertionError.class })
+        void testDirectMatch(Class<? extends Throwable> errorType) throws IOException {
+            RequestHandler requestHandler = mock(RequestHandler.class);
+            doThrow(errorType).when(requestHandler).handle(any(), any());
+            server.addEndpoint(".*", requestHandler);
+
+            server.setErrorHandler(errorType, ErrorHandler.internalServerError());
+
+            ClassicHttpRequest request = new HttpGet(server.baseUri());
+            httpClient.execute(request, response -> {
+                assertEquals(500, response.getCode());
+                assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
+                return null;
+            });
+
+            verify(requestHandler).handle(any(), any());
+            verifyNoMoreInteractions(requestHandler);
+        }
+
+        @ParameterizedTest
+        @ValueSource(classes = { IOException.class, Exception.class, Throwable.class })
+        void testSuperTypeMatch(Class<? extends Throwable> superType) throws IOException {
+            server.addEndpoint(".*", (request, response) -> {
+                throw new IOException();
+            });
+
+            server.setErrorHandler(superType, ErrorHandler.internalServerError());
+
+            ClassicHttpRequest request = new HttpGet(server.baseUri());
+            httpClient.execute(request, response -> {
+                assertEquals(500, response.getCode());
+                assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
+                return null;
+            });
+        }
+
+        @Test
+        void testOutOfMemoryError() {
+            OutOfMemoryError error = new OutOfMemoryError();
+            server.addEndpoint(".*", (request, response) -> {
+                throw error;
+            });
+
+            ErrorHandler<Throwable> errorHandler = mock();
+
+            server.setErrorHandler(Throwable.class, errorHandler);
+
+            ClassicHttpRequest request = new HttpGet(server.baseUri());
+            assertThrows(SocketException.class, () -> httpClient.execute(request, response -> {
+                return null;
+            }));
+
+            verifyNoInteractions(errorHandler);
+        }
+
+        @Test
+        void testErrorHandlerThrows() {
+            IOException exception = new IOException();
+            server.addEndpoint(".*", (request, response) -> {
+                throw exception;
+            });
+
+            ErrorHandler<IOException> errorHandler = mock();
+            doThrow(IllegalStateException.class).when(errorHandler).handle(any(), any(), any());
+
+            server.setErrorHandler(IOException.class, errorHandler);
+
+            ClassicHttpRequest request = new HttpGet(server.baseUri());
+            assertThrows(SocketException.class, () -> httpClient.execute(request, response -> {
+                return null;
+            }));
+
+            verify(errorHandler).handle(eq(exception), any(), any());
+            verifyNoMoreInteractions(errorHandler);
+        }
     }
 
     @Nested

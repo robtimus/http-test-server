@@ -27,8 +27,10 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -214,6 +216,33 @@ public final class HttpTestServer implements Closeable {
         delegatingRequestHandler.clearEndpoints();
     }
 
+    /**
+     * Sets an error handler for a specific error type.
+     * <p>
+     * By default, if no error handler is set, any exception thrown from a {@link RequestHandler} will cause the connection to the client to be
+     * reset. By setting an error handler this can be prevented, and a proper error response can be returned.
+     * <p>
+     * If the error handler itself throws an error, the connection to the client will still be reset.
+     *
+     * @param <X> The error type.
+     * @param errorType The error type.
+     * @param errorHandler The error handler for the given error type.
+     * @throws NullPointerException If the given error type or error handler is {@code null}.
+     */
+    public <X extends Throwable> void setErrorHandler(Class<X> errorType, ErrorHandler<? super X> errorHandler) {
+        Objects.requireNonNull(errorType);
+        Objects.requireNonNull(errorHandler);
+
+        delegatingRequestHandler.setErrorHandler(errorType, errorHandler);
+    }
+
+    /**
+     * Clears all error handlers.
+     */
+    public void clearErrorHandlers() {
+        delegatingRequestHandler.clearErrorHandlers();
+    }
+
     @Override
     public void close() throws IOException {
         httpServer.close();
@@ -230,10 +259,11 @@ public final class HttpTestServer implements Closeable {
     private static final class DelegatingRequestHandler implements HttpRequestHandler {
 
         private final List<Endpoint> endpoints = new ArrayList<>();
+        private final Map<Class<? extends Throwable>, ErrorHandler<?>> errorHandlers = new HashMap<>();
 
         @Override
-        public void handle(ClassicHttpRequest request, ClassicHttpResponse response, HttpContext context) throws HttpException, IOException {
-            String path = request.getPath();
+        public void handle(ClassicHttpRequest httpRequest, ClassicHttpResponse httpResponse, HttpContext context) throws HttpException, IOException {
+            String path = httpRequest.getPath();
 
             RequestHandler requestHandler = null;
             PathMatchResult pathMatchResult = null;
@@ -249,10 +279,22 @@ public final class HttpTestServer implements Closeable {
                 }
             }
             if (requestHandler == null) {
-                response.setCode(StatusCode.NOT_IMPLEMENTED);
+                httpResponse.setCode(StatusCode.NOT_IMPLEMENTED);
                 return;
             }
-            requestHandler.handle(new ClassicHttpRequestWrapper(request, pathMatchResult), new ClassicHttpResponseWrapper(response));
+            Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
+            Response response = new ClassicHttpResponseWrapper(httpResponse);
+            try {
+                requestHandler.handle(request, response);
+            } catch (OutOfMemoryError e) {
+                throw e;
+            } catch (Error | RuntimeException | IOException e) { // NOSONAR
+                ErrorHandler<Throwable> errorHandler = findErrorHandler(e);
+                if (errorHandler == null) {
+                    throw e;
+                }
+                errorHandler.handle(e, request, response);
+            }
         }
 
         private void addEndpoint(Endpoint endpoint) {
@@ -264,6 +306,35 @@ public final class HttpTestServer implements Closeable {
         private void clearEndpoints() {
             synchronized (endpoints) {
                 endpoints.clear();
+            }
+        }
+
+        private <X extends Throwable> void setErrorHandler(Class<X> errorType, ErrorHandler<? super X> errorHandler) {
+            synchronized (errorHandlers) {
+                errorHandlers.put(errorType, errorHandler);
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        private ErrorHandler<Throwable> findErrorHandler(Throwable throwable) {
+            synchronized (errorHandlers) {
+                Class<?> errorType = throwable.getClass();
+                while (errorType != Object.class) {
+                    ErrorHandler<?> errorHandler = errorHandlers.get(errorType);
+                    if (errorHandler != null) {
+                        // The actual type may not be throwable, but setErrorHandler ensures that instances of errorType are accepted by errorHandler,
+                        // and the loop ensures that throwable is such an instance.
+                        return (ErrorHandler<Throwable>) errorHandler;
+                    }
+                    errorType = errorType.getSuperclass();
+                }
+                return null;
+            }
+        }
+
+        private void clearErrorHandlers() {
+            synchronized (errorHandlers) {
+                errorHandlers.clear();
             }
         }
     }

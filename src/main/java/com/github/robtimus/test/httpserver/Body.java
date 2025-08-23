@@ -259,6 +259,7 @@ public final class Body {
      * @param <R> The type of the conversion result.
      * @param <X> The type of exception that can be thrown.
      */
+    @FunctionalInterface
     public interface ContentConverter<R, X extends Exception> {
 
         /**

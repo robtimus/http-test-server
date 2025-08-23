@@ -18,23 +18,18 @@
 package com.github.robtimus.test.httpserver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.Set;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.HttpEntity;
-import org.apache.hc.core5.http.HttpEntityContainer;
 import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -248,21 +243,5 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 verifyNoInteractions(handler);
             }
         }
-    }
-
-    @SuppressWarnings("resource")
-    private static void assertEntity(HttpEntityContainer response, ContentType expectedContentType, String expectedContent) throws IOException {
-        HttpEntity responseEntity = response.getEntity();
-        assertNotNull(responseEntity);
-
-        String contentType = responseEntity.getContentType();
-        assertNotNull(contentType);
-        assertEquals(expectedContentType.mimeType(), ContentType.parse(contentType).mimeType());
-
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        try (InputStream inputStream = responseEntity.getContent()) {
-            inputStream.transferTo(outputStream);
-        }
-        assertEquals(expectedContent, outputStream.toString(StandardCharsets.US_ASCII));
     }
 }

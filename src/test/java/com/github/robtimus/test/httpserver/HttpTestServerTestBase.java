@@ -17,9 +17,16 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.core5.http.HttpEntity;
+import org.apache.hc.core5.http.HttpEntityContainer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,5 +60,26 @@ abstract class HttpTestServerTestBase {
     @BeforeEach
     void clearEndpoints() {
         server.clearEndpoints();
+    }
+
+    @BeforeEach
+    void clearErrorHandlers() {
+        server.clearErrorHandlers();
+    }
+
+    @SuppressWarnings("resource")
+    static void assertEntity(HttpEntityContainer response, ContentType expectedContentType, String expectedContent) throws IOException {
+        HttpEntity responseEntity = response.getEntity();
+        assertNotNull(responseEntity);
+
+        String contentType = responseEntity.getContentType();
+        assertNotNull(contentType);
+        assertEquals(expectedContentType.mimeType(), ContentType.parse(contentType).mimeType());
+
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        try (InputStream inputStream = responseEntity.getContent()) {
+            inputStream.transferTo(outputStream);
+        }
+        assertEquals(expectedContent, outputStream.toString(StandardCharsets.US_ASCII));
     }
 }
