@@ -42,6 +42,7 @@ import static org.mockito.Mockito.when;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.ServerSocket;
 import java.net.SocketException;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -125,6 +126,31 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             assertEquals(0, response.getEntity().getContentLength());
             return null;
         });
+    }
+
+    @Nested
+    class OptionsTest {
+
+        @Test
+        void testCustomPort() throws IOException {
+            int port;
+            try (ServerSocket socket = new ServerSocket(0)) {
+                port = socket.getLocalPort();
+            }
+
+            try (HttpTestServer customServer = HttpTestServer.start(HttpTestServer.options().port(port))) {
+                URI baseUri = customServer.baseUri();
+                assertEquals(port, baseUri.getPort());
+
+                customServer.addEndpoint(".*", (request, response) -> response.statusCode(200));
+
+                ClassicHttpRequest request = new HttpGet(baseUri);
+                httpClient.execute(request, response -> {
+                    assertEquals(200, response.getCode());
+                    return null;
+                });
+            }
+        }
     }
 
     @Nested

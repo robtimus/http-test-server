@@ -84,6 +84,8 @@ import org.apache.hc.core5.net.URIBuilder;
 @SuppressWarnings("nls")
 public final class HttpTestServer implements Closeable {
 
+    private static final Options DEFAULT_OPTIONS = new Options();
+
     private final HttpServer httpServer;
     private final DelegatingRequestHandler delegatingRequestHandler;
     private final URI baseUri;
@@ -100,8 +102,19 @@ public final class HttpTestServer implements Closeable {
      * @return The started HTTP test server.
      * @throws IOException If the HTTP test server could not be started.
      */
-    @SuppressWarnings("resource")
     public static HttpTestServer start() throws IOException {
+        return start(null);
+    }
+
+    /**
+     * Starts a new HTTP test server.
+     *
+     * @param options Optional options for configuring the HTTP test server.
+     * @return The started HTTP test server.
+     * @throws IOException If the HTTP test server could not be started.
+     */
+    @SuppressWarnings("resource")
+    public static HttpTestServer start(Options options) throws IOException {
         DelegatingRequestHandler requestHandler = new DelegatingRequestHandler();
         RequestRouter<HttpRequestHandler> handlerMapper = RequestRouter.<HttpRequestHandler>builder(UriPatternType.URI_PATTERN)
                 .addRoute(RequestRouter.LOCAL_AUTHORITY, "*", requestHandler)
@@ -115,7 +128,9 @@ public final class HttpTestServer implements Closeable {
                 DefaultConnectionReuseStrategy.INSTANCE,
                 null);
 
-        int port = 0;
+        Options optionsToUse = options == null ? DEFAULT_OPTIONS : options;
+
+        int port = optionsToUse.port;
         InetAddress ifAddress = null;
         SocketConfig socketConfig = null;
         ServerSocketFactory serverSocketFactory = null;
@@ -140,6 +155,15 @@ public final class HttpTestServer implements Closeable {
         URI uri = createUri("http", RequestRouter.LOCAL_AUTHORITY.getHostName(), httpServer.getLocalPort());
 
         return new HttpTestServer(httpServer, requestHandler, uri);
+    }
+
+    /**
+     * Returns options for configuring {@link HttpTestServer} instances.
+     *
+     * @return A new {@link Options} instance with default settings.
+     */
+    public static Options options() {
+        return new Options();
     }
 
     /**
@@ -253,6 +277,31 @@ public final class HttpTestServer implements Closeable {
             return new URI(scheme, null, hostname, port, null, null, null);
         } catch (URISyntaxException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Options for configuring {@link HttpTestServer} instances.
+     *
+     * @author Rob Spoor
+     */
+    public static final class Options {
+
+        private int port;
+
+        private Options() {
+            this.port = 0;
+        }
+
+        /**
+         * Sets the port to use.
+         *
+         * @param port The port to use; 0 for a random port.
+         * @return This object.
+         */
+        public Options port(int port) {
+            this.port = port;
+            return this;
         }
     }
 
