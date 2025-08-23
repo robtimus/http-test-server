@@ -78,7 +78,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
     @Test
     @SuppressWarnings("resource")
-    void testNoMatchingEndpoints() throws IOException {
+    void testNoEndpoints() throws IOException {
         URI uri = server.baseUri();
 
         ClassicHttpRequest request = new HttpGet(uri);
@@ -89,60 +89,36 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         });
     }
 
-    @Nested
-    class MultipleMatchingEndpointsTest {
+    @Test
+    @SuppressWarnings("resource")
+    void testNoMatchingEndpoints() throws IOException {
+        URI uri = server.baseUri().resolve("/path/");
 
-        @Test
-        @SuppressWarnings("resource")
-        void testFirstMatchIsBest() throws IOException {
-            URI uri = server.baseUri().resolve("/path/");
+        server.addEndpoint("/non-match", (request, response) -> response.statusCode(500));
 
-            server.addEndpoint("/path/*", (request, response) -> response.statusCode(200));
-            server.addEndpoint("/non-match", (request, response) -> response.statusCode(500));
-            server.addEndpoint("*", (request, response) -> response.statusCode(400));
+        ClassicHttpRequest request = new HttpGet(uri);
+        httpClient.execute(request, response -> {
+            assertEquals(501, response.getCode());
+            assertEquals(0, response.getEntity().getContentLength());
+            return null;
+        });
+    }
 
-            ClassicHttpRequest request = new HttpGet(uri);
-            httpClient.execute(request, response -> {
-                assertEquals(200, response.getCode());
-                assertEquals(0, response.getEntity().getContentLength());
-                return null;
-            });
-        }
+    @Test
+    @SuppressWarnings("resource")
+    void testMultipleMatchingEndpoints() throws IOException {
+        URI uri = server.baseUri().resolve("/path/");
 
-        @Test
-        @SuppressWarnings("resource")
-        void testLastMatchIsBest() throws IOException {
-            URI uri = server.baseUri().resolve("/path/");
+        server.addEndpoint("/path/.*", (request, response) -> response.statusCode(200));
+        server.addEndpoint("/non-match", (request, response) -> response.statusCode(500));
+        server.addEndpoint(".*", (request, response) -> response.statusCode(400));
 
-            server.addEndpoint("/non-match", (request, response) -> response.statusCode(500));
-            server.addEndpoint("*", (request, response) -> response.statusCode(400));
-            server.addEndpoint("/path/*", (request, response) -> response.statusCode(200));
-
-            ClassicHttpRequest request = new HttpGet(uri);
-            httpClient.execute(request, response -> {
-                assertEquals(200, response.getCode());
-                assertEquals(0, response.getEntity().getContentLength());
-                return null;
-            });
-        }
-
-        @Test
-        @SuppressWarnings("resource")
-        void testExactMatchingEndpoints() throws IOException {
-            URI uri = server.baseUri().resolve("/path/");
-
-            server.addEndpoint("/non-match", (request, response) -> response.statusCode(500));
-            server.addEndpoint("/path/*", (request, response) -> response.statusCode(200));
-            server.addEndpoint("/path/", (request, response) -> response.statusCode(204));
-            server.addEndpoint("*", (request, response) -> response.statusCode(400));
-
-            ClassicHttpRequest request = new HttpGet(uri);
-            httpClient.execute(request, response -> {
-                assertEquals(204, response.getCode());
-                assertNull(response.getEntity());
-                return null;
-            });
-        }
+        ClassicHttpRequest request = new HttpGet(uri);
+        httpClient.execute(request, response -> {
+            assertEquals(200, response.getCode());
+            assertEquals(0, response.getEntity().getContentLength());
+            return null;
+        });
     }
 
     @Nested

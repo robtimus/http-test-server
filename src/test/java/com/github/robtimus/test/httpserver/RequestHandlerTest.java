@@ -55,7 +55,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testMethodAllowed(String method) throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint("*", RequestHandler.requireMethod("GET", handler));
+                server.addEndpoint(".*", RequestHandler.requireMethod("GET", handler));
 
                 ClassicHttpRequest request = new HttpUriRequestBase(method, server.baseUri());
                 httpClient.execute(request, response -> {
@@ -72,7 +72,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testMethodNotAllowed(String method) throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint("*", RequestHandler.requireMethod("GET", handler));
+                server.addEndpoint(".*", RequestHandler.requireMethod("GET", handler));
 
                 ClassicHttpRequest request = new HttpUriRequestBase(method, server.baseUri());
                 httpClient.execute(request, response -> {
@@ -93,7 +93,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testMethodAllowed(String method) throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint("*", RequestHandler.requireMethod(Set.of("GET", "POST"), handler));
+                server.addEndpoint(".*", RequestHandler.requireMethod(Set.of("GET", "POST"), handler));
 
                 ClassicHttpRequest request = new HttpUriRequestBase(method, server.baseUri());
                 httpClient.execute(request, response -> {
@@ -110,7 +110,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testMethodNotAllowed(String method) throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint("*", RequestHandler.requireMethod(Set.of("GET", "POST"), handler));
+                server.addEndpoint(".*", RequestHandler.requireMethod(Set.of("GET", "POST"), handler));
 
                 ClassicHttpRequest request = new HttpUriRequestBase(method, server.baseUri());
                 httpClient.execute(request, response -> {
@@ -134,7 +134,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testNoContentType() throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint("*", RequestHandler.requireContentType(ContentType.WILDCARD, handler));
+                server.addEndpoint(".*", RequestHandler.requireContentType(ContentType.WILDCARD, handler));
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri());
                 httpClient.execute(request, response -> {
@@ -151,7 +151,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testContentTypeAllowed(String contentType) throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint("*", RequestHandler.requireContentType(ContentType.parse("text/*"), handler));
+                server.addEndpoint(".*", RequestHandler.requireContentType(ContentType.parse("text/*"), handler));
 
                 ClassicHttpRequest request = new HttpPost(server.baseUri());
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.parse(contentType))) {
@@ -171,7 +171,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testContentTypeNotAllowed(String contentType) throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint("*", RequestHandler.requireContentType(ContentType.parse("text/*"), handler));
+                server.addEndpoint(".*", RequestHandler.requireContentType(ContentType.parse("text/*"), handler));
 
                 ClassicHttpRequest request = new HttpPost(server.baseUri());
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.parse(contentType))) {
@@ -194,7 +194,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testNoContentType() throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint("*", RequestHandler.requireContentType(Set.of(ContentType.WILDCARD, ContentType.parse("text/*")), handler));
+                server.addEndpoint(".*", RequestHandler.requireContentType(Set.of(ContentType.WILDCARD, ContentType.parse("text/*")), handler));
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri());
                 httpClient.execute(request, response -> {
@@ -212,7 +212,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 RequestHandler handler = mock(RequestHandler.class);
 
                 Set<ContentType> contentTypes = Set.of(ContentType.parse("text/*"), ContentType.parse("image/*"));
-                server.addEndpoint("*", RequestHandler.requireContentType(contentTypes, handler));
+                server.addEndpoint(".*", RequestHandler.requireContentType(contentTypes, handler));
 
                 ClassicHttpRequest request = new HttpPost(server.baseUri());
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.parse(contentType))) {
@@ -233,7 +233,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 RequestHandler handler = mock(RequestHandler.class);
 
                 Set<ContentType> contentTypes = Set.of(ContentType.parse("text/*"), ContentType.parse("image/*"));
-                server.addEndpoint("*", RequestHandler.requireContentType(contentTypes, handler));
+                server.addEndpoint(".*", RequestHandler.requireContentType(contentTypes, handler));
 
                 ClassicHttpRequest request = new HttpPost(server.baseUri());
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.parse(contentType))) {

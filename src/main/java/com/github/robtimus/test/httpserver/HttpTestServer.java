@@ -40,6 +40,9 @@ import java.util.TreeSet;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import javax.net.ServerSocketFactory;
@@ -59,7 +62,6 @@ import org.apache.hc.core5.http.impl.HttpProcessors;
 import org.apache.hc.core5.http.impl.bootstrap.HttpServer;
 import org.apache.hc.core5.http.impl.io.DefaultBHttpServerConnection;
 import org.apache.hc.core5.http.impl.io.HttpService;
-import org.apache.hc.core5.http.impl.routing.PathPatternMatcher;
 import org.apache.hc.core5.http.impl.routing.RequestRouter;
 import org.apache.hc.core5.http.io.HttpConnectionFactory;
 import org.apache.hc.core5.http.io.HttpRequestHandler;
@@ -149,6 +151,9 @@ public final class HttpTestServer implements Closeable {
 
     /**
      * Adds an endpoint.
+     * <p>
+     * If a request's path matches the {@linkplain Endpoint#pathPattern() path pattern} of multiple endpoints, the first added endpoint's
+     * {@linkplain Endpoint#requestHandler() request handler} will be called.
      *
      * @param endpoint The endpoint to add.
      * @throws NullPointerException If the given endpoint is {@code null}.
@@ -165,16 +170,17 @@ public final class HttpTestServer implements Closeable {
      * @param pathPattern The {@linkplain Endpoint#pathPattern() path pattern} for the endpoint.
      * @param requestHandler The {@linkplain Endpoint#requestHandler() request handler} for the endpoint.
      * @throws NullPointerException If the given path pattern or request handler is {@code null}.
+     * @see #addEndpoint(Endpoint)
      * @see Endpoint
      */
-    public void addEndpoint(String pathPattern, RequestHandler requestHandler) {
+    public void addEndpoint(Pattern pathPattern, RequestHandler requestHandler) {
         Objects.requireNonNull(pathPattern);
         Objects.requireNonNull(requestHandler);
 
         addEndpoint(new Endpoint() {
 
             @Override
-            public String pathPattern() {
+            public Pattern pathPattern() {
                 return pathPattern;
             }
 
@@ -183,6 +189,22 @@ public final class HttpTestServer implements Closeable {
                 return requestHandler;
             }
         });
+    }
+
+    /**
+     * Adds an endpoint. This method is shorthand for calling {@link #addEndpoint(Pattern, RequestHandler)} using a newly compiled {@link Pattern}.
+     *
+     * @param pathRegex The {@linkplain Endpoint#pathPattern() path pattern} for the endpoint, as a regex.
+     * @param requestHandler The {@linkplain Endpoint#requestHandler() request handler} for the endpoint.
+     * @throws NullPointerException If the given path regex or request handler is {@code null}.
+     * @throws PatternSyntaxException If the given path regex is invalid.
+     * @see Endpoint
+     */
+    public void addEndpoint(String pathRegex, RequestHandler requestHandler) {
+        Objects.requireNonNull(pathRegex);
+        Objects.requireNonNull(requestHandler);
+
+        addEndpoint(Pattern.compile(pathRegex), requestHandler);
     }
 
     /**
@@ -207,13 +229,23 @@ public final class HttpTestServer implements Closeable {
 
     private static final class DelegatingRequestHandler implements HttpRequestHandler {
 
-        private static final PathPatternMatcher PATH_PATTERN_MATCHER = PathPatternMatcher.INSTANCE;
-
         private final List<Endpoint> endpoints = new ArrayList<>();
 
         @Override
         public void handle(ClassicHttpRequest request, ClassicHttpResponse response, HttpContext context) throws HttpException, IOException {
-            RequestHandler requestHandler = findRequestHandler(request.getPath());
+            String path = request.getPath();
+
+            RequestHandler requestHandler = null;
+            synchronized (endpoints) {
+                for (Endpoint endpoint : endpoints) {
+                    Pattern pathPattern = endpoint.pathPattern();
+                    Matcher matcher = pathPattern.matcher(path);
+                    if (matcher.matches()) {
+                        requestHandler = endpoint.requestHandler();
+                        break;
+                    }
+                }
+            }
             if (requestHandler == null) {
                 response.setCode(StatusCode.NOT_IMPLEMENTED);
                 return;
@@ -221,30 +253,16 @@ public final class HttpTestServer implements Closeable {
             requestHandler.handle(new ClassicHttpRequestWrapper(request), new ClassicHttpResponseWrapper(response));
         }
 
-        private synchronized RequestHandler findRequestHandler(String path) {
-            Endpoint bestMatch = null;
-            String bestMatchPathPattern = null;
-            for (Endpoint endpoint : endpoints) {
-                String pathPattern = endpoint.pathPattern();
-                if (pathPattern.equals(path)) {
-                    return endpoint.requestHandler();
-                }
-                if (PATH_PATTERN_MATCHER.match(pathPattern, path)
-                        && (bestMatchPathPattern == null || PATH_PATTERN_MATCHER.isBetter(pathPattern, bestMatchPathPattern))) {
-
-                    bestMatch = endpoint;
-                    bestMatchPathPattern = pathPattern;
-                }
+        private void addEndpoint(Endpoint endpoint) {
+            synchronized (endpoints) {
+                endpoints.add(endpoint);
             }
-            return bestMatch == null ? null : bestMatch.requestHandler();
         }
 
-        private synchronized void addEndpoint(Endpoint endpoint) {
-            endpoints.add(endpoint);
-        }
-
-        private synchronized void clearEndpoints() {
-            endpoints.clear();
+        private void clearEndpoints() {
+            synchronized (endpoints) {
+                endpoints.clear();
+            }
         }
     }
 

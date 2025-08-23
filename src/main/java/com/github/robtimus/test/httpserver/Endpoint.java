@@ -17,6 +17,8 @@
 
 package com.github.robtimus.test.httpserver;
 
+import java.util.regex.Pattern;
+
 /**
  * An endpoint for an {@link HttpTestServer}.
  *
@@ -25,16 +27,11 @@ package com.github.robtimus.test.httpserver;
 public interface Endpoint {
 
     /**
-     * Returns the path pattern that identifies this endpoint. This pattern may take one of these forms:
-     * <ul>
-     *   <li>{@code *}</li>
-     *   <li>{@code *<path>}</li>
-     *   <li>{@code <path>*}</li>
-     * </ul>
+     * Returns the path pattern that identifies this endpoint.
      *
      * @return The path pattern that identifies this endpoint.
      */
-    String pathPattern();
+    Pattern pathPattern();
 
     /**
      * Returns the request handler that will execute the logic for this endpoint.
