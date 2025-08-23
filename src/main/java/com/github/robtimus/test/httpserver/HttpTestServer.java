@@ -236,12 +236,14 @@ public final class HttpTestServer implements Closeable {
             String path = request.getPath();
 
             RequestHandler requestHandler = null;
+            PathMatchResult pathMatchResult = null;
             synchronized (endpoints) {
                 for (Endpoint endpoint : endpoints) {
                     Pattern pathPattern = endpoint.pathPattern();
                     Matcher matcher = pathPattern.matcher(path);
                     if (matcher.matches()) {
                         requestHandler = endpoint.requestHandler();
+                        pathMatchResult = new PathMatchResult(matcher);
                         break;
                     }
                 }
@@ -250,7 +252,7 @@ public final class HttpTestServer implements Closeable {
                 response.setCode(StatusCode.NOT_IMPLEMENTED);
                 return;
             }
-            requestHandler.handle(new ClassicHttpRequestWrapper(request), new ClassicHttpResponseWrapper(response));
+            requestHandler.handle(new ClassicHttpRequestWrapper(request, pathMatchResult), new ClassicHttpResponseWrapper(response));
         }
 
         private void addEndpoint(Endpoint endpoint) {
@@ -273,12 +275,16 @@ public final class HttpTestServer implements Closeable {
     static final class ClassicHttpRequestWrapper implements Request {
 
         private final ClassicHttpRequest request;
+        private final PathMatchResult pathMatchResult;
+
         private final Parameters queryParameters;
         private final Headers headers;
         private final Optional<Body> body;
 
-        ClassicHttpRequestWrapper(ClassicHttpRequest request) throws IOException {
+        ClassicHttpRequestWrapper(ClassicHttpRequest request, PathMatchResult pathMatchResult) throws IOException {
             this.request = request;
+            this.pathMatchResult = pathMatchResult;
+
             this.queryParameters = new NameValuePairParameters(extractQueryParameters(request));
             this.headers = new HttpMessageHeaders(request);
             @SuppressWarnings("resource")
@@ -325,6 +331,11 @@ public final class HttpTestServer implements Closeable {
         public String path() {
             String path = request.getPath();
             return emptyIfNull(path);
+        }
+
+        @Override
+        public PathMatchResult pathMatchResult() {
+            return pathMatchResult;
         }
 
         @Override

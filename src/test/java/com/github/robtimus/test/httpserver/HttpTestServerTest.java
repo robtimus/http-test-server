@@ -51,6 +51,7 @@ import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
@@ -180,12 +181,14 @@ class HttpTestServerTest extends HttpTestServerTestBase {
     @Nested
     class ClassicHttpRequestWrapperTest {
 
+        private final PathMatchResult pathMatchResult = new PathMatchResult(Pattern.compile(".*").matcher(""));
+
         @ParameterizedTest
         @ValueSource(strings = { "GET", "POST", "DELETE", "PUT" })
         void testMethod(String method) throws IOException {
             ClassicHttpRequest httpRequest = new HttpUriRequestBase(method, server.baseUri());
 
-            Request request = new ClassicHttpRequestWrapper(httpRequest);
+            Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
             assertEquals(method, request.method());
         }
@@ -197,7 +200,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testNoScheme() throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(URI.create("/path"));
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 assertEquals(Optional.empty(), request.scheme());
             }
@@ -207,7 +210,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testScheme(String scheme) throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(URI.create(scheme + "://localhost"));
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 assertEquals(Optional.of(scheme), request.scheme());
             }
@@ -220,7 +223,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testNoUserInfo() throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://localhost/path"));
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 assertEquals(Optional.empty(), request.userInfo());
             }
@@ -230,7 +233,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testUserInfo(String userInfo) throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://" + userInfo + "@localhost/path"));
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 assertEquals(Optional.of(userInfo), request.userInfo());
             }
@@ -243,7 +246,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testNoHostName() throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(URI.create("http:///path"));
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 assertEquals(Optional.empty(), request.hostName());
             }
@@ -253,7 +256,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testHostName(String hostName) throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://" + hostName + ":8080/path"));
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 assertEquals(Optional.of(hostName), request.hostName());
             }
@@ -262,7 +265,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testIPv4() throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://127.0.0.1:8080/path"));
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 assertEquals(Optional.of("127.0.0.1"), request.hostName());
             }
@@ -271,7 +274,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testIPv6() throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://[::1]:8080/path"));
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 assertEquals(Optional.of("[::1]"), request.hostName());
             }
@@ -284,7 +287,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testNoHost() throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(URI.create("http:///path"));
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 assertEquals(OptionalInt.empty(), request.port());
             }
@@ -293,7 +296,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testNoPort() throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://localhost/path"));
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 assertEquals(OptionalInt.empty(), request.port());
             }
@@ -303,7 +306,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testPort(int port) throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://localhost:" + port + "/path"));
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 assertEquals(OptionalInt.of(port), request.port());
             }
@@ -319,7 +322,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 ClassicHttpRequest httpRequest = spy(new HttpGet(URI.create("http://localhost")));
                 when(httpRequest.getPath()).thenReturn(null);
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 assertEquals("", request.path());
             }
@@ -329,10 +332,19 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testPath(String path) throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://localhost" + path));
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 assertEquals(path, request.path());
             }
+        }
+
+        @Test
+        void testPathMatchResult() throws IOException {
+            ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+
+            Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
+
+            assertSame(pathMatchResult, request.pathMatchResult());
         }
 
         @Nested
@@ -344,7 +356,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testNoParameters(String queryString) throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(server.baseUri() + queryString);
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 Parameters queryParameters = request.queryParameters();
 
@@ -361,7 +373,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 ClassicHttpRequest httpRequest = new HttpGet(server.baseUri()
                         + "?param1=value1&param2=value2&param3=&param4&param2=value2a&PARAM1=VALUE1");
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 Parameters queryParameters = request.queryParameters();
 
@@ -437,7 +449,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testNoHeaders() throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 Headers headers = request.headers();
 
@@ -459,7 +471,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 httpRequest.addHeader("header2", "value2a");
                 httpRequest.addHeader("HEADER1", "VALUE1");
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 Headers headers = request.headers();
 
@@ -489,7 +501,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testNoBody() throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest);
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 assertEquals(Optional.empty(), request.body());
             }
@@ -500,7 +512,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN)) {
                     httpRequest.setEntity(entity);
 
-                    Request request = new ClassicHttpRequestWrapper(httpRequest);
+                    Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                     Body body = OptionalAssertions.assertIsPresent(request.body());
 
@@ -518,7 +530,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 try (HttpEntity entity = new StringEntity("test", (org.apache.hc.core5.http.ContentType) null)) {
                     httpRequest.setEntity(entity);
 
-                    Request request = new ClassicHttpRequestWrapper(httpRequest);
+                    Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                     Body body = assertIsPresent(request.body());
 
@@ -536,7 +548,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN, "gzip", false)) {
                     httpRequest.setEntity(entity);
 
-                    Request request = new ClassicHttpRequestWrapper(httpRequest);
+                    Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                     Body body = assertIsPresent(request.body());
 
@@ -555,7 +567,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN, chunked)) {
                     httpRequest.setEntity(entity);
 
-                    Request request = new ClassicHttpRequestWrapper(httpRequest);
+                    Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                     Body body = assertIsPresent(request.body());
 

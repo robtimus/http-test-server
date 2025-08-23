@@ -70,6 +70,14 @@ public interface Request {
     String path();
 
     /**
+     * Returns the result of matching this request's path with an endpoint's {@link Endpoint#pathPattern() path pattern}.
+     * This result allows retrieving values for any capturing groups defined in the path pattern without having to parse the path.
+     *
+     * @return The result of matching this request's path with an endpoint's {@link Endpoint#pathPattern() path pattern}.
+     */
+    PathMatchResult pathMatchResult();
+
+    /**
      * Returns the query parameters.
      *
      * @return The query parameters.
