@@ -200,21 +200,7 @@ public final class HttpTestServer implements Closeable {
      * @see Endpoint
      */
     public void addEndpoint(Pattern pathPattern, RequestHandler requestHandler) {
-        Objects.requireNonNull(pathPattern);
-        Objects.requireNonNull(requestHandler);
-
-        addEndpoint(new Endpoint() {
-
-            @Override
-            public Pattern pathPattern() {
-                return pathPattern;
-            }
-
-            @Override
-            public RequestHandler requestHandler() {
-                return requestHandler;
-            }
-        });
+        addEndpoint(Endpoint.of(pathPattern, requestHandler));
     }
 
     /**
@@ -421,6 +407,15 @@ public final class HttpTestServer implements Closeable {
         @Override
         public String method() {
             return request.getMethod();
+        }
+
+        @Override
+        public URI uri() {
+            try {
+                return request.getUri();
+            } catch (URISyntaxException e) {
+                throw new IllegalStateException(e);
+            }
         }
 
         @Override

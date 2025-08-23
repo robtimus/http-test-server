@@ -318,6 +318,39 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         }
 
         @Nested
+        class UriTest {
+
+            @Test
+            void testSimpleUri() throws IOException {
+                ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
+
+                assertEquals(server.baseUri().resolve("/"), request.uri());
+            }
+
+            @Test
+            void testFullUri() throws IOException {
+                URI uri = URI.create("https://example.org/path?param=value");
+                ClassicHttpRequest httpRequest = new HttpGet(uri);
+
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
+
+                assertEquals(uri, request.uri());
+            }
+
+            @Test
+            void testFailure() throws IOException, URISyntaxException {
+                ClassicHttpRequest httpRequest = mock(ClassicHttpRequest.class);
+                when(httpRequest.getUri()).thenThrow(URISyntaxException.class);
+
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
+
+                assertThrows(IllegalStateException.class, request::uri);
+            }
+        }
+
+        @Nested
         class SchemeTest {
 
             @Test

@@ -17,6 +17,7 @@
 
 package com.github.robtimus.test.httpserver;
 
+import java.net.URI;
 import java.util.Optional;
 import java.util.OptionalInt;
 
@@ -33,6 +34,13 @@ public interface Request {
      * @return The HTTP method.
      */
     String method();
+
+    /**
+     * Returns the request URI.
+     *
+     * @return The request URI.
+     */
+    URI uri();
 
     /**
      * Returns the scheme.

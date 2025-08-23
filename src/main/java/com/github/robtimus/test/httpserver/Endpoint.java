@@ -17,6 +17,7 @@
 
 package com.github.robtimus.test.httpserver;
 
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
@@ -39,4 +40,30 @@ public interface Endpoint {
      * @return The request handler that will execute the logic for this endpoint.
      */
     RequestHandler requestHandler();
+
+    /**
+     * Creates a new endpoint.
+     *
+     * @param pathPattern The {@linkplain #pathPattern() path pattern} for the new endpoint.
+     * @param requestHandler The {@linkplain #requestHandler() request handler} for the new endpoint.
+     * @return The created endpoint.
+     * @throws NullPointerException If the given path pattern or request handler is {@code null}.
+     */
+    static Endpoint of(Pattern pathPattern, RequestHandler requestHandler) {
+        Objects.requireNonNull(pathPattern);
+        Objects.requireNonNull(requestHandler);
+
+        return new Endpoint() {
+
+            @Override
+            public Pattern pathPattern() {
+                return pathPattern;
+            }
+
+            @Override
+            public RequestHandler requestHandler() {
+                return requestHandler;
+            }
+        };
+    }
 }
