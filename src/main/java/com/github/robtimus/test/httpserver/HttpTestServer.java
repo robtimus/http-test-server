@@ -128,7 +128,7 @@ public final class HttpTestServer implements Closeable {
                 DefaultConnectionReuseStrategy.INSTANCE,
                 null);
 
-        Options optionsToUse = options == null ? DEFAULT_OPTIONS : options;
+        Options optionsToUse = options != null ? options : DEFAULT_OPTIONS;
 
         int port = optionsToUse.port;
         InetAddress ifAddress = null;
@@ -299,6 +299,10 @@ public final class HttpTestServer implements Closeable {
         @Override
         public void handle(ClassicHttpRequest httpRequest, ClassicHttpResponse httpResponse, HttpContext context) throws HttpException, IOException {
             String path = httpRequest.getPath();
+            int indexOfQueryParams = path.indexOf('?');
+            if (indexOfQueryParams != -1) {
+                path = path.substring(0, indexOfQueryParams);
+            }
 
             RequestHandler requestHandler = null;
             PathMatchResult pathMatchResult = null;
@@ -375,7 +379,7 @@ public final class HttpTestServer implements Closeable {
     }
 
     private static String emptyIfNull(String s) {
-        return s == null ? "" : s;
+        return s != null ? s : "";
     }
 
     static final class ClassicHttpRequestWrapper implements Request {
@@ -383,6 +387,8 @@ public final class HttpTestServer implements Closeable {
         private final ClassicHttpRequest request;
         private final PathMatchResult pathMatchResult;
 
+        private final URI uri;
+        private final String path;
         private final Parameters queryParameters;
         private final Headers headers;
         private final Optional<Body> body;
@@ -391,17 +397,22 @@ public final class HttpTestServer implements Closeable {
             this.request = request;
             this.pathMatchResult = pathMatchResult;
 
-            this.queryParameters = new NameValuePairParameters(extractQueryParameters(request));
+            this.uri = extractUri(request);
+            URIBuilder uriBuilder = new URIBuilder(uri);
+            this.path = emptyIfNull(uriBuilder.getPath());
+            this.queryParameters = new NameValuePairParameters(uriBuilder.getQueryParams());
             this.headers = new HttpMessageHeaders(request);
             @SuppressWarnings("resource")
             HttpEntity entity = request.getEntity();
             this.body = Optional.ofNullable(toBody(entity));
         }
 
-        private static List<NameValuePair> extractQueryParameters(ClassicHttpRequest request) {
-            // The full URI is not needed, only the path since that contains the query parameters
-            URI uri = URI.create("http://localhost/" + request.getPath());
-            return new URIBuilder(uri).getQueryParams();
+        static URI extractUri(ClassicHttpRequest request) {
+            try {
+                return request.getUri();
+            } catch (URISyntaxException e) {
+                throw new IllegalStateException(e);
+            }
         }
 
         @Override
@@ -411,11 +422,7 @@ public final class HttpTestServer implements Closeable {
 
         @Override
         public URI uri() {
-            try {
-                return request.getUri();
-            } catch (URISyntaxException e) {
-                throw new IllegalStateException(e);
-            }
+            return this.uri;
         }
 
         @Override
@@ -438,14 +445,13 @@ public final class HttpTestServer implements Closeable {
         @Override
         public OptionalInt port() {
             URIAuthority authority = request.getAuthority();
-            int port = authority == null ? -1 : authority.getPort();
-            return port == -1 ? OptionalInt.empty() : OptionalInt.of(port);
+            int port = authority != null ? authority.getPort() : -1;
+            return port != -1 ? OptionalInt.of(port) : OptionalInt.empty();
         }
 
         @Override
         public String path() {
-            String path = request.getPath();
-            return emptyIfNull(path);
+            return path;
         }
 
         @Override
@@ -572,7 +578,7 @@ public final class HttpTestServer implements Closeable {
         @Override
         @SuppressWarnings("resource")
         public Response body(Body body) {
-            HttpEntity entity = body == null ? null : new BodyHttpEntity(body);
+            HttpEntity entity = body != null ? new BodyHttpEntity(body) : null;
             response.setEntity(entity);
             this.body = Optional.ofNullable(body);
             return this;

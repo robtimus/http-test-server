@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.fail;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.SocketException;
@@ -68,10 +69,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 ClassicHttpRequest request = new HttpPost(server.baseUri().resolve("/test/"));
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN)) {
                     request.setEntity(entity);
-                    httpClient.execute(request, response -> {
-                        assertEquals(200, response.getCode());
-                        return null;
-                    });
+                    sendRequest(request, response -> assertEquals(200, response.getCode()));
                 }
 
                 failureCaptor.throwUncheckedFailure();
@@ -89,10 +87,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 });
 
                 ClassicHttpRequest request = new HttpPost(server.baseUri().resolve("/test/"));
-                assertThrows(SocketException.class, () -> httpClient.execute(request, response -> {
-                    assertEquals(200, response.getCode());
-                    return null;
-                }));
+                assertThrows(SocketException.class, () -> sendRequest(request, response -> fail()));
 
                 failureCaptor.throwUncheckedFailure();
 
@@ -109,10 +104,9 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 });
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
-                httpClient.execute(request, response -> {
+                sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
-                    return null;
                 });
 
                 AssertionFailedError failure = assertThrows(AssertionFailedError.class, failureCaptor::throwUncheckedFailure);
@@ -131,10 +125,9 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 });
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
-                httpClient.execute(request, response -> {
+                sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
-                    return null;
                 });
 
                 IllegalStateException failure = assertThrows(IllegalStateException.class, failureCaptor::throwUncheckedFailure);
@@ -152,10 +145,9 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 });
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
-                httpClient.execute(request, response -> {
+                sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
-                    return null;
                 });
 
                 UncheckedIOException failure = assertThrows(UncheckedIOException.class, failureCaptor::throwUncheckedFailure);
@@ -183,9 +175,8 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 ClassicHttpRequest request = new HttpPost(server.baseUri().resolve("/test/"));
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN)) {
                     request.setEntity(entity);
-                    httpClient.execute(request, response -> {
+                    sendRequest(request, response -> {
                         assertEquals(204, response.getCode());
-                        return null;
                     });
                 }
 
@@ -205,10 +196,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 });
 
                 ClassicHttpRequest request = new HttpPost(server.baseUri().resolve("/test/"));
-                assertThrows(SocketException.class, () -> httpClient.execute(request, response -> {
-                    assertEquals(200, response.getCode());
-                    return null;
-                }));
+                assertThrows(SocketException.class, () -> sendRequest(request, response -> fail()));
 
                 failureCaptor.throwUncheckedFailure();
 
@@ -227,10 +215,9 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 });
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
-                httpClient.execute(request, response -> {
+                sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
-                    return null;
                 });
 
                 AssertionFailedError failure = assertThrows(AssertionFailedError.class, failureCaptor::throwUncheckedFailure);
@@ -250,10 +237,9 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 });
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
-                httpClient.execute(request, response -> {
+                sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
-                    return null;
                 });
 
                 IllegalStateException failure = assertThrows(IllegalStateException.class, failureCaptor::throwUncheckedFailure);
@@ -272,10 +258,9 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 });
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
-                httpClient.execute(request, response -> {
+                sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
-                    return null;
                 });
 
                 UncheckedIOException failure = assertThrows(UncheckedIOException.class, failureCaptor::throwUncheckedFailure);
@@ -299,9 +284,8 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 ClassicHttpRequest request = new HttpPost(server.baseUri().resolve("/test/"));
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN)) {
                     request.setEntity(entity);
-                    httpClient.execute(request, response -> {
+                    sendRequest(request, response -> {
                         assertEquals(200, response.getCode());
-                        return null;
                     });
                 }
 
@@ -318,10 +302,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 }));
 
                 ClassicHttpRequest request = new HttpPost(server.baseUri().resolve("/test/"));
-                assertThrows(SocketException.class, () -> httpClient.execute(request, response -> {
-                    assertEquals(200, response.getCode());
-                    return null;
-                }));
+                assertThrows(SocketException.class, () -> sendRequest(request, response -> fail()));
 
                 failureCaptor.throwUncheckedFailure();
 
@@ -336,10 +317,9 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 }));
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
-                httpClient.execute(request, response -> {
+                sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
-                    return null;
                 });
 
                 AssertionFailedError failure = assertThrows(AssertionFailedError.class, failureCaptor::throwUncheckedFailure);
@@ -356,10 +336,9 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 }));
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
-                httpClient.execute(request, response -> {
+                sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
-                    return null;
                 });
 
                 IllegalStateException failure = assertThrows(IllegalStateException.class, failureCaptor::throwUncheckedFailure);
@@ -375,10 +354,9 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 }));
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
-                httpClient.execute(request, response -> {
+                sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
-                    return null;
                 });
 
                 UncheckedIOException failure = assertThrows(UncheckedIOException.class, failureCaptor::throwUncheckedFailure);

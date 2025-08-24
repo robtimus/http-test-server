@@ -36,10 +36,9 @@ class ErrorHandlerTest extends HttpTestServerTestBase {
         server.setErrorHandler(IOException.class, ErrorHandler.internalServerError());
 
         ClassicHttpRequest request = new HttpGet(server.baseUri());
-        httpClient.execute(request, response -> {
+        sendRequest(request, response -> {
             assertEquals(500, response.getCode());
             assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
-            return null;
         });
     }
 }

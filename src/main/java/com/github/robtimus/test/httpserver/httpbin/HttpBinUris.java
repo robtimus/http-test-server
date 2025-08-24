@@ -1,0 +1,241 @@
+/*
+ * HttpBinUris.java
+ * Copyright 2025 Rob Spoor
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.github.robtimus.test.httpserver.httpbin;
+
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.Objects;
+import org.apache.hc.core5.net.URIBuilder;
+import com.github.robtimus.test.httpserver.Header;
+
+/**
+ * A factory for URIs to endpoints similar to those of <a href="https://httpbin.org/">https://httpbin.org/</a>.
+ * URLs created by this class will match those used for endpoints returned by {@link HttpBinEndpoints}.
+ *
+ * @author Rob Spoor
+ */
+@SuppressWarnings("nls")
+public final class HttpBinUris {
+
+    private HttpBinUris() {
+    }
+
+    // HTTP Methods
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#delete()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#delete()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI delete(URI baseUri) {
+        return addPath(baseUri, "/delete");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#get()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#get()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI get(URI baseUri) {
+        return addPath(baseUri, "/get");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#patch()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#patch()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI patch(URI baseUri) {
+        return addPath(baseUri, "/patch");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#post()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#post()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI post(URI baseUri) {
+        return addPath(baseUri, "/post");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#put()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#put()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI put(URI baseUri) {
+        return addPath(baseUri, "/put");
+    }
+
+    // Auth
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#basicAuth()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param user The expected user name.
+     * @param passwd The expected password.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#basicAuth()}.
+     * @throws NullPointerException If the given base URI, user name or password is {@code null}.
+     */
+    public static URI basicAuth(URI baseUri, String user, String passwd) {
+        Objects.requireNonNull(user);
+        Objects.requireNonNull(passwd);
+        return addPath(baseUri, "/basic-auth/" + user + "/" + passwd);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#bearer()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#bearer()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI bearer(URI baseUri) {
+        return addPath(baseUri, "/bearer");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#hiddenBasicAuth()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param user The expected user name.
+     * @param passwd The expected password.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#hiddenBasicAuth()}.
+     * @throws NullPointerException If the given base URI, user name or password is {@code null}.
+     */
+    public static URI hiddenBasicAuth(URI baseUri, String user, String passwd) {
+        Objects.requireNonNull(user);
+        Objects.requireNonNull(passwd);
+        return addPath(baseUri, "/hidden-basic-auth/" + user + "/" + passwd);
+    }
+
+    // Status codes
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#status()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param code The status code to return.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#status()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI status(URI baseUri, int code) {
+        return addPath(baseUri, "/status/" + code);
+    }
+
+    // Request inspection
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#headers()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#headers()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI headers(URI baseUri) {
+        return addPath(baseUri, "/headers");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#userAgent()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#userAgent()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI userAgent(URI baseUri) {
+        return addPath(baseUri, "/user-agent");
+    }
+
+    // Response inspection
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#cache()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#cache()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI cache(URI baseUri) {
+        return addPath(baseUri, "/cache");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#cacheControl()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param value The maximum cache-control age in seconds.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#cacheControl()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI cacheControl(URI baseUri, int value) {
+        return addPath(baseUri, "/cache/" + value);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#eTag()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param eTag The ETag value to check against.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#eTag()}.
+     * @throws NullPointerException If the given base URI or ETag value is {@code null}.
+     */
+    public static URI eTag(URI baseUri, String eTag) {
+        Objects.requireNonNull(eTag);
+        return addPath(baseUri, "/etag/" + eTag);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#responseHeaders()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param headers The headers to add as query parameters.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#responseHeaders()}.
+     * @throws NullPointerException If the given base URI or any of the given headers is {@code null}.
+     */
+    public static URI responseHeaders(URI baseUri, Header... headers) {
+        try {
+            URIBuilder uriBuilder = new URIBuilder(baseUri + "/response-headers");
+            for (Header header : headers) {
+                uriBuilder.addParameter(header.name(), header.value());
+            }
+            return uriBuilder.build();
+        } catch (URISyntaxException e) {
+            // This should never occur, since the input guarantees that the result will always be a valid URI
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // utility methods
+
+    private static URI addPath(URI baseUri, String path) {
+        Objects.requireNonNull(baseUri);
+        return URI.create(baseUri + path);
+    }
+}

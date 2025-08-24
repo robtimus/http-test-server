@@ -53,10 +53,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 server.addEndpoint(".*", RequestHandler.requireMethod("GET", handler));
 
                 ClassicHttpRequest request = new HttpUriRequestBase(method, server.baseUri());
-                httpClient.execute(request, response -> {
-                    assertEquals(200, response.getCode());
-                    return null;
-                });
+                sendRequest(request, response -> assertEquals(200, response.getCode()));
 
                 verify(handler).handle(any(), any());
                 verifyNoMoreInteractions(handler);
@@ -70,10 +67,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 server.addEndpoint(".*", RequestHandler.requireMethod("GET", handler));
 
                 ClassicHttpRequest request = new HttpUriRequestBase(method, server.baseUri());
-                httpClient.execute(request, response -> {
+                sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
-                    return null;
                 });
 
                 verifyNoInteractions(handler);
@@ -91,10 +87,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 server.addEndpoint(".*", RequestHandler.requireMethod(Set.of("GET", "POST"), handler));
 
                 ClassicHttpRequest request = new HttpUriRequestBase(method, server.baseUri());
-                httpClient.execute(request, response -> {
-                    assertEquals(200, response.getCode());
-                    return null;
-                });
+                sendRequest(request, response -> assertEquals(200, response.getCode()));
 
                 verify(handler).handle(any(), any());
                 verifyNoMoreInteractions(handler);
@@ -108,10 +101,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 server.addEndpoint(".*", RequestHandler.requireMethod(Set.of("GET", "POST"), handler));
 
                 ClassicHttpRequest request = new HttpUriRequestBase(method, server.baseUri());
-                httpClient.execute(request, response -> {
+                sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
-                    return null;
                 });
 
                 verifyNoInteractions(handler);
@@ -132,10 +124,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 server.addEndpoint(".*", RequestHandler.requireContentType(ContentType.WILDCARD, handler));
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri());
-                httpClient.execute(request, response -> {
+                sendRequest(request, response -> {
                     assertEquals(415, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Unsupported Media Type");
-                    return null;
                 });
 
                 verifyNoInteractions(handler);
@@ -151,10 +142,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 ClassicHttpRequest request = new HttpPost(server.baseUri());
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.parse(contentType))) {
                     request.setEntity(entity);
-                    httpClient.execute(request, response -> {
-                        assertEquals(200, response.getCode());
-                        return null;
-                    });
+                    sendRequest(request, response -> assertEquals(200, response.getCode()));
                 }
 
                 verify(handler).handle(any(), any());
@@ -171,10 +159,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 ClassicHttpRequest request = new HttpPost(server.baseUri());
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.parse(contentType))) {
                     request.setEntity(entity);
-                    httpClient.execute(request, response -> {
+                    sendRequest(request, response -> {
                         assertEquals(415, response.getCode());
                         assertEntity(response, ContentType.TEXT_PLAIN, "Unsupported Media Type");
-                        return null;
                     });
                 }
 
@@ -192,10 +179,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 server.addEndpoint(".*", RequestHandler.requireContentType(Set.of(ContentType.WILDCARD, ContentType.parse("text/*")), handler));
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri());
-                httpClient.execute(request, response -> {
+                sendRequest(request, response -> {
                     assertEquals(415, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Unsupported Media Type");
-                    return null;
                 });
 
                 verifyNoInteractions(handler);
@@ -212,10 +198,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 ClassicHttpRequest request = new HttpPost(server.baseUri());
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.parse(contentType))) {
                     request.setEntity(entity);
-                    httpClient.execute(request, response -> {
-                        assertEquals(200, response.getCode());
-                        return null;
-                    });
+                    sendRequest(request, response -> assertEquals(200, response.getCode()));
                 }
 
                 verify(handler).handle(any(), any());
@@ -233,10 +216,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 ClassicHttpRequest request = new HttpPost(server.baseUri());
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.parse(contentType))) {
                     request.setEntity(entity);
-                    httpClient.execute(request, response -> {
+                    sendRequest(request, response -> {
                         assertEquals(415, response.getCode());
                         assertEntity(response, ContentType.TEXT_PLAIN, "Unsupported Media Type");
-                        return null;
                     });
                 }
 

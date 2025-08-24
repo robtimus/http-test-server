@@ -66,6 +66,8 @@
 
     <version.httpclient>5.5</version.httpclient>
     <version.junit-support>3.1</version.junit-support>
+    <version.json>20250517</version.json>
+    <version.pioneer>2.3.0</version.pioneer>
   </properties>
 
   <dependencies>
@@ -73,6 +75,12 @@
       <groupId>org.apache.httpcomponents.client5</groupId>
       <artifactId>httpclient5</artifactId>
       <version>${version.httpclient}</version>
+    </dependency>
+
+    <dependency>
+      <groupId>org.json</groupId>
+      <artifactId>json</artifactId>
+      <version>${version.json}</version>
     </dependency>
 
     <dependency>
@@ -91,6 +99,19 @@
       <groupId>org.mockito</groupId>
       <artifactId>mockito-core</artifactId>
       <scope>test</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit-pioneer</groupId>
+      <artifactId>junit-pioneer</artifactId>
+      <version>${version.pioneer}</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.junit.platform</groupId>
+          <artifactId>junit-platform-launcher</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
 
     <dependency>
@@ -187,6 +208,7 @@
             -javaagent:${org.mockito:mockito-core:jar}
             <!-- Allow JUnit to fully access the test classes -->
             --add-opens com.github.robtimus.test.httpserver/com.github.robtimus.test.httpserver=ALL-UNNAMED
+            --add-opens com.github.robtimus.test.httpserver/com.github.robtimus.test.httpserver.httpbin=ALL-UNNAMED
           </argLine>
         </configuration>
       </plugin>

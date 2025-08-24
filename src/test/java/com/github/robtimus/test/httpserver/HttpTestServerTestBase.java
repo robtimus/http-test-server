@@ -17,25 +17,49 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.arrayContainingInAnyOrder;
+import static org.hamcrest.Matchers.arrayWithSize;
+import static org.hamcrest.Matchers.emptyArray;
+import static org.hamcrest.Matchers.equalTo;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.core5.http.ClassicHttpRequest;
+import org.apache.hc.core5.http.ClassicHttpResponse;
+import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.HttpEntityContainer;
+import org.apache.hc.core5.http.HttpException;
+import org.apache.hc.core5.http.HttpMessage;
+import org.apache.hc.core5.http.message.BasicHeader;
+import org.hamcrest.Description;
+import org.hamcrest.Matcher;
+import org.hamcrest.TypeSafeMatcher;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 
-abstract class HttpTestServerTestBase {
+@SuppressWarnings({ "javadoc", "nls" })
+public abstract class HttpTestServerTestBase {
 
-    static HttpTestServer server;
+    protected static HttpTestServer server;
 
-    static CloseableHttpClient httpClient;
+    private static CloseableHttpClient httpClient;
 
     @BeforeAll
     static void startServer() throws IOException {
@@ -49,7 +73,10 @@ abstract class HttpTestServerTestBase {
 
     @BeforeAll
     static void setupClient() {
-        httpClient = HttpClients.createMinimal();
+        httpClient = HttpClients.custom()
+                .disableAutomaticRetries()
+                .disableRedirectHandling()
+                .build();
     }
 
     @AfterAll
@@ -67,8 +94,26 @@ abstract class HttpTestServerTestBase {
         server.clearErrorHandlers();
     }
 
+    protected static void sendRequest(ClassicHttpRequest request, ResponseAsserter responseAsserter) throws IOException {
+        httpClient.execute(request, response -> {
+            responseAsserter.assertResponse(response);
+            return null;
+        });
+    }
+
+    protected static void assertEntity(HttpEntityContainer response, ContentType expectedContentType, String expectedContent) throws IOException {
+        assertEntity(response, expectedContentType, equalTo(expectedContent));
+    }
+
+    protected static void assertEntity(HttpEntityContainer response, ContentType expectedContentType, Matcher<String> contentMatcher)
+            throws IOException {
+
+        String content = assertEntity(response, expectedContentType);
+        assertThat(content, contentMatcher);
+    }
+
     @SuppressWarnings("resource")
-    static void assertEntity(HttpEntityContainer response, ContentType expectedContentType, String expectedContent) throws IOException {
+    protected static String assertEntity(HttpEntityContainer response, ContentType expectedContentType) throws IOException {
         HttpEntity responseEntity = response.getEntity();
         assertNotNull(responseEntity);
 
@@ -80,6 +125,108 @@ abstract class HttpTestServerTestBase {
         try (InputStream inputStream = responseEntity.getContent()) {
             inputStream.transferTo(outputStream);
         }
-        assertEquals(expectedContent, outputStream.toString(StandardCharsets.US_ASCII));
+        return outputStream.toString(StandardCharsets.US_ASCII);
+    }
+
+    protected static void assertNoEntity(HttpEntityContainer response) throws IOException {
+        @SuppressWarnings("resource")
+        HttpEntity responseEntity = response.getEntity();
+        if (responseEntity != null) {
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            try (InputStream inputStream = responseEntity.getContent()) {
+                inputStream.transferTo(outputStream);
+            }
+            assertArrayEquals(new byte[0], outputStream.toByteArray());
+        }
+    }
+
+    protected static void assertHeader(HttpMessage response, String name, String expectedValue) {
+        assertHeader(response, name, equalTo(expectedValue));
+    }
+
+    protected static void assertHeader(HttpMessage response, String name, Matcher<String> valueMatcher) {
+        Header[] headers = response.getHeaders(name);
+        assertThat(headers, arrayWithSize(1));
+        assertThat(headers[0].getValue(), valueMatcher);
+    }
+
+    protected static void assertHeaders(HttpMessage response, String name, String... expectedValues) {
+        Collection<Matcher<? super Header>> headerMatchers = Arrays.stream(expectedValues)
+                .map(value -> new HeaderMatcher(name, value))
+                .collect(Collectors.toList());
+
+        Header[] headers = response.getHeaders(name);
+        assertThat(headers, arrayContainingInAnyOrder(headerMatchers));
+    }
+
+    protected static void assertNoHeader(HttpMessage response, String name) {
+        Header[] headers = response.getHeaders(name);
+        assertThat(headers, emptyArray());
+    }
+
+    protected interface ResponseAsserter {
+
+        void assertResponse(ClassicHttpResponse response) throws HttpException, IOException;
+    }
+
+    protected static Matcher<Header> headerMatcher(Header expected) {
+        return new HeaderMatcher(expected);
+    }
+
+    protected static Matcher<Header> headerMatcher(String expectedName, String expectedValue) {
+        return new HeaderMatcher(expectedName, expectedValue);
+    }
+
+    protected static Matcher<String> dateHeaderValueMatcher(ZonedDateTime expectedValue) {
+        return new DateHeaderMatcher(expectedValue);
+    }
+
+    private static final class HeaderMatcher extends TypeSafeMatcher<Header> {
+
+        private final Header expected;
+
+        private HeaderMatcher(Header expected) {
+            this.expected = expected;
+        }
+
+        private HeaderMatcher(String expectedName, String expectedValue) {
+            this(new BasicHeader(expectedName, expectedValue));
+        }
+
+        @Override
+        protected boolean matchesSafely(Header item) {
+            return Objects.equals(expected.getName(), item.getName())
+                    && Objects.equals(expected.getValue(), item.getValue());
+        }
+
+        @Override
+        public void describeTo(Description description) {
+            description.appendValue(expected);
+        }
+    }
+
+    private static final class DateHeaderMatcher extends TypeSafeMatcher<String> {
+
+        private final ZonedDateTime expected;
+
+        private DateHeaderMatcher(ZonedDateTime expected) {
+            this.expected = expected;
+        }
+
+        @Override
+        protected boolean matchesSafely(String item) {
+            try {
+                ZonedDateTime dateTime = ZonedDateTime.parse(item, DateTimeFormatter.RFC_1123_DATE_TIME);
+                Duration diff = Duration.between(dateTime, expected).abs();
+                return diff.toSeconds() <= 1;
+            } catch (@SuppressWarnings("unused") DateTimeParseException e) {
+                return false;
+            }
+        }
+
+        @Override
+        public void describeTo(Description description) {
+            description.appendText("a valid date within 1 second of ").appendValue(expected);
+        }
     }
 }

@@ -25,6 +25,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -58,6 +59,17 @@ public final class Body {
      */
     public InputStream content() {
         return new ByteArrayInputStream(content);
+    }
+
+    /**
+     * Returns the content as base64.
+     *
+     * @param encoder The base64 encoder to use.
+     * @return The content as base64.
+     * @throws NullPointerException If the given base64 encoder is {@code null}.
+     */
+    public String content(Base64.Encoder encoder) {
+        return encoder.encodeToString(content);
     }
 
     /**

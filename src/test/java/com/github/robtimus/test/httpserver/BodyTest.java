@@ -32,6 +32,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.OptionalLong;
+import org.apache.hc.client5.http.utils.Base64;
 import org.apache.hc.core5.http.message.BasicHttpResponse;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -157,6 +158,7 @@ class BodyTest {
             assertEquals(Optional.empty(), body.contentEncoding());
             assertFalse(body.isChunked());
 
+            assertEquals(Base64.encodeBase64String(expected), body.content(java.util.Base64.getEncoder()));
             assertArrayEquals(expected, body.content(is -> {
                 ByteArrayOutputStream os = new ByteArrayOutputStream();
                 is.transferTo(os);

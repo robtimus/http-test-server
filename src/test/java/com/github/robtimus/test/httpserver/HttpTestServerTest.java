@@ -30,11 +30,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -50,7 +50,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
@@ -62,14 +61,13 @@ import java.util.stream.Collectors;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.apache.hc.core5.http.message.BasicClassicHttpResponse;
-import org.apache.hc.core5.http.message.BasicHeader;
-import org.hamcrest.Description;
-import org.hamcrest.TypeSafeMatcher;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -89,10 +87,9 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         URI uri = server.baseUri();
 
         ClassicHttpRequest request = new HttpGet(uri);
-        httpClient.execute(request, response -> {
+        sendRequest(request, response -> {
             assertEquals(501, response.getCode());
             assertEquals(0, response.getEntity().getContentLength());
-            return null;
         });
     }
 
@@ -104,10 +101,9 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         server.addEndpoint("/non-match", (request, response) -> response.statusCode(500));
 
         ClassicHttpRequest request = new HttpGet(uri);
-        httpClient.execute(request, response -> {
+        sendRequest(request, response -> {
             assertEquals(501, response.getCode());
             assertEquals(0, response.getEntity().getContentLength());
-            return null;
         });
     }
 
@@ -121,10 +117,25 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         server.addEndpoint(".*", (request, response) -> response.statusCode(400));
 
         ClassicHttpRequest request = new HttpGet(uri);
-        httpClient.execute(request, response -> {
+        sendRequest(request, response -> {
             assertEquals(200, response.getCode());
             assertEquals(0, response.getEntity().getContentLength());
-            return null;
+        });
+    }
+
+    @Test
+    @SuppressWarnings("resource")
+    void testMatchIgnoringQueryParams() throws IOException {
+        URI uri = server.baseUri().resolve("/path/?param=value");
+
+        server.addEndpoint("/path/", (request, response) -> response.statusCode(200));
+        server.addEndpoint("/non-match", (request, response) -> response.statusCode(500));
+        server.addEndpoint(".*", (request, response) -> response.statusCode(400));
+
+        ClassicHttpRequest request = new HttpGet(uri);
+        sendRequest(request, response -> {
+            assertEquals(200, response.getCode());
+            assertEquals(0, response.getEntity().getContentLength());
         });
     }
 
@@ -145,10 +156,15 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 customServer.addEndpoint(".*", (request, response) -> response.statusCode(200));
 
                 ClassicHttpRequest request = new HttpGet(baseUri);
-                httpClient.execute(request, response -> {
-                    assertEquals(200, response.getCode());
-                    return null;
-                });
+                // Don't use sendRequest because that uses httpClient, which keeps the connection alive.
+                // As a result, closing the custom server takes longer.
+                try (CloseableHttpClient customHttpClient = HttpClients.createMinimal()) {
+                    customHttpClient.execute(request, response -> {
+                        assertEquals(200, response.getCode());
+
+                        return null;
+                    });
+                }
             }
         }
     }
@@ -163,9 +179,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             });
 
             ClassicHttpRequest request = new HttpGet(server.baseUri());
-            assertThrows(SocketException.class, () -> httpClient.execute(request, response -> {
-                return null;
-            }));
+            assertThrows(SocketException.class, () -> sendRequest(request, response -> fail()));
         }
 
         @ParameterizedTest
@@ -178,10 +192,9 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             server.setErrorHandler(errorType, ErrorHandler.internalServerError());
 
             ClassicHttpRequest request = new HttpGet(server.baseUri());
-            httpClient.execute(request, response -> {
+            sendRequest(request, response -> {
                 assertEquals(500, response.getCode());
                 assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
-                return null;
             });
 
             verify(requestHandler).handle(any(), any());
@@ -198,10 +211,9 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             server.setErrorHandler(superType, ErrorHandler.internalServerError());
 
             ClassicHttpRequest request = new HttpGet(server.baseUri());
-            httpClient.execute(request, response -> {
+            sendRequest(request, response -> {
                 assertEquals(500, response.getCode());
                 assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
-                return null;
             });
         }
 
@@ -217,9 +229,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             server.setErrorHandler(Throwable.class, errorHandler);
 
             ClassicHttpRequest request = new HttpGet(server.baseUri());
-            assertThrows(SocketException.class, () -> httpClient.execute(request, response -> {
-                return null;
-            }));
+            assertThrows(SocketException.class, () -> sendRequest(request, response -> fail()));
 
             verifyNoInteractions(errorHandler);
         }
@@ -237,9 +247,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             server.setErrorHandler(IOException.class, errorHandler);
 
             ClassicHttpRequest request = new HttpGet(server.baseUri());
-            assertThrows(SocketException.class, () -> httpClient.execute(request, response -> {
-                return null;
-            }));
+            assertThrows(SocketException.class, () -> sendRequest(request, response -> fail()));
 
             verify(errorHandler).handle(eq(exception), any(), any());
             verifyNoMoreInteractions(errorHandler);
@@ -307,6 +315,15 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
         private final PathMatchResult pathMatchResult = new PathMatchResult(Pattern.compile(".*").matcher(""));
 
+        @Test
+        void testExtractUriFailure() throws URISyntaxException {
+            // In practice this exception shouldn't occur; this test is only to increase code coverage.
+            ClassicHttpRequest httpRequest = mock(ClassicHttpRequest.class);
+            when(httpRequest.getUri()).thenThrow(URISyntaxException.class);
+
+            assertThrows(IllegalStateException.class, () -> ClassicHttpRequestWrapper.extractUri(httpRequest));
+        }
+
         @ParameterizedTest
         @ValueSource(strings = { "GET", "POST", "DELETE", "PUT" })
         void testMethod(String method) throws IOException {
@@ -337,16 +354,6 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
                 assertEquals(uri, request.uri());
-            }
-
-            @Test
-            void testFailure() throws IOException, URISyntaxException {
-                ClassicHttpRequest httpRequest = mock(ClassicHttpRequest.class);
-                when(httpRequest.getUri()).thenThrow(URISyntaxException.class);
-
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertThrows(IllegalStateException.class, request::uri);
             }
         }
 
@@ -475,19 +482,27 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             @Test
             void testNoPath() throws IOException {
                 // HttpGet currently contains a path of / even if none is given.
-                // Other implementations or other versions could return an empty string or null, so use a spy to let getPath() return null
-                ClassicHttpRequest httpRequest = spy(new HttpGet(URI.create("http://localhost")));
-                when(httpRequest.getPath()).thenReturn(null);
+                ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://localhost"));
 
                 Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
-                assertEquals("", request.path());
+                assertEquals("/", request.path());
             }
 
             @ParameterizedTest
             @ValueSource(strings = { "/", "/path" })
             void testPath(String path) throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://localhost" + path));
+
+                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
+
+                assertEquals(path, request.path());
+            }
+
+            @ParameterizedTest
+            @ValueSource(strings = { "/", "/path" })
+            void testPathWithQueryParams(String path) throws IOException {
+                ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://localhost" + path + "?param1=value1&param2=value2"));
 
                 Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
 
@@ -959,16 +974,16 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                         new Header("newHeader", "0")));
 
                 assertThat(httpResponse.getHeaders(), arrayContaining(List.of(
-                        new HeaderMatcher("header1", "value1"),
-                        new HeaderMatcher("header2", "value2"),
-                        new HeaderMatcher("header3", ""),
-                        new HeaderMatcher("header4", null),
-                        new HeaderMatcher("header2", "value2a"),
-                        new HeaderMatcher("HEADER1", "VALUE1"),
-                        new HeaderMatcher("header1", "1"),
-                        new HeaderMatcher("header2", "2"),
-                        new HeaderMatcher("header1", "3"),
-                        new HeaderMatcher("newHeader", "0"))));
+                        headerMatcher("header1", "value1"),
+                        headerMatcher("header2", "value2"),
+                        headerMatcher("header3", ""),
+                        headerMatcher("header4", null),
+                        headerMatcher("header2", "value2a"),
+                        headerMatcher("HEADER1", "VALUE1"),
+                        headerMatcher("header1", "1"),
+                        headerMatcher("header2", "2"),
+                        headerMatcher("header1", "3"),
+                        headerMatcher("newHeader", "0"))));
             }
         }
 
@@ -1006,11 +1021,11 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                         new Header("newHeader", "0")));
 
                 assertThat(httpResponse.getHeaders(), arrayContaining(List.of(
-                        new HeaderMatcher("header1", "3"),
-                        new HeaderMatcher("header2", "2"),
-                        new HeaderMatcher("header3", ""),
-                        new HeaderMatcher("header4", null),
-                        new HeaderMatcher("newHeader", "0"))));
+                        headerMatcher("header1", "3"),
+                        headerMatcher("header2", "2"),
+                        headerMatcher("header3", ""),
+                        headerMatcher("header4", null),
+                        headerMatcher("newHeader", "0"))));
             }
         }
 
@@ -1045,8 +1060,8 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                         new Header("header4", "")));
 
                 assertThat(httpResponse.getHeaders(), arrayContaining(List.of(
-                        new HeaderMatcher("header3", ""),
-                        new HeaderMatcher("header4", null))));
+                        headerMatcher("header3", ""),
+                        headerMatcher("header4", null))));
             }
         }
 
@@ -1262,29 +1277,5 @@ class HttpTestServerTest extends HttpTestServerTestBase {
     private void assertHeaderNames(Headers headers, List<String> expectedNames) {
         List<String> names = headers.names().collect(Collectors.toList());
         assertEquals(expectedNames, names);
-    }
-
-    private static final class HeaderMatcher extends TypeSafeMatcher<org.apache.hc.core5.http.Header> {
-
-        private final org.apache.hc.core5.http.Header expected;
-
-        private HeaderMatcher(org.apache.hc.core5.http.Header expected) {
-            this.expected = expected;
-        }
-
-        private HeaderMatcher(String name, String value) {
-            this(new BasicHeader(name, value));
-        }
-
-        @Override
-        protected boolean matchesSafely(org.apache.hc.core5.http.Header item) {
-            return Objects.equals(expected.getName(), item.getName())
-                    && Objects.equals(expected.getValue(), item.getValue());
-        }
-
-        @Override
-        public void describeTo(Description description) {
-            description.appendValue(expected);
-        }
     }
 }
