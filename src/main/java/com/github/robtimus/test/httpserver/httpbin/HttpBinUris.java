@@ -232,6 +232,96 @@ public final class HttpBinUris {
         }
     }
 
+    // Response formats
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#deflate()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#deflate()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI deflate(URI baseUri) {
+        return addPath(baseUri, "/deflate");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#deny()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#deny()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI deny(URI baseUri) {
+        return addPath(baseUri, "/deny");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#utf8Encoding()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#utf8Encoding()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI utf8Encoding(URI baseUri) {
+        return addPath(baseUri, "/encoding/utf8");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#gzip()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#gzip()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI gzip(URI baseUri) {
+        return addPath(baseUri, "/gzip");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#html()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#html()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI html(URI baseUri) {
+        return addPath(baseUri, "/html");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#json()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#json()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI json(URI baseUri) {
+        return addPath(baseUri, "/json");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#robotsTxt()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#robotsTxt()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI robotsTxt(URI baseUri) {
+        return addPath(baseUri, "/robots.txt");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#xml()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#xml()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI xml(URI baseUri) {
+        return addPath(baseUri, "/xml");
+    }
+
     // utility methods
 
     private static URI addPath(URI baseUri, String path) {

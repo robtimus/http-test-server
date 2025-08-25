@@ -181,6 +181,17 @@
       <plugin>
         <groupId>com.github.robtimus</groupId>
         <artifactId>build-helper-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>include-notice</id>
+            <goals>
+              <goal>jar-license</goal>
+            </goals>
+            <configuration>
+              <licenseFilename>NOTICE.txt</licenseFilename>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
 
       <plugin>

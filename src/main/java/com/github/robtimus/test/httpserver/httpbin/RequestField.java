@@ -122,7 +122,7 @@ enum RequestField {
     }
 
     private static void addMethod(JSONObject responseJson, Request request) {
-        responseJson.append("method", request.method());
+        responseJson.put("method", request.method());
     }
 
     private static void process(JSONObject responseJson, Request request, Set<RequestField> dataFields) {

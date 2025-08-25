@@ -69,7 +69,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 ClassicHttpRequest request = new HttpUriRequestBase(method, server.baseUri());
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
-                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Method Not Allowed");
                 });
 
                 verifyNoInteractions(handler);
@@ -103,7 +103,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 ClassicHttpRequest request = new HttpUriRequestBase(method, server.baseUri());
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
-                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Method Not Allowed");
                 });
 
                 verifyNoInteractions(handler);
@@ -126,7 +126,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 ClassicHttpRequest request = new HttpGet(server.baseUri());
                 sendRequest(request, response -> {
                     assertEquals(415, response.getCode());
-                    assertEntity(response, ContentType.TEXT_PLAIN, "Unsupported Media Type");
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Unsupported Media Type");
                 });
 
                 verifyNoInteractions(handler);
@@ -161,7 +161,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                     request.setEntity(entity);
                     sendRequest(request, response -> {
                         assertEquals(415, response.getCode());
-                        assertEntity(response, ContentType.TEXT_PLAIN, "Unsupported Media Type");
+                        assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Unsupported Media Type");
                     });
                 }
 
@@ -181,7 +181,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 ClassicHttpRequest request = new HttpGet(server.baseUri());
                 sendRequest(request, response -> {
                     assertEquals(415, response.getCode());
-                    assertEntity(response, ContentType.TEXT_PLAIN, "Unsupported Media Type");
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Unsupported Media Type");
                 });
 
                 verifyNoInteractions(handler);
@@ -218,7 +218,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                     request.setEntity(entity);
                     sendRequest(request, response -> {
                         assertEquals(415, response.getCode());
-                        assertEntity(response, ContentType.TEXT_PLAIN, "Unsupported Media Type");
+                        assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Unsupported Media Type");
                     });
                 }
 

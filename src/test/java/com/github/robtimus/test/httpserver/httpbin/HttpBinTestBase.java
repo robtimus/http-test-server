@@ -24,12 +24,13 @@ import java.io.IOException;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
+import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.HttpEntityContainer;
 import org.hamcrest.BaseMatcher;
 import org.hamcrest.Description;
+import org.hamcrest.Matcher;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import com.github.robtimus.test.httpserver.ContentType;
 import com.github.robtimus.test.httpserver.HttpTestServerTestBase;
 
 @SuppressWarnings("nls")
@@ -93,11 +94,19 @@ abstract class HttpBinTestBase extends HttpTestServerTestBase {
         }
     }
 
+    static void assertMethod(JSONObject responseJson, String expectedMethod) {
+        assertEquals(expectedMethod, responseJson.get("method"));
+    }
+
+    static Matcher<Object> jsonMatcher(JSONObject expected) {
+        return new JsonMatcher(expected);
+    }
+
     private static final class JsonMatcher extends BaseMatcher<Object> {
 
-        private final Object expected;
+        private final JSONObject expected;
 
-        private JsonMatcher(Object expected) {
+        private JsonMatcher(JSONObject expected) {
             this.expected = expected;
         }
 

@@ -41,6 +41,7 @@ import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
+import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.HttpEntityContainer;
@@ -105,6 +106,10 @@ public abstract class HttpTestServerTestBase {
         assertEntity(response, expectedContentType, equalTo(expectedContent));
     }
 
+    protected static void assertEntity(HttpEntityContainer response, String expectedMimeType, String expectedContent) throws IOException {
+        assertEntity(response, expectedMimeType, equalTo(expectedContent));
+    }
+
     protected static void assertEntity(HttpEntityContainer response, ContentType expectedContentType, Matcher<String> contentMatcher)
             throws IOException {
 
@@ -112,20 +117,31 @@ public abstract class HttpTestServerTestBase {
         assertThat(content, contentMatcher);
     }
 
-    @SuppressWarnings("resource")
+    protected static void assertEntity(HttpEntityContainer response, String expectedMimeType, Matcher<String> contentMatcher)
+            throws IOException {
+
+        String content = assertEntity(response, expectedMimeType);
+        assertThat(content, contentMatcher);
+    }
+
     protected static String assertEntity(HttpEntityContainer response, ContentType expectedContentType) throws IOException {
+        return assertEntity(response, expectedContentType.getMimeType());
+    }
+
+    @SuppressWarnings("resource")
+    protected static String assertEntity(HttpEntityContainer response, String expectedMimeType) throws IOException {
         HttpEntity responseEntity = response.getEntity();
         assertNotNull(responseEntity);
 
         String contentType = responseEntity.getContentType();
         assertNotNull(contentType);
-        assertEquals(expectedContentType.mimeType(), ContentType.parse(contentType).mimeType());
+        assertEquals(expectedMimeType, ContentType.parse(contentType).getMimeType());
 
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         try (InputStream inputStream = responseEntity.getContent()) {
             inputStream.transferTo(outputStream);
         }
-        return outputStream.toString(StandardCharsets.US_ASCII);
+        return outputStream.toString(StandardCharsets.UTF_8);
     }
 
     protected static void assertNoEntity(HttpEntityContainer response) throws IOException {
@@ -167,10 +183,6 @@ public abstract class HttpTestServerTestBase {
     protected interface ResponseAsserter {
 
         void assertResponse(ClassicHttpResponse response) throws HttpException, IOException;
-    }
-
-    protected static Matcher<Header> headerMatcher(Header expected) {
-        return new HeaderMatcher(expected);
     }
 
     protected static Matcher<Header> headerMatcher(String expectedName, String expectedValue) {

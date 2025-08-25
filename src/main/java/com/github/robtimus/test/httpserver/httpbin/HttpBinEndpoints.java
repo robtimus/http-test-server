@@ -24,8 +24,11 @@ import static com.github.robtimus.test.httpserver.httpbin.RequestField.FILES;
 import static com.github.robtimus.test.httpserver.httpbin.RequestField.FORM;
 import static com.github.robtimus.test.httpserver.httpbin.RequestField.HEADERS;
 import static com.github.robtimus.test.httpserver.httpbin.RequestField.JSON;
+import static com.github.robtimus.test.httpserver.httpbin.RequestField.METHOD;
 import static com.github.robtimus.test.httpserver.httpbin.RequestField.ORIGIN;
 import static com.github.robtimus.test.httpserver.httpbin.RequestField.URL;
+import java.io.ByteArrayOutputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
 import java.util.Base64;
@@ -39,6 +42,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.zip.DeflaterOutputStream;
+import java.util.zip.GZIPOutputStream;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import com.github.robtimus.test.httpserver.Body;
@@ -416,6 +421,130 @@ public final class HttpBinEndpoints {
                 })
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
+    }
+
+    // Response formats; endpoint for brotli is omitted
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_deflate">GET /deflate</a>.
+     *
+     * @return An endpoint similar to <code>GET /deflate</code>.
+     */
+    public Endpoint deflate() {
+        return createEndpoint("/deflate", "GET", (request, response) -> {
+            JSONObject responseJson = RequestField.toJson(request, EnumSet.of(ORIGIN, HEADERS, METHOD));
+            responseJson.put("deflated", true);
+
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            // While most HTTP implementations would require a Deflater with nowrap set to true, httpbin.org works equivalent to nowrap set to false.
+            try (OutputStream deflaterOutputStream = new DeflaterOutputStream(outputStream)) {
+                deflaterOutputStream.write(responseJson.toString(2).getBytes(StandardCharsets.UTF_8));
+            }
+            response.statusCode(200);
+            response.body(Body.fromBytes(outputStream.toByteArray(), ContentType.APPLICATION_JSON).withContentEncoding("deflate"));
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_deny">GET /deny</a>.
+     *
+     * @return An endpoint similar to <code>GET /deny</code>.
+     */
+    public Endpoint deny() {
+        return createEndpoint("/deny", "GET", (request, response) -> {
+            response.statusCode(200);
+            response.body(Body.fromResource(HttpBinEndpoints.class, "deny.txt", ContentType.TEXT_PLAIN));
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_gzip">GET /gzip</a>.
+     *
+     * @return An endpoint similar to <code>GET /gzip</code>.
+     */
+    public Endpoint gzip() {
+        return createEndpoint("/gzip", "GET", (request, response) -> {
+            JSONObject responseJson = RequestField.toJson(request, EnumSet.of(ORIGIN, HEADERS, METHOD));
+            responseJson.put("gzipped", true);
+
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            try (OutputStream gzipOutputStream = new GZIPOutputStream(outputStream)) {
+                gzipOutputStream.write(responseJson.toString(2).getBytes(StandardCharsets.UTF_8));
+            }
+            response.statusCode(200);
+            response.body(Body.fromBytes(outputStream.toByteArray(), ContentType.APPLICATION_JSON).withContentEncoding("gzip"));
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_encoding_utf8">GET /encoding/utf8</a>.
+     *
+     * @return An endpoint similar to <code>GET /encoding/utf8</code>.
+     */
+    public Endpoint utf8Encoding() {
+        return createEndpoint("/encoding/utf8", "GET", (request, response) -> {
+            response.statusCode(200);
+            response.body(Body.fromResource(HttpBinEndpoints.class, "UTF-8-demo.txt", ContentType.TEXT_HTML));
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_html">GET /html</a>.
+     *
+     * @return An endpoint similar to <code>GET /html</code>.
+     */
+    public Endpoint html() {
+        return createEndpoint("/html", "GET", (request, response) -> {
+            response.statusCode(200);
+            response.body(Body.fromResource(HttpBinEndpoints.class, "moby.html", ContentType.TEXT_HTML));
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_json">GET /json</a>.
+     *
+     * @return An endpoint similar to <code>GET /json</code>.
+     */
+    public Endpoint json() {
+        return createEndpoint("/json", "GET", (request, response) -> respondJson(response, new JSONObject()
+                    .put("slideshow", new JSONObject()
+                            .put("title", "Sample Slide Show") // NOSONAR
+                            .put("date", "date of publication")
+                            .put("author", "Yours Truly")
+                            .put("slides", new JSONArray()
+                                    .put(new JSONObject()
+                                            .put("type", "all")
+                                            .put("title", "Wake up to WonderWidgets!"))
+                                    .put(new JSONObject()
+                                            .put("type", "all")
+                                            .put("title", "Overview")
+                                            .put("items", new JSONArray()
+                                                    .put("Why <em>WonderWidgets</em> are great")
+                                                    .put("Who <em>buys</em> WonderWidgets")))))));
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_robots_txt">GET /robots.txt</a>.
+     *
+     * @return An endpoint similar to <code>GET /robots.txt</code>.
+     */
+    public Endpoint robotsTxt() {
+        return createEndpoint("/robots.txt", "GET", (request, response) -> {
+            response.statusCode(200);
+            response.body(Body.fromResource(HttpBinEndpoints.class, "robots.txt", ContentType.TEXT_PLAIN));
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_xml">GET /xml</a>.
+     *
+     * @return An endpoint similar to <code>GET /xml</code>.
+     */
+    public Endpoint xml() {
+        return createEndpoint("/xml", "GET", (request, response) -> {
+            response.statusCode(200);
+            response.body(Body.fromResource(HttpBinEndpoints.class, "sample.xml", ContentType.APPLICATION_XML));
+        });
     }
 
     // utility

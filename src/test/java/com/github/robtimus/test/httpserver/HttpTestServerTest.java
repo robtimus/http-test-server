@@ -194,7 +194,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             ClassicHttpRequest request = new HttpGet(server.baseUri());
             sendRequest(request, response -> {
                 assertEquals(500, response.getCode());
-                assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
+                assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Internal Server Error");
             });
 
             verify(requestHandler).handle(any(), any());
@@ -213,7 +213,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             ClassicHttpRequest request = new HttpGet(server.baseUri());
             sendRequest(request, response -> {
                 assertEquals(500, response.getCode());
-                assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
+                assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Internal Server Error");
             });
         }
 
