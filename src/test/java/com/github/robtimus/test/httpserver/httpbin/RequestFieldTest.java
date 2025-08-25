@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
@@ -123,6 +124,9 @@ class RequestFieldTest extends HttpBinTestBase {
                             .put("param3", "")
                             .put("PARAM1", "VALUE1"));
                     assertData(responseJson, "");
+                    assertHeaders(responseJson, Map.of(
+                            "Content-Type", entity.getContentType(),
+                            "Content-Length", Long.toString(entity.getContentLength())));
                     assertFiles(responseJson, new JSONObject()
                             .put("file1", new JSONArray()
                                     .put("data:application/octet-stream;base64," + Base64.getEncoder().encodeToString(file1))
@@ -163,6 +167,9 @@ class RequestFieldTest extends HttpBinTestBase {
                             .put("param4", "")
                             .put("PARAM1", "VALUE1"));
                     assertData(responseJson, "");
+                    assertHeaders(responseJson, Map.of(
+                            "Content-Type", entity.getContentType(),
+                            "Content-Length", Long.toString(entity.getContentLength())));
                     assertFiles(responseJson, new JSONObject());
                     assertJson(responseJson, null);
                 });
@@ -188,6 +195,9 @@ class RequestFieldTest extends HttpBinTestBase {
 
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, requestBody.toString(2));
+                    assertHeaders(responseJson, Map.of(
+                            "Content-Type", entity.getContentType(),
+                            "Content-Length", Long.toString(entity.getContentLength())));
                     assertFiles(responseJson, new JSONObject());
                     assertJson(responseJson, requestBody);
                 });
@@ -217,6 +227,9 @@ class RequestFieldTest extends HttpBinTestBase {
 
                         assertForm(responseJson, new JSONObject());
                         assertData(responseJson, "data:" + mimeType + ";base64," + Base64.getEncoder().encodeToString(requestBody));
+                        assertHeaders(responseJson, Map.of(
+                                "Content-Type", entity.getContentType(),
+                                "Content-Length", Long.toString(entity.getContentLength())));
                         assertFiles(responseJson, new JSONObject());
                         assertJson(responseJson, null);
                     });
@@ -242,6 +255,8 @@ class RequestFieldTest extends HttpBinTestBase {
 
                         assertForm(responseJson, new JSONObject());
                         assertData(responseJson, "data:application/octet-stream;base64," + Base64.getEncoder().encodeToString(requestBody));
+                        assertHeaders(responseJson, Map.of(
+                                "Content-Length", Long.toString(entity.getContentLength())));
                         assertFiles(responseJson, new JSONObject());
                         assertJson(responseJson, null);
                     });

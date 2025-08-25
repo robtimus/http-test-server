@@ -29,14 +29,19 @@ import static com.github.robtimus.test.httpserver.httpbin.RequestField.ORIGIN;
 import static com.github.robtimus.test.httpserver.httpbin.RequestField.URL;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.OptionalLong;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -49,7 +54,6 @@ import org.json.JSONObject;
 import com.github.robtimus.test.httpserver.Body;
 import com.github.robtimus.test.httpserver.ContentType;
 import com.github.robtimus.test.httpserver.Endpoint;
-import com.github.robtimus.test.httpserver.PathMatchResult;
 import com.github.robtimus.test.httpserver.Request;
 import com.github.robtimus.test.httpserver.RequestHandler;
 import com.github.robtimus.test.httpserver.Response;
@@ -150,7 +154,8 @@ public final class HttpBinEndpoints {
         return createEndpoint(path, method, (request, response) -> respondJson(request, response, fields));
     }
 
-    // Auth; endpoints for digest-auth are omitted
+    // Auth
+    // digest-auth is omitted due to its complexity and the probable lack of an actual need
 
     /**
      * Returns an endpoint similar to <a href="https://httpbin.org/#/Auth/get_basic_auth__user___passwd_">GET /basic-auth/{user}/{passwd}</a>.
@@ -197,9 +202,8 @@ public final class HttpBinEndpoints {
 
     private static RequestHandler basicAuth(int failureStatusCode) {
         return (request, response) -> {
-            PathMatchResult pathMatchResult = request.pathMatchResult();
-            String user = pathMatchResult.group("user");
-            String passwd = pathMatchResult.group("passwd");
+            String user = request.pathMatchResult().group("user");
+            String passwd = request.pathMatchResult().group("passwd");
 
             if (hasBasicAuth(request, user, passwd)) {
                 respondJson(response, new JSONObject()
@@ -236,8 +240,7 @@ public final class HttpBinEndpoints {
      */
     public Endpoint status() {
         return createEndpoint("/status/(?<code>[1-5][0-9]{2})", ALL_METHODS, (request, response) -> {
-            PathMatchResult pathMatchResult = request.pathMatchResult();
-            int statusCode = Integer.parseInt(pathMatchResult.group("code"));
+            int statusCode = Integer.parseInt(request.pathMatchResult().group("code"));
 
             response.statusCode(statusCode);
             switch (statusCode) {
@@ -280,7 +283,8 @@ public final class HttpBinEndpoints {
         });
     }
 
-    // Request inspection; ip omitted until we find a way to expose it
+    // Request inspection
+    // ip is omitted until we find a way to expose it
 
     /**
      * Returns an endpoint similar to <a href="https://httpbin.org/#/Request_inspection/get_headers">GET /headers</a>.
@@ -423,7 +427,8 @@ public final class HttpBinEndpoints {
                 .collect(Collectors.toSet());
     }
 
-    // Response formats; endpoint for brotli is omitted
+    // Response formats
+    // brotli is omitted because it cannot be implemented in pure Java
 
     /**
      * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_deflate">GET /deflate</a>.
@@ -545,6 +550,156 @@ public final class HttpBinEndpoints {
             response.statusCode(200);
             response.body(Body.fromResource(HttpBinEndpoints.class, "sample.xml", ContentType.APPLICATION_XML));
         });
+    }
+
+    // Dynamic data
+    // drip and range are omitted because delayed response streams are currently not possible
+    // stream-bytes is omitted because response streams in actual chunks are currently not possible
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_base64__value_">GET /base64/{value}</a>.
+     * There are some differences though:
+     * <ul>
+     *   <li>This endpoint supports decoding to binary data. To facilitate this, responses will have an {@code application/octet-stream} content
+     *       type.</li>
+     *   <li>If the URL contains invalid base64 data, the endpoint will return a 400 response with a {@code text/plain} content type,
+     *       not a 200 response with a {@code text/html} content type.</li>
+     * </ul>
+     *
+     * @return An endpoint similar to <code>GET /base64/{value}</code>.
+     */
+    public Endpoint base64() {
+        return createEndpoint("/base64/(?<value>.*)", "GET", (request, response) -> {
+            String value = request.pathMatchResult().group("value");
+
+            try {
+                byte[] decoded = Base64.getUrlDecoder().decode(value);
+                response.statusCode(200);
+                response.body(Body.fromBytes(decoded, ContentType.APPLICATION_OCTET_STREAM));
+            } catch (@SuppressWarnings("unused") IllegalArgumentException e) {
+                response.statusCode(400);
+                response.body(Body.fromString("Incorrect Base64 data try: SFRUUEJJTiBpcyBhd2Vzb21l", ContentType.TEXT_PLAIN));
+            }
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_bytes__n_">GET /bytes/{n}</a>.
+     *
+     * @return An endpoint similar to <code>GET /bytes/{n}</code>.
+     */
+    public Endpoint bytes() {
+        return createEndpoint("/bytes/(?<n>\\d{1,6})", "GET", (request, response) -> {
+            int n = Integer.parseInt(request.pathMatchResult().group("n"));
+            n = Math.min(n, 100 * 1024);
+
+            Random random = request.queryParameters()
+                    .firstValue("seed")
+                    .map(Long::valueOf)
+                    .map(Random::new)
+                    .orElseGet(Random::new);
+
+            byte[] bytes = new byte[n];
+            random.nextBytes(bytes);
+
+            response.statusCode(200);
+            response.body(Body.fromBytes(bytes, ContentType.APPLICATION_OCTET_STREAM));
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/delete_delay__delay_">DELETE /delay/{delay}</a>,
+     * <a href="https://httpbin.org/#/Response_formats/get_delay__delay_">GET /delay/{delay}</a>,
+     * <a href="https://httpbin.org/#/Response_formats/patch_delay__delay_">PATCH /delay/{delay}</a>,
+     * <a href="https://httpbin.org/#/Response_formats/post_delay__delay_">POST /delay/{delay}</a> and
+     * <a href="https://httpbin.org/#/Response_formats/put_delay__delay_">PUT /delay/{delay}</a>.
+     *
+     * @return An endpoint similar to <code>DELETE /delay/{delay}</code>, <code>GET /delay/{delay}</code>, <code>PATCH /delay/{delay}</code>,
+     *         <code>POST /delay/{delay}</code> and <code>PUT /delay/{delay}</code>.
+     */
+    public Endpoint delay() {
+        return createEndpoint("/delay/(?<delay>\\d+(?:.\\d+))", ALL_METHODS, (request, response) -> {
+            BigDecimal delayInSeconds = new BigDecimal(request.pathMatchResult().group("delay"));
+            long delayInMillis = delayInMillis(delayInSeconds);
+
+            sleep(delayInMillis);
+
+            respondJson(request, response, URL, ARGS, FORM, DATA, ORIGIN, HEADERS, FILES);
+        });
+    }
+
+    static long delayInMillis(BigDecimal delayInSeconds) {
+        return Math.min(10_000, delayInSeconds.multiply(BigDecimal.valueOf(1000)).longValue());
+    }
+
+    static void sleep(long delayInMillis) {
+        try {
+            TimeUnit.MILLISECONDS.sleep(delayInMillis);
+        } catch (@SuppressWarnings("unused") InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_links__n___offset_">GET /links/{n}/{offset}</a>.
+     *
+     * @return An endpoint similar to <code>GET /links/{n}/{offset}</code>.
+     */
+    public Endpoint links() {
+        return createEndpoint("/links/(?<n>\\d{1,3})/(?<offset>\\d{1,5})", "GET", (request, response) -> {
+            int n = Integer.parseInt(request.pathMatchResult().group("n"));
+            int offset = Integer.parseInt(request.pathMatchResult().group("offset"));
+
+            String link = "<a href='/links/%1$d/%2$d'>%2$d</a> ";
+
+            List<String> html = new ArrayList<>();
+            html.add("<html><head><title>Links</title></head><body>");
+            for (int i = 0; i < n; i++) {
+                if (i == offset) {
+                    html.add(String.format("%d ", i));
+                } else {
+                    html.add(String.format(link, n, i));
+                }
+            }
+            html.add("</body></html>");
+
+            response.statusCode(200);
+            response.body(Body.fromString(String.join("", html), ContentType.TEXT_HTML));
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_stream__n_">GET /stream/{n}</a>.
+     *
+     * @return An endpoint similar to <code>GET /stream/{n}</code>.
+     */
+    public Endpoint stream() {
+        return createEndpoint("/stream/(?<n>\\d{1,3})", "GET", (request, response) -> {
+            // Note that this will not send an actually chunked body, it only reports the body as being chunked
+            int n = Integer.parseInt(request.pathMatchResult().group("n"));
+            n = Math.min(n, 100);
+
+            JSONObject json = RequestField.toJson(request, EnumSet.of(URL, ARGS, HEADERS, ORIGIN));
+            List<String> jsons = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                json.put("id", i);
+                jsons.add(json.toString(0) + "\n");
+            }
+            response.statusCode(200);
+            response.body(Body.fromString(String.join("", jsons), ContentType.APPLICATION_JSON)
+                    .chunked(true));
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_uuid">GET /uuid</a>.
+     *
+     * @return An endpoint similar to <code>GET /uuid</code>.
+     */
+    public Endpoint uuid() {
+        return createEndpoint("/uuid", "GET", (request, response) ->
+                respondJson(response, new JSONObject()
+                        .put("uuid", UUID.randomUUID().toString())));
     }
 
     // utility

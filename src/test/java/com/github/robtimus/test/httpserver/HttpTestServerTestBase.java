@@ -144,6 +144,26 @@ public abstract class HttpTestServerTestBase {
         return outputStream.toString(StandardCharsets.UTF_8);
     }
 
+    protected static byte[] assertBinaryEntity(HttpEntityContainer response, ContentType expectedContentType) throws IOException {
+        return assertBinaryEntity(response, expectedContentType.getMimeType());
+    }
+
+    @SuppressWarnings("resource")
+    protected static byte[] assertBinaryEntity(HttpEntityContainer response, String expectedMimeType) throws IOException {
+        HttpEntity responseEntity = response.getEntity();
+        assertNotNull(responseEntity);
+
+        String contentType = responseEntity.getContentType();
+        assertNotNull(contentType);
+        assertEquals(expectedMimeType, ContentType.parse(contentType).getMimeType());
+
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        try (InputStream inputStream = responseEntity.getContent()) {
+            inputStream.transferTo(outputStream);
+        }
+        return outputStream.toByteArray();
+    }
+
     protected static void assertNoEntity(HttpEntityContainer response) throws IOException {
         @SuppressWarnings("resource")
         HttpEntity responseEntity = response.getEntity();

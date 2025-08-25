@@ -19,20 +19,31 @@ package com.github.robtimus.test.httpserver.httpbin;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.matchesRegex;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.time.ZonedDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.InflaterInputStream;
 import org.apache.hc.client5.http.classic.methods.HttpDelete;
@@ -51,6 +62,7 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junitpioneer.jupiter.cartesian.CartesianTest;
 import com.github.robtimus.junit.support.extension.testresource.Encoding;
@@ -91,7 +103,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertKeys(responseJson, Set.of("url", "args", "form", "data", "origin", "headers", "files", "json"));
 
-                    assertUrl(responseJson, server.baseUri().resolve("/delete").toString());
+                    assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, "");
@@ -130,7 +142,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertKeys(responseJson, Set.of("url", "args", "origin", "headers"));
 
-                    assertUrl(responseJson, server.baseUri().resolve("/get").toString());
+                    assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertOrigin(responseJson, null);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
@@ -165,7 +177,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertKeys(responseJson, Set.of("url", "args", "form", "data", "origin", "headers", "files", "json"));
 
-                    assertUrl(responseJson, server.baseUri().resolve("/patch").toString());
+                    assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, "");
@@ -204,7 +216,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertKeys(responseJson, Set.of("url", "args", "form", "data", "origin", "headers", "files", "json"));
 
-                    assertUrl(responseJson, server.baseUri().resolve("/post").toString());
+                    assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, "");
@@ -243,7 +255,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertKeys(responseJson, Set.of("url", "args", "form", "data", "origin", "headers", "files", "json"));
 
-                    assertUrl(responseJson, server.baseUri().resolve("/put").toString());
+                    assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, "");
@@ -715,7 +727,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertKeys(responseJson, Set.of("url", "args", "origin", "headers"));
 
-                    assertUrl(responseJson, server.baseUri().resolve("/cache").toString());
+                    assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertOrigin(responseJson, null);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
@@ -739,7 +751,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertKeys(responseJson, Set.of("url", "args", "origin", "headers"));
 
-                    assertUrl(responseJson, server.baseUri().resolve("/cache").toString());
+                    assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertOrigin(responseJson, null);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
@@ -809,7 +821,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertKeys(responseJson, Set.of("url", "args", "origin", "headers"));
 
-                    assertUrl(responseJson, server.baseUri().resolve("/cache/" + value).toString());
+                    assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertOrigin(responseJson, null);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
@@ -915,7 +927,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertKeys(responseJson, Set.of("url", "args", "origin", "headers"));
 
-                    assertUrl(responseJson, server.baseUri().resolve("/etag/" + eTag).toString());
+                    assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertOrigin(responseJson, null);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
@@ -939,7 +951,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertKeys(responseJson, Set.of("url", "args", "origin", "headers"));
 
-                    assertUrl(responseJson, server.baseUri().resolve("/etag/" + eTag).toString());
+                    assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertOrigin(responseJson, null);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
@@ -963,7 +975,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertKeys(responseJson, Set.of("url", "args", "origin", "headers"));
 
-                    assertUrl(responseJson, server.baseUri().resolve("/etag/" + eTag).toString());
+                    assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertOrigin(responseJson, null);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
@@ -1003,7 +1015,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertKeys(responseJson, Set.of("url", "args", "origin", "headers"));
 
-                    assertUrl(responseJson, server.baseUri().resolve("/etag/" + eTag).toString());
+                    assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertOrigin(responseJson, null);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
@@ -1382,6 +1394,370 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertEquals(200, response.getCode());
                     assertEntity(response, ContentType.APPLICATION_XML, sampleXml);
                 });
+            }
+        }
+    }
+
+    @Nested
+    class DynamicDataTest {
+
+        @Nested
+        class Base64Test {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().base64());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.base64(server.baseUri(), "SFRUUEJJTiBpcyBhd2Vzb21l"));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testExampleBase64() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().base64());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.base64(server.baseUri(), "SFRUUEJJTiBpcyBhd2Vzb21l"));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    assertEntity(response, ContentType.APPLICATION_OCTET_STREAM, "HTTPBIN is awesome");
+                });
+            }
+
+            @Test
+            void testBase64EncodedBinary() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().base64());
+
+                byte[] data = new byte[100];
+                new SecureRandom().nextBytes(data);
+                String base64 = Base64.getUrlEncoder().encodeToString(data);
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.base64(server.baseUri(), base64));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] responseBody = assertBinaryEntity(response, ContentType.APPLICATION_OCTET_STREAM);
+                    assertArrayEquals(data, responseBody);
+                });
+            }
+
+            @Test
+            void testInvalidBase64() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().base64());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.base64(server.baseUri(), "ABCDEFG,"));
+                sendRequest(request, response -> {
+                    assertEquals(400, response.getCode());
+
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Incorrect Base64 data try: SFRUUEJJTiBpcyBhd2Vzb21l");
+                });
+            }
+        }
+
+        @Nested
+        class BytesTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().bytes());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.bytes(server.baseUri(), 1));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @ParameterizedTest
+            @ValueSource(ints = { 0, 10, 102400 })
+            void testDefaultSeed(int n) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().bytes());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.bytes(server.baseUri(), n));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] responseBody = assertBinaryEntity(response, ContentType.APPLICATION_OCTET_STREAM);
+                    assertEquals(n, responseBody.length);
+                });
+            }
+
+            @Test
+            void testLimit() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().bytes());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.bytes(server.baseUri(), 102401));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] responseBody = assertBinaryEntity(response, ContentType.APPLICATION_OCTET_STREAM);
+                    assertEquals(102400, responseBody.length);
+                });
+            }
+
+            @ParameterizedTest
+            @ValueSource(ints = { 0, 10, 102400 })
+            void testCustomSeed(int n) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().bytes());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.bytes(server.baseUri(), n, 0));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] responseBody = assertBinaryEntity(response, ContentType.APPLICATION_OCTET_STREAM);
+                    assertEquals(n, responseBody.length);
+                });
+            }
+        }
+
+        @Nested
+        class DelayTest {
+
+            @Test
+            void testUnsupportedMethod() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().delay());
+
+                ClassicHttpRequest request = new HttpOptions(HttpBinUris.delay(server.baseUri(), 1));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @ParameterizedTest
+            @ValueSource(longs = { 0, 100, 200, 300 })
+            void testDelay(long delayInMillis) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().delay());
+
+                double delay = delayInMillis / 1000.0;
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.delay(server.baseUri(), delay));
+                long start = System.nanoTime();
+                sendRequest(request, response -> {
+                    long end = System.nanoTime();
+                    assertEquals(200, response.getCode());
+
+                    JSONObject responseJson = assertJsonEntity(response);
+
+                    assertKeys(responseJson, Set.of("url", "args", "form", "data", "origin", "headers", "files"));
+
+                    assertUrl(responseJson, request);
+                    assertArgs(responseJson, new JSONObject());
+                    assertForm(responseJson, new JSONObject());
+                    assertData(responseJson, "");
+                    assertOrigin(responseJson, null);
+                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertFiles(responseJson, new JSONObject());
+
+                    assertThat(TimeUnit.NANOSECONDS.toMillis(end - start), greaterThanOrEqualTo(delayInMillis));
+                });
+            }
+
+            // Let's not test that the max of 10s is used through HTTP calls, instead test the static method separately
+
+            @ParameterizedTest
+            @CsvSource({
+                    "0.00, 0",
+                    "5.00, 5000",
+                    "9.99, 9990",
+                    "10.0, 10000",
+                    "10.001, 10000"
+            })
+            void testDelayInMillis(BigDecimal delayInSeconds, long expected) {
+                assertEquals(expected, HttpBinEndpoints.delayInMillis(delayInSeconds));
+            }
+
+            @Test
+            void testInterruptedSleep() throws InterruptedException {
+                AtomicBoolean interrupted = new AtomicBoolean();
+
+                long start = System.nanoTime();
+
+                Thread thread = new Thread(() -> {
+                    HttpBinEndpoints.sleep(1000);
+                    interrupted.set(Thread.currentThread().isInterrupted());
+                });
+
+                thread.start();
+                thread.interrupt();
+                thread.join();
+
+                long end = System.nanoTime();
+
+                assertTrue(interrupted.get());
+
+                assertThat(end - start, lessThan(TimeUnit.MILLISECONDS.toNanos(1000)));
+            }
+        }
+
+        @Nested
+        class LinksTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().links());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.links(server.baseUri(), 3, 1));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testLinksWithOffsetInRange() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().links());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.links(server.baseUri(), 3, 1));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    String html = assertEntity(response, ContentType.TEXT_HTML);
+                    assertEquals(
+                            "<html><head><title>Links</title></head><body><a href='/links/3/0'>0</a> 1 <a href='/links/3/2'>2</a> </body></html>",
+                            html);
+                });
+            }
+
+            @Test
+            void testLinksWithOffsetNotInRange() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().links());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.links(server.baseUri(), 2, 2));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    String html = assertEntity(response, ContentType.TEXT_HTML);
+                    assertEquals(
+                            "<html><head><title>Links</title></head><body><a href='/links/2/0'>0</a> <a href='/links/2/1'>1</a> </body></html>",
+                            html);
+                });
+            }
+        }
+
+        @Nested
+        class StreamTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().stream());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.stream(server.baseUri(), 3));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testStream() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().stream());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.stream(server.baseUri(), 3));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    String responseBody = assertEntity(response, ContentType.APPLICATION_JSON);
+                    List<String> jsons = Pattern.compile("\n")
+                            .splitAsStream(responseBody)
+                            .collect(Collectors.toList());
+                    assertEquals(3, jsons.size());
+
+                    for (int i = 0; i < 3; i++) {
+                        JSONObject responseJson = new JSONObject(jsons.get(i));
+
+                        assertKeys(responseJson, Set.of("url", "args", "origin", "headers", "id"));
+
+                        assertUrl(responseJson, request);
+                        assertArgs(responseJson, new JSONObject());
+                        assertOrigin(responseJson, null);
+                        assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                        assertEquals(i, responseJson.get("id"));
+                    }
+                });
+            }
+        }
+
+        @Nested
+        class UuidTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().uuid());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.uuid(server.baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testUuid() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().uuid());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.uuid(server.baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    JSONObject responseJson = assertJsonEntity(response);
+
+                    assertKeys(responseJson, Set.of("uuid"));
+
+                    assertDoesNotThrow(() -> UUID.fromString(responseJson.getString("uuid")));
+                });
+            }
+
+            @Test
+            @SuppressWarnings("resource")
+            void testManualDeflate() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().deflate());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.deflate(server.baseUri()));
+
+                try (CloseableHttpClient customHttpClient = HttpClients.custom()
+                        .disableContentCompression()
+                        .build()) {
+
+                    customHttpClient.execute(request, response -> {
+                        assertEquals(200, response.getCode());
+
+                        HttpEntity responseEntity = response.getEntity();
+                        assertNotNull(responseEntity);
+
+                        String contentType = responseEntity.getContentType();
+                        assertNotNull(contentType);
+                        assertEquals("application/json", ContentType.parse(contentType).getMimeType());
+
+                        assertEquals("deflate", responseEntity.getContentEncoding());
+
+                        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                        try (InputStream inputStream = responseEntity.getContent();
+                                InputStream deflaterInputStream = new InflaterInputStream(inputStream)) {
+
+                            deflaterInputStream.transferTo(outputStream);
+                        }
+                        String json = outputStream.toString(StandardCharsets.UTF_8);
+                        JSONObject responseJson = new JSONObject(json);
+
+                        assertKeys(responseJson, Set.of("origin", "headers", "method", "deflated"));
+
+                        assertOrigin(responseJson, null);
+                        assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                        assertMethod(responseJson, "GET");
+                        assertEquals(true, responseJson.get("deflated"));
+
+                        return null;
+                    });
+                }
             }
         }
     }

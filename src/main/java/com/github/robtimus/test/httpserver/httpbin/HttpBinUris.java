@@ -322,6 +322,94 @@ public final class HttpBinUris {
         return addPath(baseUri, "/xml");
     }
 
+    // Dynamic data
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#base64()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param value The base64-encoded string to decode.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#base64()}.
+     * @throws NullPointerException If the given base URI or base64-encoded value is {@code null}.
+     */
+    public static URI base64(URI baseUri, String value) {
+        Objects.requireNonNull(value);
+        return addPath(baseUri, "/base64/" + value);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#bytes()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param n The number of bytes to generate.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#bytes()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI bytes(URI baseUri, int n) {
+        return addPath(baseUri, "/bytes/" + n);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#bytes()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param n The number of bytes to generate.
+     * @param seed The seed for the random number generator.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#bytes()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI bytes(URI baseUri, int n, long seed) {
+        return addPath(baseUri, "/bytes/" + n + "?seed=" + seed);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#delay()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param delay The delay in (possibly fractional) seconds.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#delay()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI delay(URI baseUri, double delay) {
+        return addPath(baseUri, "/delay/" + delay);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#links()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param n The number of links to generate.
+     * @param offset The offset of the current page inside the links.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#links()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI links(URI baseUri, int n, int offset) {
+        return addPath(baseUri, "/links/" + n + "/" + offset);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#stream()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param n The number of JSON responses to return.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#stream()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI stream(URI baseUri, int n) {
+        return addPath(baseUri, "/stream/" + n);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#uuid()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#uuid()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI uuid(URI baseUri) {
+        return addPath(baseUri, "/uuid");
+    }
+
     // utility methods
 
     private static URI addPath(URI baseUri, String path) {

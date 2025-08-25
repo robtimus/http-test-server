@@ -19,13 +19,16 @@ package com.github.robtimus.test.httpserver.httpbin;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.hasItems;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.io.IOException;
+import java.net.URI;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.HttpEntityContainer;
+import org.apache.hc.core5.http.HttpRequest;
 import org.hamcrest.BaseMatcher;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
@@ -45,8 +48,9 @@ abstract class HttpBinTestBase extends HttpTestServerTestBase {
         assertEquals(expectedKeys, object.keySet());
     }
 
-    static void assertUrl(JSONObject responseJson, String expectedUrl) {
-        assertEquals(expectedUrl, responseJson.get("url"));
+    static void assertUrl(JSONObject responseJson, HttpRequest request) {
+        URI uri = assertDoesNotThrow(request::getUri);
+        assertEquals(uri.toString(), responseJson.get("url"));
     }
 
     static void assertArgs(JSONObject responseJson, JSONObject expectedArgs) {
