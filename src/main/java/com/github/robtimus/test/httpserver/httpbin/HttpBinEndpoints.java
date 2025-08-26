@@ -69,40 +69,13 @@ import com.github.robtimus.test.httpserver.StatusCode;
 @SuppressWarnings("nls")
 public final class HttpBinEndpoints {
 
-    private static final HttpBinEndpoints NO_PREFIX = new HttpBinEndpoints("");
-
     // While technically not all, these are all that are supported by httpbin.org
     private static final Set<String> ALL_METHODS = Set.of("DELETE", "GET", "PATCH", "POST", "PUT");
 
     private static final Pattern COMMA_SPLIT_PATTERN = Pattern.compile(",");
     private static final Pattern ETAG_PATTERN = Pattern.compile("\\s*(?:W/)?\"?([^\"]+)\"?\\s*");
 
-    private final String prefix;
-
-    private HttpBinEndpoints(String prefix) {
-        this.prefix = prefix;
-    }
-
-    /**
-     * Returns a factory for <a href="https://httpbin.org/">https://httpbin.org/</a>-like endpoints with no prefix.
-     *
-     * @return A factory for <a href="https://httpbin.org/">https://httpbin.org/</a>-like endpoints with no prefix.
-     */
-    public static HttpBinEndpoints noPrefix() {
-        return NO_PREFIX;
-    }
-
-    /**
-     * Returns a factory for <a href="https://httpbin.org/">https://httpbin.org/</a>-like endpoints with a specific prefix.
-     *
-     * @param prefix The prefix to use. It should usually start with a {@code /} and not end with one, but this is no hard guarantee.
-     * @return A factory for <a href="https://httpbin.org/">https://httpbin.org/</a>-like endpoints with the given prefix.
-     * @throws NullPointerException If the given prefix is {@code null}.
-     */
-    public static HttpBinEndpoints withPrefix(String prefix) {
-        Objects.requireNonNull(prefix);
-
-        return new HttpBinEndpoints(prefix);
+    private HttpBinEndpoints() {
     }
 
     // HTTP Methods
@@ -112,7 +85,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>DELETE /delete</code>.
      */
-    public Endpoint delete() {
+    public static Endpoint delete() {
         return httpMethod("/delete", "DELETE", URL, ARGS, FORM, DATA, ORIGIN, HEADERS, FILES, JSON);
     }
 
@@ -121,7 +94,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /get</code>.
      */
-    public Endpoint get() {
+    public static Endpoint get() {
         return httpMethod("/get", "GET", URL, ARGS, HEADERS, ORIGIN);
     }
 
@@ -130,7 +103,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>PATCH /patch</code>.
      */
-    public Endpoint patch() {
+    public static Endpoint patch() {
         return httpMethod("/patch", "PATCH", URL, ARGS, FORM, DATA, ORIGIN, HEADERS, FILES, JSON);
     }
 
@@ -139,7 +112,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>POST /post</code>.
      */
-    public Endpoint post() {
+    public static Endpoint post() {
         return httpMethod("/post", "POST", URL, ARGS, FORM, DATA, ORIGIN, HEADERS, FILES, JSON);
     }
 
@@ -148,11 +121,11 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>PUT /put</code>.
      */
-    public Endpoint put() {
+    public static Endpoint put() {
         return httpMethod("/put", "PUT", URL, ARGS, FORM, DATA, ORIGIN, HEADERS, FILES, JSON);
     }
 
-    private Endpoint httpMethod(String path, String method, RequestField... fields) {
+    private static Endpoint httpMethod(String path, String method, RequestField... fields) {
         return createEndpoint(path, method, (request, response) -> respondJson(request, response, fields));
     }
 
@@ -164,7 +137,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /basic-auth/{user}/{passwd}</code>.
      */
-    public Endpoint basicAuth() {
+    public static Endpoint basicAuth() {
         return createEndpoint("/basic-auth/(?<user>[^/]+)/(?<passwd>[^/]+)", "GET", basicAuth(StatusCode.UNAUTHORIZED));
     }
 
@@ -173,7 +146,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /bearer</code>.
      */
-    public Endpoint bearer() {
+    public static Endpoint bearer() {
         return createEndpoint("/bearer", "GET", (request, response) -> {
             String token = request.headers()
                     .firstValue("Authorization")
@@ -198,7 +171,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /hidden-basic-auth/{user}/{passwd}</code>.
      */
-    public Endpoint hiddenBasicAuth() {
+    public static Endpoint hiddenBasicAuth() {
         return createEndpoint("/hidden-basic-auth/(?<user>[^/]+)/(?<passwd>[^/]+)", "GET", basicAuth(StatusCode.NOT_FOUND));
     }
 
@@ -240,7 +213,7 @@ public final class HttpBinEndpoints {
      * @return An endpoint similar to <code>DELETE /status/{codes}</code>, <code>GET /status/{codes}</code>, <code>PATCH /status/{codes}</code>,
      *         <code>POST /status/{codes}</code> and <code>PUT/status/{codes}</code>.
      */
-    public Endpoint status() {
+    public static Endpoint status() {
         return createEndpoint("/status/(?<code>[1-5][0-9]{2})", ALL_METHODS, (request, response) -> {
             int statusCode = Integer.parseInt(request.pathMatchResult().group("code"));
 
@@ -280,7 +253,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /headers</code>.
      */
-    public Endpoint headers() {
+    public static Endpoint headers() {
         return createEndpoint("/headers", "GET", (request, response) -> respondJson(request, response, HEADERS));
     }
 
@@ -289,7 +262,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /ip</code>.
      */
-    public Endpoint ip() {
+    public static Endpoint ip() {
         return createEndpoint("/ip", "GET", (request, response) -> respondJson(request, response, ORIGIN));
     }
 
@@ -298,7 +271,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /user-agent</code>.
      */
-    public Endpoint userAgent() {
+    public static Endpoint userAgent() {
         return createEndpoint("/user-agent", "GET", (request, response) -> {
             String userAgent = request.headers()
                     .firstValue("User-Agent")
@@ -315,7 +288,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /cache</code>.
      */
-    public Endpoint cache() {
+    public static Endpoint cache() {
         return createEndpoint("/cache", "GET", (request, response) -> {
             boolean isConditional = request.headers()
                     .firstValue("If-Modified-Since")
@@ -340,7 +313,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /cache/{value}</code>.
      */
-    public Endpoint cacheControl() {
+    public static Endpoint cacheControl() {
         return createEndpoint("/cache/(?<value>-?\\d{1,10})", "GET", (request, response) -> {
             String value = request.pathMatchResult().group("value");
             response.addHeader("Cache-Control", "public, max-age=" + value);
@@ -353,7 +326,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /etag/{etag}</code>.
      */
-    public Endpoint eTag() {
+    public static Endpoint eTag() {
         return createEndpoint("/etag/(?<eTag>.*)", "GET", (request, response) -> {
             String eTag = request.pathMatchResult().group("eTag");
 
@@ -386,7 +359,7 @@ public final class HttpBinEndpoints {
      *          Not ignoring them would lead to response headers not matching the response body.
      * @return An endpoint similar to <code>GET /response-headers</code> and <code>POST /response-headers</code>.
      */
-    public Endpoint responseHeaders() {
+    public static Endpoint responseHeaders() {
         return createEndpoint("/response-headers", Set.of("GET", "POST"), (request, response) -> {
             request.queryParameters().forEach((name, value) -> {
                 if (!"Content-Type".equalsIgnoreCase(name) && !"Content-Length".equalsIgnoreCase(name)) {
@@ -416,7 +389,7 @@ public final class HttpBinEndpoints {
         });
     }
 
-    private Set<String> findETags(Stream<String> headerValues) {
+    private static Set<String> findETags(Stream<String> headerValues) {
         return headerValues
                 .flatMap(COMMA_SPLIT_PATTERN::splitAsStream)
                 .map(value -> {
@@ -435,7 +408,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /deflate</code>.
      */
-    public Endpoint deflate() {
+    public static Endpoint deflate() {
         return createEndpoint("/deflate", "GET", (request, response) -> {
             JSONObject responseJson = RequestField.toJson(request, EnumSet.of(ORIGIN, HEADERS, METHOD));
             responseJson.put("deflated", true);
@@ -455,7 +428,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /deny</code>.
      */
-    public Endpoint deny() {
+    public static Endpoint deny() {
         return createEndpoint("/deny", "GET", (request, response) -> {
             response.statusCode(200);
             response.body(Body.fromResource(HttpBinEndpoints.class, "deny.txt", ContentType.TEXT_PLAIN));
@@ -467,7 +440,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /gzip</code>.
      */
-    public Endpoint gzip() {
+    public static Endpoint gzip() {
         return createEndpoint("/gzip", "GET", (request, response) -> {
             JSONObject responseJson = RequestField.toJson(request, EnumSet.of(ORIGIN, HEADERS, METHOD));
             responseJson.put("gzipped", true);
@@ -486,7 +459,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /encoding/utf8</code>.
      */
-    public Endpoint utf8Encoding() {
+    public static Endpoint utf8Encoding() {
         return createEndpoint("/encoding/utf8", "GET", (request, response) -> {
             response.statusCode(200);
             response.body(Body.fromResource(HttpBinEndpoints.class, "UTF-8-demo.txt", ContentType.TEXT_HTML));
@@ -498,7 +471,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /html</code>.
      */
-    public Endpoint html() {
+    public static Endpoint html() {
         return createEndpoint("/html", "GET", (request, response) -> {
             response.statusCode(200);
             response.body(Body.fromResource(HttpBinEndpoints.class, "moby.html", ContentType.TEXT_HTML));
@@ -510,7 +483,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /json</code>.
      */
-    public Endpoint json() {
+    public static Endpoint json() {
         return createEndpoint("/json", "GET", (request, response) -> respondJson(response, new JSONObject()
                     .put("slideshow", new JSONObject()
                             .put("title", "Sample Slide Show") // NOSONAR
@@ -533,7 +506,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /robots.txt</code>.
      */
-    public Endpoint robotsTxt() {
+    public static Endpoint robotsTxt() {
         return createEndpoint("/robots.txt", "GET", (request, response) -> {
             response.statusCode(200);
             response.body(Body.fromResource(HttpBinEndpoints.class, "robots.txt", ContentType.TEXT_PLAIN));
@@ -545,7 +518,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /xml</code>.
      */
-    public Endpoint xml() {
+    public static Endpoint xml() {
         return createEndpoint("/xml", "GET", (request, response) -> {
             response.statusCode(200);
             response.body(Body.fromResource(HttpBinEndpoints.class, "sample.xml", ContentType.APPLICATION_XML));
@@ -568,7 +541,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /base64/{value}</code>.
      */
-    public Endpoint base64() {
+    public static Endpoint base64() {
         return createEndpoint("/base64/(?<value>.*)", "GET", (request, response) -> {
             String value = request.pathMatchResult().group("value");
 
@@ -588,7 +561,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /bytes/{n}</code>.
      */
-    public Endpoint bytes() {
+    public static Endpoint bytes() {
         return createEndpoint("/bytes/(?<n>\\d{1,6})", "GET", (request, response) -> {
             int n = Integer.parseInt(request.pathMatchResult().group("n"));
             n = Math.min(n, 100 * 1024);
@@ -617,7 +590,7 @@ public final class HttpBinEndpoints {
      * @return An endpoint similar to <code>DELETE /delay/{delay}</code>, <code>GET /delay/{delay}</code>, <code>PATCH /delay/{delay}</code>,
      *         <code>POST /delay/{delay}</code> and <code>PUT /delay/{delay}</code>.
      */
-    public Endpoint delay() {
+    public static Endpoint delay() {
         return createEndpoint("/delay/(?<delay>\\d+(?:.\\d+))", ALL_METHODS, (request, response) -> {
             BigDecimal delayInSeconds = new BigDecimal(request.pathMatchResult().group("delay"));
             long delayInMillis = delayInMillis(delayInSeconds);
@@ -645,7 +618,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /links/{n}/{offset}</code>.
      */
-    public Endpoint links() {
+    public static Endpoint links() {
         return createEndpoint("/links/(?<n>\\d{1,3})/(?<offset>\\d{1,5})", "GET", (request, response) -> {
             int n = Integer.parseInt(request.pathMatchResult().group("n"));
             int offset = Integer.parseInt(request.pathMatchResult().group("offset"));
@@ -673,7 +646,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /stream/{n}</code>.
      */
-    public Endpoint stream() {
+    public static Endpoint stream() {
         return createEndpoint("/stream/(?<n>\\d{1,3})", "GET", (request, response) -> {
             int n = Math.min(Integer.parseInt(request.pathMatchResult().group("n")), 100);
 
@@ -695,7 +668,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /uuid</code>.
      */
-    public Endpoint uuid() {
+    public static Endpoint uuid() {
         return createEndpoint("/uuid", "GET", (request, response) ->
                 respondJson(response, new JSONObject()
                         .put("uuid", UUID.randomUUID().toString())));
@@ -703,15 +676,15 @@ public final class HttpBinEndpoints {
 
     // utility
 
-    private Endpoint createEndpoint(String path, RequestHandler requestHandler) {
-        return Endpoint.of(Pattern.compile(prefix + path), requestHandler);
+    private static Endpoint createEndpoint(String path, RequestHandler requestHandler) {
+        return Endpoint.of(Pattern.compile(path), requestHandler);
     }
 
-    private Endpoint createEndpoint(String path, String method, RequestHandler requestHandler) {
+    private static Endpoint createEndpoint(String path, String method, RequestHandler requestHandler) {
         return createEndpoint(path, requireMethod(method, requestHandler));
     }
 
-    private Endpoint createEndpoint(String path, Set<String> methods, RequestHandler requestHandler) {
+    private static Endpoint createEndpoint(String path, Set<String> methods, RequestHandler requestHandler) {
         return createEndpoint(path, requireMethod(methods, requestHandler));
     }
 
