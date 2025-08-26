@@ -18,7 +18,6 @@
 package com.github.robtimus.test.httpserver;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -36,16 +35,14 @@ import java.util.OptionalLong;
  * @author Rob Spoor
  */
 @SuppressWarnings("nls")
-public final class Body {
+public abstract sealed class Body permits InMemoryBody, ProvidedBody {
 
-    private final byte[] content;
     private final Optional<ContentType> contentType;
     private final OptionalLong contentLength;
     private final Optional<String> contentEncoding;
     private final boolean chunked;
 
-    Body(byte[] content, Optional<ContentType> contentType, OptionalLong contentLength, Optional<String> contentEncoding, boolean chunked) {
-        this.content = content;
+    Body(Optional<ContentType> contentType, OptionalLong contentLength, Optional<String> contentEncoding, boolean chunked) {
         this.contentType = contentType;
         this.contentLength = contentLength;
         this.contentEncoding = contentEncoding;
@@ -56,10 +53,9 @@ public final class Body {
      * Returns the content.
      *
      * @return An input stream containing the content.
+     * @throws IOException If an I/O error occurs.
      */
-    public InputStream content() {
-        return new ByteArrayInputStream(content);
-    }
+    public abstract InputStream content() throws IOException;
 
     /**
      * Returns the content as base64.
@@ -67,10 +63,9 @@ public final class Body {
      * @param encoder The base64 encoder to use.
      * @return The content as base64.
      * @throws NullPointerException If the given base64 encoder is {@code null}.
+     * @throws IOException If an I/O error occurs.
      */
-    public String content(Base64.Encoder encoder) {
-        return encoder.encodeToString(content);
-    }
+    public abstract String content(Base64.Encoder encoder) throws IOException;
 
     /**
      * Converts the content and returns the result.
@@ -80,22 +75,30 @@ public final class Body {
      * @param converter The {@link ContentConverter} to use for converting the content.
      * @return The converted content.
      * @throws NullPointerException If the given {@link ContentConverter} is {@code null}.
+     * @throws IOException If an I/O error occurs.
      * @throws X If the content could not be converted.
      */
-    public <R, X extends Exception> R content(ContentConverter<? extends R, X> converter) throws X {
-        return converter.convert(new ByteArrayInputStream(content));
+    public <R, X extends Exception> R content(ContentConverter<? extends R, X> converter) throws IOException, X {
+        try (InputStream content = content()) {
+            return converter.convert(content);
+        }
     }
 
     /**
      * Returns the content as a string. It will use the content type's charset if available, otherwise UTF-8.
      *
      * @return The content as a string.
+     * @throws IOException If an I/O error occurs.
      */
-    public String contentString() {
+    public String contentString() throws IOException {
         Charset charset = contentType.flatMap(ContentType::charset)
                 .orElse(UTF_8);
-        return new String(content, charset);
+        return contentString(charset);
     }
+
+    abstract String contentString(Charset charset) throws IOException;
+
+    abstract void writeTo(OutputStream outputStream) throws IOException;
 
     /**
      * Returns the content type.
@@ -144,7 +147,7 @@ public final class Body {
         if (contentLength < 0) {
             throw new IllegalArgumentException(contentLength + " < 0");
         }
-        return new Body(content, contentType, OptionalLong.of(contentLength), contentEncoding, chunked);
+        return copy(contentType, OptionalLong.of(contentLength), contentEncoding, chunked);
     }
 
     /**
@@ -153,7 +156,7 @@ public final class Body {
      * @return The created body.
      */
     public Body withoutContentLength() {
-        return new Body(content, contentType, OptionalLong.empty(), contentEncoding, chunked);
+        return copy(contentType, OptionalLong.empty(), contentEncoding, chunked);
     }
 
     /**
@@ -164,7 +167,7 @@ public final class Body {
      * @throws NullPointerException If the given content encoding is {@code null}.
      */
     public Body withContentEncoding(String contentEncoding) {
-        return new Body(content, contentType, contentLength, Optional.of(contentEncoding), chunked);
+        return copy(contentType, contentLength, Optional.of(contentEncoding), chunked);
     }
 
     /**
@@ -173,7 +176,7 @@ public final class Body {
      * @return The created body.
      */
     public Body withoutContentEncoding() {
-        return new Body(content, contentType, contentLength, Optional.empty(), chunked);
+        return copy(contentType, contentLength, Optional.empty(), chunked);
     }
 
     /**
@@ -183,12 +186,10 @@ public final class Body {
      * @return The created body.
      */
     public Body chunked(boolean chunked) {
-        return new Body(content, contentType, contentLength, contentEncoding, chunked);
+        return copy(contentType, contentLength, contentEncoding, chunked);
     }
 
-    void writeTo(OutputStream outputStream) throws IOException {
-        outputStream.write(content);
-    }
+    abstract Body copy(Optional<ContentType> contentType, OptionalLong contentLength, Optional<String> contentEncoding, boolean chunked);
 
     /**
      * Creates a body with the content taken from a string. The content type's charset, if available, will be used to convert the string to bytes.
@@ -260,6 +261,21 @@ public final class Body {
     }
 
     /**
+     * Creates a body with the content provided by a {@link ContentProvider}.
+     *
+     * @param contentProvider The {@link ContentProvider} that will provide the content for the body.
+     * @param contentType The content type for the body.
+     * @return The created body.
+     * @throws NullPointerException If the given {@link ContentProvider} or content type is {@code null}.
+     */
+    public static Body providedBy(ContentProvider contentProvider, ContentType contentType) {
+        Objects.requireNonNull(contentProvider);
+        Objects.requireNonNull(contentType);
+
+        return new ProvidedBody(contentProvider, Optional.ofNullable(contentType), OptionalLong.empty(), Optional.empty(), false);
+    }
+
+    /**
      * Creates a body with as body the reason phrase for an HTTP status code.
      *
      * @param statusCode The HTTP status code for which to use the reason phrase as body.
@@ -272,7 +288,7 @@ public final class Body {
     }
 
     private static Body fromSharedBytes(byte[] content, ContentType contentType) {
-        return new Body(content, Optional.of(contentType), OptionalLong.of(content.length), Optional.empty(), false);
+        return new InMemoryBody(content, Optional.of(contentType), OptionalLong.of(content.length), Optional.empty(), false);
     }
 
     /**
@@ -294,5 +310,22 @@ public final class Body {
          * @throws X If the content could not be converted.
          */
         R convert(InputStream inputStream) throws X;
+    }
+
+    /**
+     * A provider for the content of a body.
+     *
+     * @author Rob Spoor
+     */
+    @FunctionalInterface
+    public interface ContentProvider {
+
+        /**
+         * Writes the content to an {@link OutputStream}.
+         *
+         * @param outputStream The {@link OutputStream} to write the content to.
+         * @throws IOException If an I/O error occurs.
+         */
+        void writeTo(OutputStream outputStream) throws IOException;
     }
 }

@@ -937,7 +937,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             @Test
             void testNoContentType() throws IOException {
                 testResponse((request, response) -> {
-                    Body body = new Body("test".getBytes(UTF_8), Optional.empty(), OptionalLong.of(4), Optional.empty(), false);
+                    Body body = new InMemoryBody("test".getBytes(UTF_8), Optional.empty(), OptionalLong.of(4), Optional.empty(), false);
 
                     assertSame(response, response.body(body));
                     assertEquals(Optional.of(body), response.body());

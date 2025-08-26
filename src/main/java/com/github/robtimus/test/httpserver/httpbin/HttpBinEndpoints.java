@@ -29,8 +29,10 @@ import static com.github.robtimus.test.httpserver.httpbin.RequestField.ORIGIN;
 import static com.github.robtimus.test.httpserver.httpbin.RequestField.URL;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -673,19 +675,18 @@ public final class HttpBinEndpoints {
      */
     public Endpoint stream() {
         return createEndpoint("/stream/(?<n>\\d{1,3})", "GET", (request, response) -> {
-            // Note that this will not send an actually chunked body, it only reports the body as being chunked
-            int n = Integer.parseInt(request.pathMatchResult().group("n"));
-            n = Math.min(n, 100);
+            int n = Math.min(Integer.parseInt(request.pathMatchResult().group("n")), 100);
 
             JSONObject json = RequestField.toJson(request, EnumSet.of(URL, ARGS, HEADERS, ORIGIN));
-            List<String> jsons = new ArrayList<>();
-            for (int i = 0; i < n; i++) {
-                json.put("id", i);
-                jsons.add(json.toString(0) + "\n");
-            }
             response.statusCode(200);
-            response.body(Body.fromString(String.join("", jsons), ContentType.APPLICATION_JSON)
-                    .chunked(true));
+            response.body(Body.providedBy(outputStream -> {
+                for (int i = 0; i < n; i++) {
+                    json.put("id", i);
+                    String jsonString = json.toString(0) + "\n";
+                    outputStream.write(jsonString.getBytes(StandardCharsets.UTF_8));
+                    outputStream.flush();
+                }
+            }, ContentType.APPLICATION_JSON).chunked(true));
         });
     }
 
@@ -723,11 +724,11 @@ public final class HttpBinEndpoints {
                 .body(Body.fromString(responseObject.toString(2), ContentType.APPLICATION_JSON));
     }
 
-    private static void respondJson(Request request, Response response, RequestField... fields) {
+    private static void respondJson(Request request, Response response, RequestField... fields) throws IOException {
         respondJson(request, response, StatusCode.OK, fields);
     }
 
-    private static void respondJson(Request request, Response response, int statusCode, RequestField... fields) {
+    private static void respondJson(Request request, Response response, int statusCode, RequestField... fields) throws IOException {
         Set<RequestField> fieldSet = EnumSet.of(fields[0], fields);
         JSONObject responseJson = RequestField.toJson(request, fieldSet);
         respondJson(response, statusCode, responseJson);

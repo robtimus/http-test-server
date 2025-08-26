@@ -30,6 +30,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
+import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -42,6 +43,7 @@ import org.junit.jupiter.params.provider.ArgumentsSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.github.robtimus.junit.support.extension.testresource.EOL;
 import com.github.robtimus.junit.support.extension.testresource.TestResource;
+import com.github.robtimus.test.httpserver.Body.ContentProvider;
 import com.github.robtimus.test.httpserver.StatusCodeTest.SupportedStatusCodeProvider;
 
 @SuppressWarnings("nls")
@@ -243,6 +245,81 @@ class BodyTest {
             }));
 
             assertEquals(new String(expected, UTF_8), body.contentString());
+        }
+    }
+
+    @Nested
+    class ProvidedByTest {
+
+        @Test
+        void testNullContentProvider() {
+            ContentType contentType = ContentType.TEXT_PLAIN;
+
+            assertThrows(NullPointerException.class, () -> Body.providedBy(null, contentType));
+        }
+
+        @Test
+        void testNullContentType() {
+            ContentProvider contentProvider = outputStream -> outputStream.write(0);
+
+            assertThrows(NullPointerException.class, () -> Body.providedBy(contentProvider, null));
+        }
+
+        @Test
+        void testNonEmptyContent() throws IOException {
+            byte[] data = new byte[100];
+            new SecureRandom().nextBytes(data);
+
+            ContentType contentType = ContentType.APPLICATION_OCTET_STREAM;
+
+            Body body = Body.providedBy(outputStream -> outputStream.write(data), contentType);
+
+            assertEqualContent(data, body);
+            assertEquals(Optional.of(contentType), body.contentType());
+            assertEquals(OptionalLong.empty(), body.contentLength());
+            assertEquals(Optional.empty(), body.contentEncoding());
+            assertFalse(body.isChunked());
+
+            assertEquals(Base64.encodeBase64String(data), body.content(java.util.Base64.getEncoder()));
+            assertArrayEquals(data, body.content(is -> {
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                is.transferTo(os);
+                return os.toByteArray();
+            }));
+
+            assertEquals(new String(data, UTF_8), body.contentString());
+
+            body = body.withContentLength(data.length);
+
+            assertEqualContent(data, body);
+            assertEquals(Optional.of(contentType), body.contentType());
+            assertEquals(OptionalLong.of(data.length), body.contentLength());
+            assertEquals(Optional.empty(), body.contentEncoding());
+            assertFalse(body.isChunked());
+        }
+
+        @Test
+        void testNonContent() throws IOException {
+            byte[] data = new byte[0];
+
+            ContentType contentType = ContentType.APPLICATION_OCTET_STREAM;
+
+            Body body = Body.providedBy(outputStream -> outputStream.write(data), contentType);
+
+            assertEqualContent(data, body);
+            assertEquals(Optional.of(contentType), body.contentType());
+            assertEquals(OptionalLong.empty(), body.contentLength());
+            assertEquals(Optional.empty(), body.contentEncoding());
+            assertFalse(body.isChunked());
+
+            assertEquals(Base64.encodeBase64String(data), body.content(java.util.Base64.getEncoder()));
+            assertArrayEquals(data, body.content(is -> {
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                is.transferTo(os);
+                return os.toByteArray();
+            }));
+
+            assertEquals(new String(data, UTF_8), body.contentString());
         }
     }
 

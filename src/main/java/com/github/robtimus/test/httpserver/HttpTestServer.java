@@ -455,7 +455,7 @@ public final class HttpTestServer implements AutoCloseable {
 
             boolean chunked = HttpHeaderValue.CHUNKED.is(transferEncoding);
 
-            return new Body(content,
+            return new InMemoryBody(content,
                     Optional.ofNullable(contentType).map(ContentType::parseLenient),
                     contentLength != -1 ? OptionalLong.of(contentLength) : OptionalLong.empty(),
                     Optional.ofNullable(contentEncoding),

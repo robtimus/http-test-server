@@ -18,6 +18,7 @@
 package com.github.robtimus.test.httpserver.httpbin;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import java.io.IOException;
 import java.util.Base64;
 import java.util.EnumSet;
 import java.util.Optional;
@@ -57,7 +58,7 @@ enum RequestField {
         this.dataField = true;
     }
 
-    static JSONObject toJson(Request request, Set<RequestField> fields) {
+    static JSONObject toJson(Request request, Set<RequestField> fields) throws IOException {
         JSONObject responseJson = new JSONObject();
 
         fields.forEach(field -> field.processor.accept(responseJson, request));
@@ -126,11 +127,14 @@ enum RequestField {
         responseJson.put("method", request.method());
     }
 
-    private static void process(JSONObject responseJson, Request request, Set<RequestField> dataFields) {
-        request.body().ifPresent(body -> process(responseJson, body, dataFields));
+    private static void process(JSONObject responseJson, Request request, Set<RequestField> dataFields) throws IOException {
+        Body body = request.body().orElse(null);
+        if (body != null) {
+            process(responseJson, body, dataFields);
+        }
     }
 
-    private static void process(JSONObject responseJson, Body body, Set<RequestField> dataFields) {
+    private static void process(JSONObject responseJson, Body body, Set<RequestField> dataFields) throws IOException {
         ContentType contentType = body.contentType().orElse(null);
         if (contentType != null) {
             if (contentType.matches(ContentType.MULTIPART_FORM_DATA)) {
@@ -164,7 +168,7 @@ enum RequestField {
         }
     }
 
-    private static void setData(JSONObject responseJson, Body body, ContentType contentType) {
+    private static void setData(JSONObject responseJson, Body body, ContentType contentType) throws IOException {
         String data = body.contentString();
         if (data.codePoints().anyMatch(c -> Character.isISOControl(c) && c != '\t' && c != '\r' && c != '\n')) {
             String mimeType = contentType != null ? contentType.mimeType() : "application/octet-stream";
