@@ -94,12 +94,13 @@ enum RequestField {
     }
 
     private static void addOrigin(JSONObject responseJson, Request request) {
-        // TODO: can we get the remote address in request?
-        String origin = request.headers()
+        Object origin = request.headers()
                 .firstValue("X-Forwarded-For")
-                .orElse(null);
+                .or(request::remoteAddress)
+                .map(Object.class::cast)
+                .orElse(JSONObject.NULL);
 
-        responseJson.put("origin", origin != null ? origin : JSONObject.NULL);
+        responseJson.put("origin", origin);
     }
 
     private static void addHeaders(JSONObject responseJson, Request request) {

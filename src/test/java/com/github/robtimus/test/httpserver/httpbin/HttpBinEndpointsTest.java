@@ -106,7 +106,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertArgs(responseJson, new JSONObject());
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, "");
-                    assertOrigin(responseJson, null);
+                    assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                     assertFiles(responseJson, new JSONObject());
                     assertJson(responseJson, null);
@@ -143,7 +143,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
-                    assertOrigin(responseJson, null);
+                    assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                 });
             }
@@ -180,7 +180,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertArgs(responseJson, new JSONObject());
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, "");
-                    assertOrigin(responseJson, null);
+                    assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                     assertFiles(responseJson, new JSONObject());
                     assertJson(responseJson, null);
@@ -219,7 +219,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertArgs(responseJson, new JSONObject());
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, "");
-                    assertOrigin(responseJson, null);
+                    assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                     assertFiles(responseJson, new JSONObject());
                     assertJson(responseJson, null);
@@ -258,7 +258,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertArgs(responseJson, new JSONObject());
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, "");
-                    assertOrigin(responseJson, null);
+                    assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                     assertFiles(responseJson, new JSONObject());
                     assertJson(responseJson, null);
@@ -726,7 +726,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
-                    assertOrigin(responseJson, null);
+                    assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                 });
             }
@@ -750,7 +750,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
-                    assertOrigin(responseJson, null);
+                    assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                 });
             }
@@ -820,7 +820,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
-                    assertOrigin(responseJson, null);
+                    assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                 });
             }
@@ -926,7 +926,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
-                    assertOrigin(responseJson, null);
+                    assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                 });
             }
@@ -950,7 +950,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
-                    assertOrigin(responseJson, null);
+                    assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                 });
             }
@@ -974,7 +974,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
-                    assertOrigin(responseJson, null);
+                    assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                 });
             }
@@ -1014,7 +1014,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
-                    assertOrigin(responseJson, null);
+                    assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                 });
             }
@@ -1098,7 +1098,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                         assertKeys(responseJson, Set.of("origin", "headers", "method", "deflated"));
 
-                        assertOrigin(responseJson, null);
+                        assertOrigin(responseJson);
                         assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                         assertMethod(responseJson, "GET");
                         assertEquals(true, responseJson.get("deflated"));
@@ -1136,7 +1136,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertKeys(responseJson, Set.of("origin", "headers", "method", "deflated"));
 
-                    assertOrigin(responseJson, null);
+                    assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                     assertMethod(responseJson, "GET");
                     assertEquals(true, responseJson.get("deflated"));
@@ -1227,7 +1227,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                         assertKeys(responseJson, Set.of("origin", "headers", "method", "gzipped"));
 
-                        assertOrigin(responseJson, null);
+                        assertOrigin(responseJson);
                         assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                         assertMethod(responseJson, "GET");
                         assertEquals(true, responseJson.get("gzipped"));
@@ -1265,7 +1265,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertKeys(responseJson, Set.of("origin", "headers", "method", "gzipped"));
 
-                    assertOrigin(responseJson, null);
+                    assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                     assertMethod(responseJson, "GET");
                     assertEquals(true, responseJson.get("gzipped"));
@@ -1539,7 +1539,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertArgs(responseJson, new JSONObject());
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, "");
-                    assertOrigin(responseJson, null);
+                    assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                     assertFiles(responseJson, new JSONObject());
 
@@ -1666,7 +1666,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                         assertUrl(responseJson, request);
                         assertArgs(responseJson, new JSONObject());
-                        assertOrigin(responseJson, null);
+                        assertOrigin(responseJson);
                         assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                         assertEquals(i, responseJson.get("id"));
                     }
@@ -1739,7 +1739,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                         assertKeys(responseJson, Set.of("origin", "headers", "method", "deflated"));
 
-                        assertOrigin(responseJson, null);
+                        assertOrigin(responseJson);
                         assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                         assertMethod(responseJson, "GET");
                         assertEquals(true, responseJson.get("deflated"));

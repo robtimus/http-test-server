@@ -244,41 +244,29 @@ public final class HttpBinEndpoints {
 
             response.statusCode(statusCode);
             switch (statusCode) {
-                case 301:
-                case 302:
-                case 303:
-                case 305:
-                case 307:
-                    response.addHeader("Location", "/redirect/1");
-                    break;
-                case 401:
-                    response.addHeader("WWW-Authenticate", "Basic realm=\"Fake Realm\"");
-                    break;
-                case 402:
+                case 301, 302, 303, 305, 307 -> response.addHeader("Location", "/redirect/1");
+                case 401 -> response.addHeader("WWW-Authenticate", "Basic realm=\"Fake Realm\"");
+                case 402 -> {
                     // httpbin.org is bit more crude here
                     response.body(Body.fromString("Screw you, pay me!", ContentType.TEXT_PLAIN));
                     response.addHeader("x-more-info", "http://vimeo.com/22053820");
-                    break;
-                case 406:
-                    respondJson(response, statusCode, new JSONObject()
-                            .put("message", "Client did not request a supported media type.")
-                            .put("accept", new JSONArray()
-                                    .put("image/webp")
-                                    .put("image/svg+xml")
-                                    .put("image/jpeg")
-                                    .put("image/png")
-                                    .put("image/*")));
-                    break;
-                case 407:
-                    response.addHeader("Proxy-Authenticate", "Basic realm=\"Fake Realm\"");
-                    break;
-                case 418:
+                }
+                case 406 -> respondJson(response, statusCode, new JSONObject()
+                        .put("message", "Client did not request a supported media type.")
+                        .put("accept", new JSONArray()
+                                .put("image/webp")
+                                .put("image/svg+xml")
+                                .put("image/jpeg")
+                                .put("image/png")
+                                .put("image/*")));
+                case 407 -> response.addHeader("Proxy-Authenticate", "Basic realm=\"Fake Realm\"");
+                case 418 -> {
                     response.addHeader("x-more-info", "http://tools.ietf.org/html/rfc2324");
                     response.body(Body.fromResource(HttpBinEndpoints.class, "teapot.txt", ContentType.TEXT_PLAIN));
-                    break;
-                default:
+                }
+                default -> {
                     // Just the status code is enough
-                    break;
+                }
             }
         });
     }

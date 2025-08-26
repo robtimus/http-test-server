@@ -22,6 +22,7 @@ import static org.hamcrest.Matchers.hasItems;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.URI;
 import java.util.Iterator;
 import java.util.Map;
@@ -69,12 +70,14 @@ abstract class HttpBinTestBase extends HttpTestServerTestBase {
         assertEquals(expectedData, responseJson.get("data"));
     }
 
+    static void assertOrigin(JSONObject responseJson) {
+        String origin = responseJson.getString("origin");
+        InetAddress inetAddress = assertDoesNotThrow(() -> InetAddress.getByName(origin));
+        assertEquals(origin, inetAddress.getHostAddress());
+    }
+
     static void assertOrigin(JSONObject responseJson, String expectedOrigin) {
-        if (expectedOrigin == null) {
-            assertEquals(JSONObject.NULL, responseJson.get("origin"));
-        } else {
-            assertEquals(expectedOrigin, responseJson.get("origin"));
-        }
+        assertEquals(expectedOrigin, responseJson.get("origin"));
     }
 
     static void assertHeaders(JSONObject responseJson, Map<String, String> expectedHeaders) {

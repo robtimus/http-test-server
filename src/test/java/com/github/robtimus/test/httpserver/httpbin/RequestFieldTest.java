@@ -280,7 +280,7 @@ class RequestFieldTest extends HttpBinTestBase {
 
                 assertKeys(responseJson, Set.of("url", "args", "form", "data", "origin", "headers", "files", "json"));
 
-                assertOrigin(responseJson, null);
+                assertOrigin(responseJson);
             });
         }
 

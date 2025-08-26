@@ -39,6 +39,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -72,6 +73,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.github.robtimus.io.function.IOConsumer;
+import com.github.robtimus.junit.support.OptionalAssertions;
 import com.github.robtimus.test.httpserver.HttpTestServer.JettyRequestWrapper;
 
 @SuppressWarnings("nls")
@@ -651,6 +653,17 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 }
                 assertEquals(expected, outputStream.toString(UTF_8));
             }
+        }
+
+        @Test
+        void testRemoteAddress() throws IOException {
+            ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+
+            testRequest(httpRequest, request -> {
+                String remoteAddress = OptionalAssertions.assertIsPresent(request.remoteAddress());
+                InetAddress inetAddress = InetAddress.getByName(remoteAddress);
+                assertEquals(remoteAddress, inetAddress.getHostAddress());
+            });
         }
 
         private void testRequest(ClassicHttpRequest httpRequest, IOConsumer<Request> requestAsserter) throws IOException {

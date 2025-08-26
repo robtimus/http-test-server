@@ -432,6 +432,11 @@ public final class HttpTestServer implements AutoCloseable {
             return body;
         }
 
+        @Override
+        public Optional<String> remoteAddress() {
+            return Optional.of(org.eclipse.jetty.server.Request.getRemoteAddr(jettyRequest));
+        }
+
         private static Body toBody(org.eclipse.jetty.server.Request request) throws IOException {
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
             try (InputStream inputStream = org.eclipse.jetty.server.Request.asInputStream(request)) {

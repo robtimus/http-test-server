@@ -98,4 +98,11 @@ public interface Request {
      * @return An {@link Optional} describing the request body, or {@link Optional#empty()} if no request body is present.
      */
     Optional<Body> body();
+
+    /**
+     * Returns the remote address of the client or last proxy that sent the request.
+     *
+     * @return An {@link Optional} describing the the remote address, or {@link Optional#empty()} if no remote address is present.
+     */
+    Optional<String> remoteAddress();
 }
