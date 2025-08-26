@@ -120,11 +120,11 @@ abstract class HttpBinTestBase extends HttpTestServerTestBase {
         }
 
         private static boolean matches(Object actual, Object expected) {
-            if (actual instanceof JSONArray) {
-                return matches((JSONArray) actual, expected);
+            if (actual instanceof JSONArray jsonArray) {
+                return matches(jsonArray, expected);
             }
-            if (actual instanceof JSONObject) {
-                return matches((JSONObject) actual, expected);
+            if (actual instanceof JSONObject jsonObject) {
+                return matches(jsonObject, expected);
             }
             if (actual instanceof String || actual instanceof Integer) {
                 return actual.equals(expected);
@@ -136,7 +136,7 @@ abstract class HttpBinTestBase extends HttpTestServerTestBase {
         }
 
         private static boolean matches(JSONArray actual, Object expected) {
-            return expected instanceof JSONArray && matches(actual, (JSONArray) expected);
+            return expected instanceof JSONArray jsonArray && matches(actual, jsonArray);
         }
 
         private static boolean matches(JSONArray actual, JSONArray expected) {
@@ -152,7 +152,7 @@ abstract class HttpBinTestBase extends HttpTestServerTestBase {
         }
 
         private static boolean matches(JSONObject actual, Object expected) {
-            return expected instanceof JSONObject && matches(actual, (JSONObject) expected);
+            return expected instanceof JSONObject jsonObject && matches(actual, jsonObject);
         }
 
         private static boolean matches(JSONObject actual, JSONObject expected) {

@@ -23,10 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.fail;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.SocketException;
 import java.util.Optional;
 import java.util.OptionalLong;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
@@ -81,14 +79,11 @@ class FailureCaptorTest extends HttpTestServerTestBase {
             @Test
             void testOutOfMemoryError() throws IOException {
                 FailureCaptor failureCaptor = FailureCaptor.create();
-                server.addEndpoint("/test/.*", (request, response) -> {
-                    failureCaptor.captureFailure((FailureCaptor.Action) () -> {
-                        throw new OutOfMemoryError();
-                    });
-                });
 
-                ClassicHttpRequest request = new HttpPost(server.baseUri().resolve("/test/"));
-                assertThrows(SocketException.class, () -> sendRequest(request, response -> fail()));
+                // Throwing OutOfMemoryError inside a request handler will cause the next test to fail with a SocketException
+                assertThrows(OutOfMemoryError.class, () -> failureCaptor.captureFailure((FailureCaptor.Action) () -> {
+                    throw new OutOfMemoryError();
+                }));
 
                 failureCaptor.throwUncheckedFailure();
 
@@ -189,15 +184,11 @@ class FailureCaptorTest extends HttpTestServerTestBase {
             @Test
             void testOutOfMemoryError() throws IOException {
                 FailureCaptor failureCaptor = FailureCaptor.create();
-                server.addEndpoint("/test/.*", (request, response) -> {
-                    int statusCode = failureCaptor.captureFailure(() -> {
-                        throw new OutOfMemoryError();
-                    });
-                    response.statusCode(statusCode);
-                });
 
-                ClassicHttpRequest request = new HttpPost(server.baseUri().resolve("/test/"));
-                assertThrows(SocketException.class, () -> sendRequest(request, response -> fail()));
+                // Throwing OutOfMemoryError inside a request handler will cause the next test to fail with a SocketException
+                assertThrows(OutOfMemoryError.class, () -> failureCaptor.captureFailure((FailureCaptor.Callable<Void>) () -> {
+                    throw new OutOfMemoryError();
+                }));
 
                 failureCaptor.throwUncheckedFailure();
 
@@ -298,12 +289,12 @@ class FailureCaptorTest extends HttpTestServerTestBase {
             @Test
             void testOutOfMemoryError() throws IOException {
                 FailureCaptor failureCaptor = FailureCaptor.create();
-                server.addEndpoint("/test/.*", failureCaptor.captureFailure((request, response) -> {
-                    throw new OutOfMemoryError();
-                }));
 
-                ClassicHttpRequest request = new HttpPost(server.baseUri().resolve("/test/"));
-                assertThrows(SocketException.class, () -> sendRequest(request, response -> fail()));
+                // Throwing OutOfMemoryError inside a request handler will cause the next test to fail with a SocketException
+                RequestHandler requestHandler = failureCaptor.captureFailure((request, response) -> {
+                    throw new OutOfMemoryError();
+                });
+                assertThrows(OutOfMemoryError.class, () -> requestHandler.handle(null, null));
 
                 failureCaptor.throwUncheckedFailure();
 

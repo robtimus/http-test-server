@@ -168,7 +168,7 @@ class RequestFieldTest extends HttpBinTestBase {
                             .put("PARAM1", "VALUE1"));
                     assertData(responseJson, "");
                     assertHeaders(responseJson, Map.of(
-                            "Content-Type", entity.getContentType(),
+                            "Content-Type", entity.getContentType().toLowerCase(),
                             "Content-Length", Long.toString(entity.getContentLength())));
                     assertFiles(responseJson, new JSONObject());
                     assertJson(responseJson, null);
@@ -196,7 +196,7 @@ class RequestFieldTest extends HttpBinTestBase {
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, requestBody.toString(2));
                     assertHeaders(responseJson, Map.of(
-                            "Content-Type", entity.getContentType(),
+                            "Content-Type", entity.getContentType().toLowerCase(),
                             "Content-Length", Long.toString(entity.getContentLength())));
                     assertFiles(responseJson, new JSONObject());
                     assertJson(responseJson, requestBody);

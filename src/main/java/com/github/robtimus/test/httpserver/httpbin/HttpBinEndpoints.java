@@ -27,10 +27,10 @@ import static com.github.robtimus.test.httpserver.httpbin.RequestField.JSON;
 import static com.github.robtimus.test.httpserver.httpbin.RequestField.METHOD;
 import static com.github.robtimus.test.httpserver.httpbin.RequestField.ORIGIN;
 import static com.github.robtimus.test.httpserver.httpbin.RequestField.URL;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -217,7 +217,7 @@ public final class HttpBinEndpoints {
 
     private static boolean hasBasicAuth(Request request, String user, String passwd) {
         String expectedCredentials = user + ":" + passwd;
-        String expectedAuthorization = "Basic " + Base64.getEncoder().encodeToString(expectedCredentials.getBytes(StandardCharsets.UTF_8));
+        String expectedAuthorization = "Basic " + Base64.getEncoder().encodeToString(expectedCredentials.getBytes(UTF_8));
 
         return request.headers()
                 .firstValue("Authorization")
@@ -397,7 +397,9 @@ public final class HttpBinEndpoints {
             });
 
             JSONObject responseJson = new JSONObject();
-            response.headers().forEach(responseJson::accumulate);
+            response.headers().stream()
+                    .filter(header -> !"Date".equalsIgnoreCase(header.name()) && !"Server".equalsIgnoreCase(header.name()))
+                    .forEach(header -> responseJson.accumulate(header.name(), header.value()));
 
             ContentType contentType = ContentType.APPLICATION_JSON;
             responseJson.put("Content-Type", contentType.toString());
@@ -443,7 +445,7 @@ public final class HttpBinEndpoints {
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
             // While most HTTP implementations would require a Deflater with nowrap set to true, httpbin.org works equivalent to nowrap set to false.
             try (OutputStream deflaterOutputStream = new DeflaterOutputStream(outputStream)) {
-                deflaterOutputStream.write(responseJson.toString(2).getBytes(StandardCharsets.UTF_8));
+                deflaterOutputStream.write(responseJson.toString(2).getBytes(UTF_8));
             }
             response.statusCode(200);
             response.body(Body.fromBytes(outputStream.toByteArray(), ContentType.APPLICATION_JSON).withContentEncoding("deflate"));
@@ -474,7 +476,7 @@ public final class HttpBinEndpoints {
 
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
             try (OutputStream gzipOutputStream = new GZIPOutputStream(outputStream)) {
-                gzipOutputStream.write(responseJson.toString(2).getBytes(StandardCharsets.UTF_8));
+                gzipOutputStream.write(responseJson.toString(2).getBytes(UTF_8));
             }
             response.statusCode(200);
             response.body(Body.fromBytes(outputStream.toByteArray(), ContentType.APPLICATION_JSON).withContentEncoding("gzip"));

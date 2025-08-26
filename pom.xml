@@ -62,9 +62,11 @@
   </issueManagement>
 
   <properties>
-    <version.java>11</version.java>
+    <version.java>17</version.java>
 
     <version.httpclient>5.5</version.httpclient>
+    <version.httpcore>5.3.4</version.httpcore>
+    <version.jetty>12.1.0</version.jetty>
     <version.junit-support>3.1</version.junit-support>
     <version.json>20250517</version.json>
     <version.pioneer>2.3.0</version.pioneer>
@@ -72,9 +74,15 @@
 
   <dependencies>
     <dependency>
-      <groupId>org.apache.httpcomponents.client5</groupId>
-      <artifactId>httpclient5</artifactId>
-      <version>${version.httpclient}</version>
+      <groupId>org.apache.httpcomponents.core5</groupId>
+      <artifactId>httpcore5</artifactId>
+      <version>${version.httpcore}</version>
+    </dependency>
+
+    <dependency>
+      <groupId>org.eclipse.jetty</groupId>
+      <artifactId>jetty-server</artifactId>
+      <version>${version.jetty}</version>
     </dependency>
 
     <dependency>
@@ -118,6 +126,13 @@
       <groupId>com.github.robtimus</groupId>
       <artifactId>junit-support</artifactId>
       <version>${version.junit-support}</version>
+      <scope>test</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>org.apache.httpcomponents.client5</groupId>
+      <artifactId>httpclient5</artifactId>
+      <version>${version.httpclient}</version>
       <scope>test</scope>
     </dependency>
   </dependencies>

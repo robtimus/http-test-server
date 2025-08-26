@@ -50,13 +50,6 @@ public interface Request {
     Optional<String> scheme();
 
     /**
-     * Returns the user info.
-     *
-     * @return An {@link Optional} describing the user info, or {@link Optional#empty()} if no user info is present.
-     */
-    Optional<String> userInfo();
-
-    /**
      * Returns the host name.
      *
      * @return An {@link Optional} describing the host name, or {@link Optional#empty()} if no host name is present.

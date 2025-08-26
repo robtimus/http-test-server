@@ -17,6 +17,7 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
@@ -24,7 +25,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.Charset;
-import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Objects;
 import java.util.Optional;
@@ -93,7 +93,7 @@ public final class Body {
      */
     public String contentString() {
         Charset charset = contentType.flatMap(ContentType::charset)
-                .orElse(StandardCharsets.UTF_8);
+                .orElse(UTF_8);
         return new String(content, charset);
     }
 
@@ -200,7 +200,7 @@ public final class Body {
      * @throws NullPointerException If the given content or content type is {@code null}.
      */
     public static Body fromString(String content, ContentType contentType) {
-        Charset charset = contentType.charset().orElse(StandardCharsets.UTF_8);
+        Charset charset = contentType.charset().orElse(UTF_8);
         byte[] contentBytes = content.getBytes(charset);
 
         return fromSharedBytes(contentBytes, contentType);

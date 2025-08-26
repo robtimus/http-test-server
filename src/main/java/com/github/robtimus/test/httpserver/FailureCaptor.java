@@ -143,11 +143,11 @@ public final class FailureCaptor {
         if (t == null) {
             return;
         }
-        if (t instanceof Error) {
-            throw (Error) t;
+        if (t instanceof Error error) {
+            throw error;
         }
-        if (t instanceof RuntimeException) {
-            throw (RuntimeException) t;
+        if (t instanceof RuntimeException exception) {
+            throw exception;
         }
         throw (IOException) t;
     }
@@ -164,11 +164,11 @@ public final class FailureCaptor {
         if (t == null) {
             return;
         }
-        if (t instanceof Error) {
-            throw (Error) t;
+        if (t instanceof Error error) {
+            throw error;
         }
-        if (t instanceof RuntimeException) {
-            throw (RuntimeException) t;
+        if (t instanceof RuntimeException exception) {
+            throw exception;
         }
         throw new UncheckedIOException((IOException) t);
     }

@@ -33,14 +33,14 @@ class HeadersTest {
 
     private static final List<Header> HEADERS = IntStream.range(0, 10)
             .mapToObj(i -> new Header("name" + i, "value" + i))
-            .collect(Collectors.toList());
+            .toList();
 
     @Test
     void testStream() {
         Headers headers = new TestHeaders();
 
         List<Header> headerList = headers.stream()
-                .collect(Collectors.toList());
+                .toList();
 
         assertEquals(HEADERS, headerList);
     }
@@ -59,7 +59,7 @@ class HeadersTest {
 
         List<String> expectedNames = HEADERS.stream()
                 .map(Header::name)
-                .collect(Collectors.toList());
+                .toList();
 
         assertEquals(expectedNames, List.copyOf(headerMap.keySet()));
     }

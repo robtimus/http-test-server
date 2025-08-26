@@ -17,7 +17,7 @@
 
 package com.github.robtimus.test.httpserver.httpbin;
 
-import java.nio.charset.StandardCharsets;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import java.util.Base64;
 import java.util.EnumSet;
 import java.util.Optional;
@@ -141,7 +141,7 @@ enum RequestField {
                 // Keep the defaults for data, files and json
                 JSONObject form = responseJson.optJSONObject("form");
                 if (form != null) {
-                    WWWFormCodec.parse(body.contentString(), contentType.charset().orElse(StandardCharsets.UTF_8))
+                    WWWFormCodec.parse(body.contentString(), contentType.charset().orElse(UTF_8))
                             .forEach(nameValuePair -> form.accumulate(nameValuePair.getName(), emptyIfNull(nameValuePair.getValue())));
                 }
                 return;

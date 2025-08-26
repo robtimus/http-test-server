@@ -17,6 +17,7 @@
 
 package com.github.robtimus.test.httpserver.httpbin;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
@@ -32,7 +33,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.ZonedDateTime;
 import java.util.Base64;
@@ -43,7 +43,6 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.InflaterInputStream;
 import org.apache.hc.client5.http.classic.methods.HttpDelete;
@@ -292,7 +291,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.basicAuth(server.baseUri(), "test-user", "test-pass"));
                 request.addHeader("Authorization",
-                                  "Basic " + Base64.getEncoder().encodeToString("test-user:test-pass".getBytes(StandardCharsets.UTF_8)));
+                                  "Basic " + Base64.getEncoder().encodeToString("test-user:test-pass".getBytes(UTF_8)));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -322,7 +321,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.basicAuth(server.baseUri(), "test-user", "test-pass"));
                 request.addHeader("Authorization",
-                                  "Basic " + Base64.getEncoder().encodeToString("test-user:test-passx".getBytes(StandardCharsets.UTF_8)));
+                                  "Basic " + Base64.getEncoder().encodeToString("test-user:test-passx".getBytes(UTF_8)));
                 sendRequest(request, response -> {
                     assertEquals(401, response.getCode());
                     assertNoEntity(response);
@@ -393,7 +392,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.bearer(server.baseUri()));
                 request.addHeader("Authorization",
-                                  "Basic " + Base64.getEncoder().encodeToString("test-user:test-pass".getBytes(StandardCharsets.UTF_8)));
+                                  "Basic " + Base64.getEncoder().encodeToString("test-user:test-pass".getBytes(UTF_8)));
                 sendRequest(request, response -> {
                     assertEquals(401, response.getCode());
                     assertHeader(response, "WWW-Authenticate", "Bearer");
@@ -423,7 +422,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.hiddenBasicAuth(server.baseUri(), "test-user", "test-pass"));
                 request.addHeader("Authorization",
-                                  "Basic " + Base64.getEncoder().encodeToString("test-user:test-pass".getBytes(StandardCharsets.UTF_8)));
+                                  "Basic " + Base64.getEncoder().encodeToString("test-user:test-pass".getBytes(UTF_8)));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -453,7 +452,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.hiddenBasicAuth(server.baseUri(), "test-user", "test-pass"));
                 request.addHeader("Authorization",
-                                  "Basic " + Base64.getEncoder().encodeToString("test-user:test-passx".getBytes(StandardCharsets.UTF_8)));
+                                  "Basic " + Base64.getEncoder().encodeToString("test-user:test-passx".getBytes(UTF_8)));
                 sendRequest(request, response -> {
                     assertEquals(404, response.getCode());
                     assertNoEntity(response);
@@ -678,7 +677,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                         .disableDefaultUserAgent()
                         .build()) {
 
-                    customHttpClient.execute(request, response -> {
+                    sendRequest(customHttpClient, request, response -> {
                         assertEquals(200, response.getCode());
 
                         JSONObject responseJson = assertJsonEntity(response);
@@ -686,8 +685,6 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                         assertKeys(responseJson, Set.of("user-agent"));
 
                         assertEquals(JSONObject.NULL, responseJson.get("user-agent"));
-
-                        return null;
                     });
                 }
             }
@@ -1092,18 +1089,21 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                 server.addEndpoint(HttpBinEndpoints.noPrefix().deflate());
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.deflate(server.baseUri()));
-                sendRequest(request, response -> {
-                    assertEquals(200, response.getCode());
 
-                    JSONObject responseJson = assertJsonEntity(response);
+                try (CloseableHttpClient customHttpClient = HttpClients.createDefault()) {
+                    sendRequest(customHttpClient, request, response -> {
+                        assertEquals(200, response.getCode());
 
-                    assertKeys(responseJson, Set.of("origin", "headers", "method", "deflated"));
+                        JSONObject responseJson = assertJsonEntity(response);
 
-                    assertOrigin(responseJson, null);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
-                    assertMethod(responseJson, "GET");
-                    assertEquals(true, responseJson.get("deflated"));
-                });
+                        assertKeys(responseJson, Set.of("origin", "headers", "method", "deflated"));
+
+                        assertOrigin(responseJson, null);
+                        assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                        assertMethod(responseJson, "GET");
+                        assertEquals(true, responseJson.get("deflated"));
+                    });
+                }
             }
 
             @Test
@@ -1113,41 +1113,34 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.deflate(server.baseUri()));
 
-                try (CloseableHttpClient customHttpClient = HttpClients.custom()
-                        .disableContentCompression()
-                        .build()) {
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
 
-                    customHttpClient.execute(request, response -> {
-                        assertEquals(200, response.getCode());
+                    HttpEntity responseEntity = response.getEntity();
+                    assertNotNull(responseEntity);
 
-                        HttpEntity responseEntity = response.getEntity();
-                        assertNotNull(responseEntity);
+                    String contentType = responseEntity.getContentType();
+                    assertNotNull(contentType);
+                    assertEquals("application/json", ContentType.parse(contentType).getMimeType());
 
-                        String contentType = responseEntity.getContentType();
-                        assertNotNull(contentType);
-                        assertEquals("application/json", ContentType.parse(contentType).getMimeType());
+                    assertEquals("deflate", responseEntity.getContentEncoding());
 
-                        assertEquals("deflate", responseEntity.getContentEncoding());
+                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                    try (InputStream inputStream = responseEntity.getContent();
+                            InputStream deflaterInputStream = new InflaterInputStream(inputStream)) {
 
-                        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-                        try (InputStream inputStream = responseEntity.getContent();
-                                InputStream deflaterInputStream = new InflaterInputStream(inputStream)) {
+                        deflaterInputStream.transferTo(outputStream);
+                    }
+                    String json = outputStream.toString(UTF_8);
+                    JSONObject responseJson = new JSONObject(json);
 
-                            deflaterInputStream.transferTo(outputStream);
-                        }
-                        String json = outputStream.toString(StandardCharsets.UTF_8);
-                        JSONObject responseJson = new JSONObject(json);
+                    assertKeys(responseJson, Set.of("origin", "headers", "method", "deflated"));
 
-                        assertKeys(responseJson, Set.of("origin", "headers", "method", "deflated"));
-
-                        assertOrigin(responseJson, null);
-                        assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
-                        assertMethod(responseJson, "GET");
-                        assertEquals(true, responseJson.get("deflated"));
-
-                        return null;
-                    });
-                }
+                    assertOrigin(responseJson, null);
+                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertMethod(responseJson, "GET");
+                    assertEquals(true, responseJson.get("deflated"));
+                });
             }
         }
 
@@ -1225,18 +1218,21 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                 server.addEndpoint(HttpBinEndpoints.noPrefix().gzip());
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.gzip(server.baseUri()));
-                sendRequest(request, response -> {
-                    assertEquals(200, response.getCode());
 
-                    JSONObject responseJson = assertJsonEntity(response);
+                try (CloseableHttpClient customHttpClient = HttpClients.createDefault()) {
+                    sendRequest(customHttpClient, request, response -> {
+                        assertEquals(200, response.getCode());
 
-                    assertKeys(responseJson, Set.of("origin", "headers", "method", "gzipped"));
+                        JSONObject responseJson = assertJsonEntity(response);
 
-                    assertOrigin(responseJson, null);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
-                    assertMethod(responseJson, "GET");
-                    assertEquals(true, responseJson.get("gzipped"));
-                });
+                        assertKeys(responseJson, Set.of("origin", "headers", "method", "gzipped"));
+
+                        assertOrigin(responseJson, null);
+                        assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                        assertMethod(responseJson, "GET");
+                        assertEquals(true, responseJson.get("gzipped"));
+                    });
+                }
             }
 
             @Test
@@ -1246,41 +1242,34 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.gzip(server.baseUri()));
 
-                try (CloseableHttpClient customHttpClient = HttpClients.custom()
-                        .disableContentCompression()
-                        .build()) {
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
 
-                    customHttpClient.execute(request, response -> {
-                        assertEquals(200, response.getCode());
+                    HttpEntity responseEntity = response.getEntity();
+                    assertNotNull(responseEntity);
 
-                        HttpEntity responseEntity = response.getEntity();
-                        assertNotNull(responseEntity);
+                    String contentType = responseEntity.getContentType();
+                    assertNotNull(contentType);
+                    assertEquals("application/json", ContentType.parse(contentType).getMimeType());
 
-                        String contentType = responseEntity.getContentType();
-                        assertNotNull(contentType);
-                        assertEquals("application/json", ContentType.parse(contentType).getMimeType());
+                    assertEquals("gzip", responseEntity.getContentEncoding());
 
-                        assertEquals("gzip", responseEntity.getContentEncoding());
+                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                    try (InputStream inputStream = responseEntity.getContent();
+                            InputStream gzipInputStream = new GZIPInputStream(inputStream)) {
 
-                        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-                        try (InputStream inputStream = responseEntity.getContent();
-                                InputStream gzipInputStream = new GZIPInputStream(inputStream)) {
+                        gzipInputStream.transferTo(outputStream);
+                    }
+                    String json = outputStream.toString(UTF_8);
+                    JSONObject responseJson = new JSONObject(json);
 
-                            gzipInputStream.transferTo(outputStream);
-                        }
-                        String json = outputStream.toString(StandardCharsets.UTF_8);
-                        JSONObject responseJson = new JSONObject(json);
+                    assertKeys(responseJson, Set.of("origin", "headers", "method", "gzipped"));
 
-                        assertKeys(responseJson, Set.of("origin", "headers", "method", "gzipped"));
-
-                        assertOrigin(responseJson, null);
-                        assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
-                        assertMethod(responseJson, "GET");
-                        assertEquals(true, responseJson.get("gzipped"));
-
-                        return null;
-                    });
-                }
+                    assertOrigin(responseJson, null);
+                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertMethod(responseJson, "GET");
+                    assertEquals(true, responseJson.get("gzipped"));
+                });
             }
         }
 
@@ -1667,7 +1656,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     String responseBody = assertEntity(response, ContentType.APPLICATION_JSON);
                     List<String> jsons = Pattern.compile("\n")
                             .splitAsStream(responseBody)
-                            .collect(Collectors.toList());
+                            .toList();
                     assertEquals(3, jsons.size());
 
                     for (int i = 0; i < 3; i++) {
@@ -1727,7 +1716,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                         .disableContentCompression()
                         .build()) {
 
-                    customHttpClient.execute(request, response -> {
+                    sendRequest(customHttpClient, request, response -> {
                         assertEquals(200, response.getCode());
 
                         HttpEntity responseEntity = response.getEntity();
@@ -1745,7 +1734,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                             deflaterInputStream.transferTo(outputStream);
                         }
-                        String json = outputStream.toString(StandardCharsets.UTF_8);
+                        String json = outputStream.toString(UTF_8);
                         JSONObject responseJson = new JSONObject(json);
 
                         assertKeys(responseJson, Set.of("origin", "headers", "method", "deflated"));
@@ -1754,8 +1743,6 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                         assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                         assertMethod(responseJson, "GET");
                         assertEquals(true, responseJson.get("deflated"));
-
-                        return null;
                     });
                 }
             }

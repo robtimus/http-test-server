@@ -18,9 +18,10 @@
 package com.github.robtimus.test.httpserver;
 
 import static com.github.robtimus.junit.support.OptionalAssertions.assertIsPresent;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.arrayContaining;
-import static org.hamcrest.Matchers.emptyArray;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -30,34 +31,31 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
-import static org.mockito.Mockito.when;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.ServerSocket;
-import java.net.SocketException;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.zip.GZIPOutputStream;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
@@ -67,16 +65,14 @@ import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.io.entity.StringEntity;
-import org.apache.hc.core5.http.message.BasicClassicHttpResponse;
+import org.eclipse.jetty.http.HttpHeader;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EmptySource;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
-import com.github.robtimus.junit.support.OptionalAssertions;
-import com.github.robtimus.test.httpserver.HttpTestServer.ClassicHttpRequestWrapper;
-import com.github.robtimus.test.httpserver.HttpTestServer.ClassicHttpResponseWrapper;
+import com.github.robtimus.io.function.IOConsumer;
+import com.github.robtimus.test.httpserver.HttpTestServer.JettyRequestWrapper;
 
 @SuppressWarnings("nls")
 class HttpTestServerTest extends HttpTestServerTestBase {
@@ -143,7 +139,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
     class OptionsTest {
 
         @Test
-        void testCustomPort() throws IOException {
+        void testCustomPort() throws Exception {
             int port;
             try (ServerSocket socket = new ServerSocket(0)) {
                 port = socket.getLocalPort();
@@ -159,11 +155,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 // Don't use sendRequest because that uses httpClient, which keeps the connection alive.
                 // As a result, closing the custom server takes longer.
                 try (CloseableHttpClient customHttpClient = HttpClients.createMinimal()) {
-                    customHttpClient.execute(request, response -> {
-                        assertEquals(200, response.getCode());
-
-                        return null;
-                    });
+                    sendRequest(customHttpClient, request, response -> assertEquals(200, response.getCode()));
                 }
             }
         }
@@ -173,13 +165,23 @@ class HttpTestServerTest extends HttpTestServerTestBase {
     class ErrorHandlerTest {
 
         @Test
-        void testNoErrorHandlerFound() {
+        void testNoErrorHandlerFound() throws IOException {
             server.addEndpoint(".*", (request, response) -> {
+                response.statusCode(204);
+
+                response.addHeader("x-test", "1");
+
                 throw new IOException();
             });
 
             ClassicHttpRequest request = new HttpGet(server.baseUri());
-            assertThrows(SocketException.class, () -> sendRequest(request, response -> fail()));
+            sendRequest(request, response -> {
+                assertEquals(500, response.getCode());
+
+                assertNoHeader(response, "x-test");
+
+                assertNoEntity(response);
+            });
         }
 
         @ParameterizedTest
@@ -218,39 +220,28 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         }
 
         @Test
-        void testOutOfMemoryError() {
-            OutOfMemoryError error = new OutOfMemoryError();
-            server.addEndpoint(".*", (request, response) -> {
-                throw error;
-            });
-
-            ErrorHandler<Throwable> errorHandler = mock();
-
-            server.setErrorHandler(Throwable.class, errorHandler);
-
-            ClassicHttpRequest request = new HttpGet(server.baseUri());
-            assertThrows(SocketException.class, () -> sendRequest(request, response -> fail()));
-
-            verifyNoInteractions(errorHandler);
-        }
-
-        @Test
-        void testErrorHandlerThrows() {
+        void testErrorHandlerThrows() throws IOException {
             IOException exception = new IOException();
             server.addEndpoint(".*", (request, response) -> {
                 throw exception;
             });
 
-            ErrorHandler<IOException> errorHandler = mock();
-            doThrow(IllegalStateException.class).when(errorHandler).handle(any(), any(), any());
+            ErrorHandler<IOException> errorHandler = (e, request, response) -> {
+                response.statusCode(599);
+                response.addHeader("x-test", "1");
+                throw new IllegalStateException();
+            };
 
             server.setErrorHandler(IOException.class, errorHandler);
 
             ClassicHttpRequest request = new HttpGet(server.baseUri());
-            assertThrows(SocketException.class, () -> sendRequest(request, response -> fail()));
+            sendRequest(request, response -> {
+                assertEquals(500, response.getCode());
 
-            verify(errorHandler).handle(eq(exception), any(), any());
-            verifyNoMoreInteractions(errorHandler);
+                assertNoHeader(response, "x-test");
+
+                assertNoEntity(response);
+            });
         }
     }
 
@@ -311,27 +302,14 @@ class HttpTestServerTest extends HttpTestServerTestBase {
     }
 
     @Nested
-    class ClassicHttpRequestWrapperTest {
-
-        private final PathMatchResult pathMatchResult = new PathMatchResult(Pattern.compile(".*").matcher(""));
-
-        @Test
-        void testExtractUriFailure() throws URISyntaxException {
-            // In practice this exception shouldn't occur; this test is only to increase code coverage.
-            ClassicHttpRequest httpRequest = mock(ClassicHttpRequest.class);
-            when(httpRequest.getUri()).thenThrow(URISyntaxException.class);
-
-            assertThrows(IllegalStateException.class, () -> ClassicHttpRequestWrapper.extractUri(httpRequest));
-        }
+    class JettyRequestWrapperTest {
 
         @ParameterizedTest
         @ValueSource(strings = { "GET", "POST", "DELETE", "PUT" })
         void testMethod(String method) throws IOException {
             ClassicHttpRequest httpRequest = new HttpUriRequestBase(method, server.baseUri());
 
-            Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-            assertEquals(method, request.method());
+            testRequest(httpRequest, request -> assertEquals(method, request.method()));
         }
 
         @Nested
@@ -341,138 +319,55 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testSimpleUri() throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(server.baseUri().resolve("/"), request.uri());
+                testRequest(httpRequest, request -> assertEquals(server.baseUri().resolve("/"), request.uri()));
             }
 
             @Test
             void testFullUri() throws IOException {
-                URI uri = URI.create("https://example.org/path?param=value");
+                URI uri = URI.create(server.baseUri() + "/path?param=value");
                 ClassicHttpRequest httpRequest = new HttpGet(uri);
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(uri, request.uri());
+                testRequest(httpRequest, request -> assertEquals(uri, request.uri()));
             }
         }
 
-        @Nested
-        class SchemeTest {
+        @Test
+        void testScheme() throws IOException {
+            ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
 
-            @Test
-            void testNoScheme() throws IOException {
-                ClassicHttpRequest httpRequest = new HttpGet(URI.create("/path"));
-
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(Optional.empty(), request.scheme());
-            }
-
-            @ParameterizedTest
-            @ValueSource(strings = { "http", "https" })
-            void testScheme(String scheme) throws IOException {
-                ClassicHttpRequest httpRequest = new HttpGet(URI.create(scheme + "://localhost"));
-
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(Optional.of(scheme), request.scheme());
-            }
+            testRequest(httpRequest, request -> assertEquals(Optional.of(server.baseUri().getScheme()), request.scheme()));
         }
 
-        @Nested
-        class UserInfoTest {
+        @Test
+        void testHostName() throws IOException {
+            ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
 
-            @Test
-            void testNoUserInfo() throws IOException {
-                ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://localhost/path"));
-
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(Optional.empty(), request.userInfo());
-            }
-
-            @ParameterizedTest
-            @ValueSource(strings = { "user:pass", "user" })
-            void testUserInfo(String userInfo) throws IOException {
-                ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://" + userInfo + "@localhost/path"));
-
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(Optional.of(userInfo), request.userInfo());
-            }
-        }
-
-        @Nested
-        class HostNameTest {
-
-            @Test
-            void testNoHostName() throws IOException {
-                ClassicHttpRequest httpRequest = new HttpGet(URI.create("http:///path"));
-
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(Optional.empty(), request.hostName());
-            }
-
-            @ParameterizedTest
-            @ValueSource(strings = { "localhost", "example.org" })
-            void testHostName(String hostName) throws IOException {
-                ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://" + hostName + ":8080/path"));
-
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(Optional.of(hostName), request.hostName());
-            }
-
-            @Test
-            void testIPv4() throws IOException {
-                ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://127.0.0.1:8080/path"));
-
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(Optional.of("127.0.0.1"), request.hostName());
-            }
-
-            @Test
-            void testIPv6() throws IOException {
-                ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://[::1]:8080/path"));
-
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(Optional.of("[::1]"), request.hostName());
-            }
+            testRequest(httpRequest, request -> assertEquals(Optional.of(server.baseUri().getHost()), request.hostName()));
         }
 
         @Nested
         class PortTest {
 
             @Test
-            void testNoHost() throws IOException {
-                ClassicHttpRequest httpRequest = new HttpGet(URI.create("http:///path"));
+            void testServerPort() throws IOException {
+                ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(OptionalInt.empty(), request.port());
+                testRequest(httpRequest, request -> assertEquals(OptionalInt.of(server.baseUri().getPort()), request.port()));
             }
 
             @Test
-            void testNoPort() throws IOException {
-                ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://localhost/path"));
+            void testNoPort() {
+                URI uri = URI.create("http://localhost/path");
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(OptionalInt.empty(), request.port());
+                assertEquals(OptionalInt.empty(), JettyRequestWrapper.port(uri.getPort()));
             }
 
             @ParameterizedTest
             @ValueSource(ints = { 80, 443, 8080, 8443 })
-            void testPort(int port) throws IOException {
-                ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://localhost:" + port + "/path"));
+            void testPort(int port) {
+                URI uri = URI.create("http://localhost:" + port + "/path");
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(OptionalInt.of(port), request.port());
+                assertEquals(OptionalInt.of(port), JettyRequestWrapper.port(uri.getPort()));
             }
         }
 
@@ -481,32 +376,29 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
             @Test
             void testNoPath() throws IOException {
-                // HttpGet currently contains a path of / even if none is given.
-                ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://localhost"));
+                URI uri = server.baseUri();
+                ClassicHttpRequest httpRequest = new HttpGet(URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort()));
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals("/", request.path());
+                testRequest(httpRequest, request -> assertEquals("/", request.path()));
             }
 
             @ParameterizedTest
             @ValueSource(strings = { "/", "/path" })
             void testPath(String path) throws IOException {
-                ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://localhost" + path));
+                URI uri = server.baseUri();
+                ClassicHttpRequest httpRequest = new HttpGet(URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort() + path));
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(path, request.path());
+                testRequest(httpRequest, request -> assertEquals(path, request.path()));
             }
 
             @ParameterizedTest
             @ValueSource(strings = { "/", "/path" })
             void testPathWithQueryParams(String path) throws IOException {
-                ClassicHttpRequest httpRequest = new HttpGet(URI.create("http://localhost" + path + "?param1=value1&param2=value2"));
+                URI uri = server.baseUri();
+                ClassicHttpRequest httpRequest = new HttpGet(
+                        URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort() + path + "?param1=value1&param2=value2"));
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(path, request.path());
+                testRequest(httpRequest, request -> assertEquals(path, request.path()));
             }
         }
 
@@ -514,9 +406,13 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         void testPathMatchResult() throws IOException {
             ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
 
-            Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-            assertSame(pathMatchResult, request.pathMatchResult());
+            testRequest(httpRequest, request -> {
+                PathMatchResult pathMatchResult = request.pathMatchResult();
+                assertEquals(1, pathMatchResult.groupCount());
+                assertEquals(request.path(), pathMatchResult.group(0));
+                assertEquals(request.path(), pathMatchResult.group(1));
+                assertEquals(request.path(), pathMatchResult.group("path"));
+            });
         }
 
         @Nested
@@ -528,16 +424,16 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testNoParameters(String queryString) throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(server.baseUri() + queryString);
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
+                testRequest(httpRequest, request -> {
+                    Parameters queryParameters = request.queryParameters();
 
-                Parameters queryParameters = request.queryParameters();
+                    assertParameters(queryParameters, List.of());
 
-                assertParameters(queryParameters, List.of());
+                    assertParameterNames(queryParameters, List.of());
 
-                assertParameterNames(queryParameters, List.of());
-
-                assertNoParameters(queryParameters, "param1");
-                assertNoParameters(queryParameters, "test");
+                    assertNoParameters(queryParameters, "param1");
+                    assertNoParameters(queryParameters, "test");
+                });
             }
 
             @Test
@@ -545,26 +441,26 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 ClassicHttpRequest httpRequest = new HttpGet(server.baseUri()
                         + "?param1=value1&param2=value2&param3=&param4&param2=value2a&PARAM1=VALUE1");
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
+                testRequest(httpRequest, request -> {
+                    Parameters queryParameters = request.queryParameters();
 
-                Parameters queryParameters = request.queryParameters();
+                    assertParameters(queryParameters, List.of(
+                            new Parameter("param1", "value1"),
+                            new Parameter("param2", "value2"),
+                            new Parameter("param3", ""),
+                            new Parameter("param4", null),
+                            new Parameter("param2", "value2a"),
+                            new Parameter("PARAM1", "VALUE1")));
 
-                assertParameters(queryParameters, List.of(
-                        new Parameter("param1", "value1"),
-                        new Parameter("param2", "value2"),
-                        new Parameter("param3", ""),
-                        new Parameter("param4", null),
-                        new Parameter("param2", "value2a"),
-                        new Parameter("PARAM1", "VALUE1")));
+                    assertParameterNames(queryParameters, List.of("param1", "param2", "param3", "param4", "PARAM1"));
 
-                assertParameterNames(queryParameters, List.of("param1", "param2", "param3", "param4", "PARAM1"));
-
-                assertParameters(queryParameters, "param1", List.of("value1"));
-                assertParameters(queryParameters, "param2", List.of("value2", "value2a"));
-                assertParameters(queryParameters, "param3", List.of(""));
-                assertParameters(queryParameters, "param4", Arrays.asList((String) null));
-                assertParameters(queryParameters, "PARAM1", List.of("VALUE1"));
-                assertNoParameters(queryParameters, "test");
+                    assertParameters(queryParameters, "param1", List.of("value1"));
+                    assertParameters(queryParameters, "param2", List.of("value2", "value2a"));
+                    assertParameters(queryParameters, "param3", List.of(""));
+                    assertParameters(queryParameters, "param4", Arrays.asList((String) null));
+                    assertParameters(queryParameters, "PARAM1", List.of("VALUE1"));
+                    assertNoParameters(queryParameters, "test");
+                });
             }
 
             private void assertNoParameters(Parameters queryParameters, String name) {
@@ -580,7 +476,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
                 assertEquals(Optional.ofNullable(expectedValues.get(0)), queryParameters.firstValue(name));
 
-                List<String> values = queryParameters.values(name).collect(Collectors.toList());
+                List<String> values = queryParameters.values(name).toList();
                 assertEquals(expectedValues, values);
             }
 
@@ -593,7 +489,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 }
                 assertEquals(expectedParameters, parameterList);
 
-                parameterList = queryParameters.stream().collect(Collectors.toList());
+                parameterList = queryParameters.stream().toList();
                 assertEquals(expectedParameters, parameterList);
 
                 BiConsumer<String, Optional<String>> action = mock();
@@ -609,7 +505,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             }
 
             private void assertParameterNames(Parameters queryParameters, List<String> expectedNames) {
-                List<String> names = queryParameters.names().collect(Collectors.toList());
+                List<String> names = queryParameters.names().toList();
                 assertEquals(expectedNames, names);
             }
         }
@@ -621,16 +517,16 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             void testNoHeaders() throws IOException {
                 ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
+                testRequest(httpRequest, request -> {
+                    Headers headers = request.headers();
 
-                Headers headers = request.headers();
+                    assertHeaders(headers, List.of());
 
-                assertHeaders(headers, List.of());
+                    assertHeaderNames(headers, List.of());
 
-                assertHeaderNames(headers, List.of());
-
-                assertNoHeaders(headers, "header1");
-                assertNoHeaders(headers, "test");
+                    assertNoHeaders(headers, "header1");
+                    assertNoHeaders(headers, "test");
+                });
             }
 
             @Test
@@ -643,236 +539,8 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 httpRequest.addHeader("header2", "value2a");
                 httpRequest.addHeader("HEADER1", "VALUE1");
 
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                Headers headers = request.headers();
-
-                assertHeaders(headers, List.of(
-                        new Header("header1", "value1"),
-                        new Header("header2", "value2"),
-                        new Header("header3", ""),
-                        new Header("header4", ""),
-                        new Header("header2", "value2a"),
-                        new Header("HEADER1", "VALUE1")));
-
-                assertHeaderNames(headers, List.of("header1", "header2", "header3", "header4"));
-
-                assertHeaders(headers, "header1", List.of("value1", "VALUE1"));
-                assertHeaders(headers, "header2", List.of("value2", "value2a"));
-                assertHeaders(headers, "header3", List.of(""));
-                assertHeaders(headers, "header4", List.of(""));
-                assertHeaders(headers, "HEADER1", List.of("value1", "VALUE1"));
-                assertNoHeaders(headers, "test");
-            }
-        }
-
-        @Nested
-        class BodyTest {
-
-            @Test
-            void testNoBody() throws IOException {
-                ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
-
-                Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                assertEquals(Optional.empty(), request.body());
-            }
-
-            @Test
-            void testDefault() throws IOException {
-                ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
-                try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN)) {
-                    httpRequest.setEntity(entity);
-
-                    Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                    Body body = OptionalAssertions.assertIsPresent(request.body());
-
-                    assertEqualContent("test", body);
-                    assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
-                    assertEquals(OptionalLong.of(4), body.contentLength());
-                    assertEquals(Optional.empty(), body.contentEncoding());
-                    assertEquals(entity.isChunked(), body.isChunked());
-                }
-            }
-
-            @Test
-            void testNoContentType() throws IOException {
-                ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
-                try (HttpEntity entity = new StringEntity("test", (org.apache.hc.core5.http.ContentType) null)) {
-                    httpRequest.setEntity(entity);
-
-                    Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                    Body body = assertIsPresent(request.body());
-
-                    assertEqualContent("test", body);
-                    assertEquals(Optional.empty(), body.contentType());
-                    assertEquals(OptionalLong.of(4), body.contentLength());
-                    assertEquals(Optional.empty(), body.contentEncoding());
-                    assertEquals(entity.isChunked(), body.isChunked());
-                }
-            }
-
-            @Test
-            void testWithContentEncoding() throws IOException {
-                ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
-                try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN, "gzip", false)) {
-                    httpRequest.setEntity(entity);
-
-                    Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                    Body body = assertIsPresent(request.body());
-
-                    assertEqualContent("test", body);
-                    assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
-                    assertEquals(OptionalLong.of(4), body.contentLength());
-                    assertEquals(Optional.of("gzip"), body.contentEncoding());
-                    assertEquals(entity.isChunked(), body.isChunked());
-                }
-            }
-
-            @ParameterizedTest
-            @ValueSource(booleans = { true, false })
-            void testChunked(boolean chunked) throws IOException {
-                ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
-                try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN, chunked)) {
-                    httpRequest.setEntity(entity);
-
-                    Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-
-                    Body body = assertIsPresent(request.body());
-
-                    assertEqualContent("test", body);
-                    assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
-                    assertEquals(OptionalLong.of(4), body.contentLength());
-                    assertEquals(Optional.empty(), body.contentEncoding());
-                    assertEquals(chunked, body.isChunked());
-                }
-            }
-
-            private void assertEqualContent(String expected, Body body) throws IOException {
-                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-                try (InputStream contentStream = body.content()) {
-                    contentStream.transferTo(outputStream);
-                }
-                assertEquals(expected, outputStream.toString(StandardCharsets.UTF_8));
-            }
-        }
-    }
-
-    @Nested
-    class ClassicHttpResponseWrapperTest {
-
-        @Nested
-        class StatusCodeTest {
-
-            @Test
-            void testSupportedStatusCode() throws IOException {
-                try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                    Response response = new ClassicHttpResponseWrapper(httpResponse);
-
-                    assertEquals(200, response.statusCode());
-                    assertEquals(Optional.of("OK"), response.reasonPhrase());
-
-                    assertSame(response, response.statusCode(400));
-
-                    assertEquals(400, response.statusCode());
-                    assertEquals(400, httpResponse.getCode());
-
-                    assertEquals(Optional.of("Bad Request"), response.reasonPhrase());
-                    assertEquals("Bad Request", httpResponse.getReasonPhrase());
-                }
-            }
-
-            @Test
-            void testUnsupportedStatusCode() throws IOException {
-                try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                    Response response = new ClassicHttpResponseWrapper(httpResponse);
-
-                    assertEquals(200, response.statusCode());
-                    assertEquals(Optional.of("OK"), response.reasonPhrase());
-
-                    assertSame(response, response.statusCode(499));
-
-                    assertEquals(499, response.statusCode());
-                    assertEquals(499, httpResponse.getCode());
-
-                    assertEquals(Optional.empty(), response.reasonPhrase());
-                    assertNull(httpResponse.getReasonPhrase());
-                }
-            }
-
-            @Test
-            void testExplicitReasonPhrase() throws IOException {
-                try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                    Response response = new ClassicHttpResponseWrapper(httpResponse);
-
-                    assertEquals(200, response.statusCode());
-                    assertEquals(Optional.of("OK"), response.reasonPhrase());
-
-                    assertSame(response, response.statusCode(499, "You did a bad thing"));
-
-                    assertEquals(499, response.statusCode());
-                    assertEquals(499, httpResponse.getCode());
-
-                    assertEquals(Optional.of("You did a bad thing"), response.reasonPhrase());
-                    assertEquals("You did a bad thing", httpResponse.getReasonPhrase());
-                }
-            }
-
-            @ParameterizedTest
-            @NullAndEmptySource
-            void testBlankReasonPhrase(String reasonPhrase) throws IOException {
-                try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                    Response response = new ClassicHttpResponseWrapper(httpResponse);
-
-                    assertEquals(200, response.statusCode());
-                    assertEquals(Optional.of("OK"), response.reasonPhrase());
-
-                    assertSame(response, response.statusCode(499, reasonPhrase));
-
-                    assertEquals(499, response.statusCode());
-                    assertEquals(499, httpResponse.getCode());
-
-                    assertEquals(Optional.empty(), response.reasonPhrase());
-                    assertNull(httpResponse.getReasonPhrase());
-                }
-            }
-        }
-
-        @Nested
-        class HeadersTest {
-
-            @Test
-            void testNoHeaders() throws IOException {
-                try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                    Response response = new ClassicHttpResponseWrapper(httpResponse);
-
-                    Headers headers = response.headers();
-
-                    assertHeaders(headers, List.of());
-
-                    assertHeaderNames(headers, List.of());
-
-                    assertNoHeaders(headers, "header1");
-                    assertNoHeaders(headers, "test");
-                }
-            }
-
-            @Test
-            void testWithHeaders() throws IOException {
-                try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                    httpResponse.addHeader("header1", "value1");
-                    httpResponse.addHeader("header2", "value2");
-                    httpResponse.addHeader("header3", "");
-                    httpResponse.addHeader("header4", null);
-                    httpResponse.addHeader("header2", "value2a");
-                    httpResponse.addHeader("HEADER1", "VALUE1");
-
-                    Response response = new ClassicHttpResponseWrapper(httpResponse);
-
-                    Headers headers = response.headers();
+                testRequest(httpRequest, request -> {
+                    Headers headers = request.headers();
 
                     assertHeaders(headers, List.of(
                             new Header("header1", "value1"),
@@ -890,61 +558,194 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                     assertHeaders(headers, "header4", List.of(""));
                     assertHeaders(headers, "HEADER1", List.of("value1", "VALUE1"));
                     assertNoHeaders(headers, "test");
+                });
+            }
+        }
+
+        @Nested
+        class BodyTest {
+
+            @Test
+            void testNoBody() throws IOException {
+                ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+
+                testRequest(httpRequest, request -> assertEquals(Optional.empty(), request.body()));
+            }
+
+            @Test
+            void testDefault() throws IOException {
+                ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
+                try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN)) {
+                    httpRequest.setEntity(entity);
+
+                    testRequest(httpRequest, request -> {
+                        Body body = assertIsPresent(request.body());
+
+                        assertEqualContent("test", body);
+                        assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
+                        assertEquals(OptionalLong.of(4), body.contentLength());
+                        assertEquals(Optional.empty(), body.contentEncoding());
+                        assertEquals(entity.isChunked(), body.isChunked());
+                    });
                 }
             }
 
-            private void assertNoHeaders(Headers headers, String name) {
-                assertEquals(Optional.empty(), headers.firstValue(name));
+            @Test
+            void testNoContentType() throws IOException {
+                ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
+                try (HttpEntity entity = new StringEntity("test", (org.apache.hc.core5.http.ContentType) null)) {
+                    httpRequest.setEntity(entity);
 
-                assertEquals(Optional.empty(), headers.lastValue(name));
+                    testRequest(httpRequest, request -> {
+                        Body body = assertIsPresent(request.body());
 
-                assertEquals(0, headers.values(name).count());
-            }
-
-            private void assertHeaders(Headers headers, String name, List<String> expectedValues) {
-                assertEquals(Optional.ofNullable(expectedValues.get(0)), headers.firstValue(name));
-
-                assertEquals(Optional.ofNullable(expectedValues.get(expectedValues.size() - 1)), headers.lastValue(name));
-
-                List<String> values = headers.values(name).collect(Collectors.toList());
-                assertEquals(expectedValues, values);
-            }
-
-            private void assertHeaders(Headers headers, List<Header> expectedHeaders) {
-                assertEquals(expectedHeaders.size(), headers.headerCount());
-
-                List<Header> headerList = new ArrayList<>();
-                for (Header header : headers) {
-                    headerList.add(header);
+                        assertEqualContent("test", body);
+                        assertEquals(Optional.empty(), body.contentType());
+                        assertEquals(OptionalLong.of(4), body.contentLength());
+                        assertEquals(Optional.empty(), body.contentEncoding());
+                        assertEquals(entity.isChunked(), body.isChunked());
+                    });
                 }
-                assertEquals(expectedHeaders, headerList);
+            }
 
-                headerList = headers.stream().collect(Collectors.toList());
-                assertEquals(expectedHeaders, headerList);
+            @Test
+            void testWithContentEncoding() throws IOException {
+                ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
+                try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN, "gzip", false)) {
+                    httpRequest.setEntity(entity);
 
-                BiConsumer<String, String> action = mock();
-                headers.forEach(action);
+                    testRequest(httpRequest, request -> {
+                        Body body = assertIsPresent(request.body());
 
-                Consumer<Header> headerAction = mock();
-                headers.forEach(headerAction);
+                        assertEqualContent("test", body);
+                        assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
+                        assertEquals(OptionalLong.of(4), body.contentLength());
+                        assertEquals(Optional.of("gzip"), body.contentEncoding());
+                        assertEquals(entity.isChunked(), body.isChunked());
+                    });
+                }
+            }
 
-                expectedHeaders.forEach(header -> verify(action).accept(header.name(), header.value()));
-                expectedHeaders.forEach(header -> verify(headerAction).accept(header));
+            @Test
+            void testChunked() throws IOException {
+                ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
+                try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN, true)) {
+                    httpRequest.setEntity(entity);
 
-                verifyNoMoreInteractions(action, headerAction);
+                    testRequest(httpRequest, request -> {
+                        Body body = assertIsPresent(request.body());
+
+                        assertEqualContent("test", body);
+                        assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
+                        assertEquals(OptionalLong.empty(), body.contentLength());
+                        assertEquals(Optional.empty(), body.contentEncoding());
+                        assertTrue(body.isChunked());
+                    });
+                }
+            }
+
+            private void assertEqualContent(String expected, Body body) throws IOException {
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                try (InputStream contentStream = body.content()) {
+                    contentStream.transferTo(outputStream);
+                }
+                assertEquals(expected, outputStream.toString(UTF_8));
+            }
+        }
+
+        private void testRequest(ClassicHttpRequest httpRequest, IOConsumer<Request> requestAsserter) throws IOException {
+            FailureCaptor captor = FailureCaptor.create();
+
+            server.addEndpoint("(?<path>.*)", captor.captureFailure((request, response) -> {
+                requestAsserter.accept(request);
+                response.statusCode(204);
+            }));
+
+            sendRequest(httpRequest, httpResponse -> captor.throwFailure());
+        }
+    }
+
+    @Nested
+    class JettyResponseWrapperTest {
+
+        @Test
+        void testStatusCode() throws IOException {
+            testResponse((request, response) -> {
+                assertEquals(200, response.statusCode());
+
+                assertSame(response, response.statusCode(400));
+
+                assertEquals(400, response.statusCode());
+            }, response -> {
+                assertEquals(400, response.getCode());
+
+                assertNoEntity(response);
+            });
+        }
+
+        @Nested
+        class HeadersTest {
+
+            @Test
+            void testNoHeaders() throws IOException {
+                testResponse((request, response) -> {
+                    Headers headers = response.headers();
+
+                    assertHeaders(headers, List.of());
+
+                    assertHeaderNames(headers, List.of());
+
+                    assertNoHeaders(headers, "header1");
+                    assertNoHeaders(headers, "test");
+                }, response -> {
+                    assertNoHeader(response, "header1");
+                    assertNoHeader(response, "test");
+                });
+            }
+
+            @Test
+            void testWithHeaders() throws IOException {
+                testResponse((request, response) -> {
+                    response.addHeader("header1", "value1");
+                    response.addHeader("header2", "value2");
+                    response.addHeader("header3", "");
+                    response.addHeader("header2", "value2a");
+                    response.addHeader("HEADER1", "VALUE1");
+
+                    Headers headers = response.headers();
+
+                    assertHeaders(headers, List.of(
+                            new Header("header1", "value1"),
+                            new Header("header2", "value2"),
+                            new Header("header3", ""),
+                            new Header("header2", "value2a"),
+                            new Header("HEADER1", "VALUE1")));
+
+                    assertHeaderNames(headers, List.of("header1", "header2", "header3"));
+
+                    assertHeaders(headers, "header1", List.of("value1", "VALUE1"));
+                    assertHeaders(headers, "header2", List.of("value2", "value2a"));
+                    assertHeaders(headers, "header3", List.of(""));
+                    assertHeaders(headers, "HEADER1", List.of("value1", "VALUE1"));
+                    assertNoHeaders(headers, "test");
+
+                }, response -> {
+                    HttpTestServerTestBase.assertHeaders(response, "header1", "value1", "VALUE1");
+                    HttpTestServerTestBase.assertHeaders(response, "header2", "value2", "value2a");
+                    HttpTestServerTestBase.assertHeader(response, "header3", "");
+                    HttpTestServerTestBase.assertHeaders(response, "HEADER1", "value1", "VALUE1");
+                });
             }
         }
 
         @Test
         void testAddHeader() throws IOException {
-            try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                Response response = new ClassicHttpResponseWrapper(httpResponse);
-                httpResponse.addHeader("header1", "value1");
-                httpResponse.addHeader("header2", "value2");
-                httpResponse.addHeader("header3", "");
-                httpResponse.addHeader("header4", null);
-                httpResponse.addHeader("header2", "value2a");
-                httpResponse.addHeader("HEADER1", "VALUE1");
+            testResponse((request, response) -> {
+                response.addHeader("header1", "value1");
+                response.addHeader("header2", "value2");
+                response.addHeader("header3", "");
+                response.addHeader("header2", "value2a");
+                response.addHeader("HEADER1", "VALUE1");
 
                 Headers headers = response.headers();
 
@@ -952,7 +753,6 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                         new Header("header1", "value1"),
                         new Header("header2", "value2"),
                         new Header("header3", ""),
-                        new Header("header4", ""),
                         new Header("header2", "value2a"),
                         new Header("HEADER1", "VALUE1")));
 
@@ -965,38 +765,29 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                         new Header("header1", "value1"),
                         new Header("header2", "value2"),
                         new Header("header3", ""),
-                        new Header("header4", ""),
                         new Header("header2", "value2a"),
                         new Header("HEADER1", "VALUE1"),
                         new Header("header1", "1"),
                         new Header("header2", "2"),
                         new Header("header1", "3"),
                         new Header("newHeader", "0")));
-
-                assertThat(httpResponse.getHeaders(), arrayContaining(List.of(
-                        headerMatcher("header1", "value1"),
-                        headerMatcher("header2", "value2"),
-                        headerMatcher("header3", ""),
-                        headerMatcher("header4", null),
-                        headerMatcher("header2", "value2a"),
-                        headerMatcher("HEADER1", "VALUE1"),
-                        headerMatcher("header1", "1"),
-                        headerMatcher("header2", "2"),
-                        headerMatcher("header1", "3"),
-                        headerMatcher("newHeader", "0"))));
-            }
+            }, response -> {
+                HttpTestServerTestBase.assertHeaders(response, "header1", "value1", "VALUE1", "1", "3");
+                HttpTestServerTestBase.assertHeaders(response, "header2", "value2", "value2a", "2");
+                HttpTestServerTestBase.assertHeader(response, "header3", "");
+                HttpTestServerTestBase.assertHeaders(response, "HEADER1", "value1", "VALUE1", "1", "3");
+                HttpTestServerTestBase.assertHeader(response, "newHeader", "0");
+            });
         }
 
         @Test
         void testSetHeader() throws IOException {
-            try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                Response response = new ClassicHttpResponseWrapper(httpResponse);
-                httpResponse.addHeader("header1", "value1");
-                httpResponse.addHeader("header2", "value2");
-                httpResponse.addHeader("header3", "");
-                httpResponse.addHeader("header4", null);
-                httpResponse.addHeader("header2", "value2a");
-                httpResponse.addHeader("HEADER1", "VALUE1");
+            testResponse((request, response) -> {
+                response.addHeader("header1", "value1");
+                response.addHeader("header2", "value2");
+                response.addHeader("header3", "");
+                response.addHeader("header2", "value2a");
+                response.addHeader("HEADER1", "VALUE1");
 
                 Headers headers = response.headers();
 
@@ -1004,7 +795,6 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                         new Header("header1", "value1"),
                         new Header("header2", "value2"),
                         new Header("header3", ""),
-                        new Header("header4", ""),
                         new Header("header2", "value2a"),
                         new Header("HEADER1", "VALUE1")));
 
@@ -1017,28 +807,23 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                         new Header("header1", "3"),
                         new Header("header2", "2"),
                         new Header("header3", ""),
-                        new Header("header4", ""),
                         new Header("newHeader", "0")));
-
-                assertThat(httpResponse.getHeaders(), arrayContaining(List.of(
-                        headerMatcher("header1", "3"),
-                        headerMatcher("header2", "2"),
-                        headerMatcher("header3", ""),
-                        headerMatcher("header4", null),
-                        headerMatcher("newHeader", "0"))));
-            }
+            }, response -> {
+                HttpTestServerTestBase.assertHeader(response, "header1", "3");
+                HttpTestServerTestBase.assertHeader(response, "header2", "2");
+                HttpTestServerTestBase.assertHeader(response, "header3", "");
+                HttpTestServerTestBase.assertHeader(response, "newHeader", "0");
+            });
         }
 
         @Test
         void testRemoveNamedHeaders() throws IOException {
-            try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                Response response = new ClassicHttpResponseWrapper(httpResponse);
-                httpResponse.addHeader("header1", "value1");
-                httpResponse.addHeader("header2", "value2");
-                httpResponse.addHeader("header3", "");
-                httpResponse.addHeader("header4", null);
-                httpResponse.addHeader("header2", "value2a");
-                httpResponse.addHeader("HEADER1", "VALUE1");
+            testResponse((request, response) -> {
+                response.addHeader("header1", "value1");
+                response.addHeader("header2", "value2");
+                response.addHeader("header3", "");
+                response.addHeader("header2", "value2a");
+                response.addHeader("HEADER1", "VALUE1");
 
                 Headers headers = response.headers();
 
@@ -1046,7 +831,6 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                         new Header("header1", "value1"),
                         new Header("header2", "value2"),
                         new Header("header3", ""),
-                        new Header("header4", ""),
                         new Header("header2", "value2a"),
                         new Header("HEADER1", "VALUE1")));
 
@@ -1055,26 +839,24 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 assertSame(response, response.removeHeaders("header1"));
                 assertSame(response, response.removeHeaders("newHeader"));
 
-                assertHeaders(headers, List.of(
-                        new Header("header3", ""),
-                        new Header("header4", "")));
+                assertHeaders(headers, List.of(new Header("header3", "")));
 
-                assertThat(httpResponse.getHeaders(), arrayContaining(List.of(
-                        headerMatcher("header3", ""),
-                        headerMatcher("header4", null))));
-            }
+            }, response -> {
+                HttpTestServerTestBase.assertHeader(response, "header3", "");
+                assertNoHeader(response, "header1");
+                assertNoHeader(response, "header2");
+                assertNoHeader(response, "newHeader");
+            });
         }
 
         @Test
         void testRemoveHeaders() throws IOException {
-            try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                Response response = new ClassicHttpResponseWrapper(httpResponse);
-                httpResponse.addHeader("header1", "value1");
-                httpResponse.addHeader("header2", "value2");
-                httpResponse.addHeader("header3", "");
-                httpResponse.addHeader("header4", null);
-                httpResponse.addHeader("header2", "value2a");
-                httpResponse.addHeader("HEADER1", "VALUE1");
+            testResponse((request, response) -> {
+                response.addHeader("header1", "value1");
+                response.addHeader("header2", "value2");
+                response.addHeader("header3", "");
+                response.addHeader("header2", "value2a");
+                response.addHeader("HEADER1", "VALUE1");
 
                 Headers headers = response.headers();
 
@@ -1082,16 +864,18 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                         new Header("header1", "value1"),
                         new Header("header2", "value2"),
                         new Header("header3", ""),
-                        new Header("header4", ""),
                         new Header("header2", "value2a"),
                         new Header("HEADER1", "VALUE1")));
 
                 assertSame(response, response.removeHeaders());
 
                 assertHeaders(headers, List.of());
-
-                assertThat(httpResponse.getHeaders(), emptyArray());
-            }
+            }, response -> {
+                assertNoHeader(response, "header1");
+                assertNoHeader(response, "header2");
+                assertNoHeader(response, "header3");
+                assertNoHeader(response, "HEADER1");
+            });
         }
 
         @Nested
@@ -1099,124 +883,110 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
             @Test
             void testNoBody() throws IOException {
-                try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                    Response response = new ClassicHttpResponseWrapper(httpResponse);
-
-                    assertEquals(Optional.empty(), response.body());
-                }
+                testResponse(
+                        (request, response) -> assertEquals(Optional.empty(), response.body()),
+                        response -> assertNoEntity(response));
             }
 
             @Test
-            void testDefault() throws IOException {
-                try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                    Response response = new ClassicHttpResponseWrapper(httpResponse);
-
+            void testBodyRemoved() throws IOException {
+                testResponse((request, response) -> {
                     Body body = Body.fromString("test", ContentType.TEXT_PLAIN);
 
                     assertSame(response, response.body(body));
                     assertEquals(Optional.of(body), response.body());
 
-                    try (HttpEntity entity = httpResponse.getEntity()) {
+                    assertSame(response, response.body(null));
+                    assertEquals(Optional.empty(), response.body());
+                }, response -> assertNoEntity(response));
+            }
+
+            @Test
+            void testDefault() throws IOException {
+                testResponse((request, response) -> {
+                    Body body = Body.fromString("test", ContentType.TEXT_PLAIN);
+
+                    assertSame(response, response.body(body));
+                    assertEquals(Optional.of(body), response.body());
+                }, response -> {
+                    try (HttpEntity entity = response.getEntity()) {
                         assertNotNull(entity);
 
                         assertEquals(4, entity.getContentLength());
                         assertEquals(ContentType.TEXT_PLAIN.toString(), entity.getContentType());
                         assertNull(entity.getContentEncoding());
                         assertFalse(entity.isChunked());
-                        assertEquals(Set.of(), entity.getTrailerNames());
-                        assertTrue(entity.isRepeatable());
                         assertEqualContent("test", entity);
-                        assertFalse(entity.isStreaming());
-                        assertNull(entity.getTrailers());
                     }
-
-                    assertSame(response, response.body(null));
-
-                    try (HttpEntity entity = httpResponse.getEntity()) {
-                        assertNull(entity);
-                    }
-                }
+                });
             }
 
             @Test
             void testNoContentType() throws IOException {
-                try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                    Response response = new ClassicHttpResponseWrapper(httpResponse);
-
-                    Body body = new Body("test".getBytes(StandardCharsets.UTF_8), Optional.empty(), OptionalLong.of(4), Optional.empty(), false);
+                testResponse((request, response) -> {
+                    Body body = new Body("test".getBytes(UTF_8), Optional.empty(), OptionalLong.of(4), Optional.empty(), false);
 
                     assertSame(response, response.body(body));
                     assertEquals(Optional.of(body), response.body());
+                }, response -> {
+                    @SuppressWarnings("resource")
+                    HttpEntity entity = response.getEntity();
+                    assertNotNull(entity);
 
-                    try (HttpEntity entity = httpResponse.getEntity()) {
-                        assertNotNull(entity);
-
-                        assertEquals(4, entity.getContentLength());
-                        assertNull(entity.getContentType());
-                        assertNull(entity.getContentEncoding());
-                        assertFalse(entity.isChunked());
-                        assertEquals(Set.of(), entity.getTrailerNames());
-                        assertTrue(entity.isRepeatable());
-                        assertEqualContent("test", entity);
-                        assertFalse(entity.isStreaming());
-                        assertNull(entity.getTrailers());
-                    }
-                }
+                    assertEquals(4, entity.getContentLength());
+                    assertNull(entity.getContentType());
+                    assertNull(entity.getContentEncoding());
+                    assertFalse(entity.isChunked());
+                    assertEqualContent("test", entity);
+                });
             }
 
             @Test
             void testWithContentEncoding() throws IOException {
-                try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                    Response response = new ClassicHttpResponseWrapper(httpResponse);
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                try (GZIPOutputStream gzipOutputStream = new GZIPOutputStream(outputStream)) {
+                    gzipOutputStream.write("test".getBytes(UTF_8));
+                }
+                byte[] content = outputStream.toByteArray();
 
-                    Body body = Body.fromString("test", ContentType.TEXT_PLAIN)
+                testResponse((request, response) -> {
+                    Body body = Body.fromBytes(content, ContentType.TEXT_PLAIN)
                             .withContentEncoding("gzip");
 
                     assertSame(response, response.body(body));
                     assertEquals(Optional.of(body), response.body());
-
-                    try (HttpEntity entity = httpResponse.getEntity()) {
+                }, response -> {
+                    try (HttpEntity entity = response.getEntity()) {
                         assertNotNull(entity);
 
-                        assertEquals(4, entity.getContentLength());
+                        assertEquals(content.length, entity.getContentLength());
                         assertEquals(ContentType.TEXT_PLAIN.toString(), entity.getContentType());
                         assertEquals("gzip", entity.getContentEncoding());
                         assertFalse(entity.isChunked());
-                        assertEquals(Set.of(), entity.getTrailerNames());
-                        assertTrue(entity.isRepeatable());
-                        assertEqualContent("test", entity);
-                        assertFalse(entity.isStreaming());
-                        assertNull(entity.getTrailers());
+                        assertEqualContent(content, entity);
                     }
-                }
+                });
             }
 
-            @ParameterizedTest
-            @ValueSource(booleans = { true, false })
-            void testChunked(boolean chunked) throws IOException {
-                try (ClassicHttpResponse httpResponse = new BasicClassicHttpResponse(200)) {
-                    Response response = new ClassicHttpResponseWrapper(httpResponse);
-
+            @Test
+            void testChunked() throws IOException {
+                testResponse((request, response) -> {
                     Body body = Body.fromString("test", ContentType.TEXT_PLAIN)
-                            .chunked(chunked);
+                            .chunked(true);
 
                     assertSame(response, response.body(body));
                     assertEquals(Optional.of(body), response.body());
-
-                    try (HttpEntity entity = httpResponse.getEntity()) {
+                }, response -> {
+                    try (HttpEntity entity = response.getEntity()) {
                         assertNotNull(entity);
 
-                        assertEquals(4, entity.getContentLength());
+                        assertThat(entity.getContentLength(), lessThanOrEqualTo(0L));
                         assertEquals(ContentType.TEXT_PLAIN.toString(), entity.getContentType());
                         assertNull(entity.getContentEncoding());
-                        assertEquals(chunked, entity.isChunked());
-                        assertEquals(Set.of(), entity.getTrailerNames());
-                        assertTrue(entity.isRepeatable());
+                        assertTrue(entity.isChunked());
                         assertEqualContent("test", entity);
-                        assertFalse(entity.isStreaming());
-                        assertNull(entity.getTrailers());
                     }
-                }
+                });
             }
 
             private void assertEqualContent(String expected, HttpEntity entity) throws IOException {
@@ -1224,12 +994,30 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 try (InputStream contentStream = entity.getContent()) {
                     contentStream.transferTo(outputStream);
                 }
-                assertEquals(expected, outputStream.toString(StandardCharsets.UTF_8));
-
-                outputStream.reset();
-                entity.writeTo(outputStream);
-                assertEquals(expected, outputStream.toString(StandardCharsets.UTF_8));
+                assertEquals(expected, outputStream.toString(UTF_8));
             }
+
+            private void assertEqualContent(byte[] expected, HttpEntity entity) throws IOException {
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                try (InputStream contentStream = entity.getContent()) {
+                    contentStream.transferTo(outputStream);
+                }
+                assertArrayEquals(expected, outputStream.toByteArray());
+            }
+        }
+
+        private void testResponse(RequestHandler requestHandler, IOConsumer<ClassicHttpResponse> httpResponseAsserter) throws IOException {
+
+            FailureCaptor captor = FailureCaptor.create();
+
+            server.addEndpoint("(?<path>.*)", captor.captureFailure(requestHandler));
+
+            ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+            sendRequest(httpRequest, httpResponse -> {
+                captor.throwFailure();
+
+                httpResponseAsserter.accept(httpResponse);
+            });
         }
     }
 
@@ -1246,20 +1034,32 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
         assertEquals(Optional.ofNullable(expectedValues.get(expectedValues.size() - 1)), headers.lastValue(name));
 
-        List<String> values = headers.values(name).collect(Collectors.toList());
+        List<String> values = headers.values(name).toList();
         assertEquals(expectedValues, values);
     }
 
     private void assertHeaders(Headers headers, List<Header> expectedHeaders) {
-        assertEquals(expectedHeaders.size(), headers.headerCount());
+        Set<String> httpHeaderNames = Arrays.stream(HttpHeader.values())
+                .map(HttpHeader::asString)
+                .collect(Collectors.toCollection(TreeSet::new));
+
+        Map<String, String> defaultHeaders = headers.stream()
+                .filter(header -> httpHeaderNames.contains(header.name()))
+                .collect(Collectors.toMap(Header::name, Header::value));
+
+        assertEquals(expectedHeaders.size() + defaultHeaders.size(), headers.headerCount());
 
         List<Header> headerList = new ArrayList<>();
         for (Header header : headers) {
-            headerList.add(header);
+            if (!httpHeaderNames.contains(header.name())) {
+                headerList.add(header);
+            }
         }
         assertEquals(expectedHeaders, headerList);
 
-        headerList = headers.stream().collect(Collectors.toList());
+        headerList = headers.stream()
+                .filter(header -> !httpHeaderNames.contains(header.name()))
+                .toList();
         assertEquals(expectedHeaders, headerList);
 
         BiConsumer<String, String> action = mock();
@@ -1271,11 +1071,20 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         expectedHeaders.forEach(header -> verify(action).accept(header.name(), header.value()));
         expectedHeaders.forEach(header -> verify(headerAction).accept(header));
 
+        defaultHeaders.forEach((name, value) -> verify(action).accept(name, value));
+        defaultHeaders.forEach((name, value) -> verify(headerAction).accept(new Header(name, value)));
+
         verifyNoMoreInteractions(action, headerAction);
     }
 
     private void assertHeaderNames(Headers headers, List<String> expectedNames) {
-        List<String> names = headers.names().collect(Collectors.toList());
+        Set<String> httpHeaderNames = Arrays.stream(HttpHeader.values())
+                .map(HttpHeader::asString)
+                .collect(Collectors.toCollection(TreeSet::new));
+
+        List<String> names = headers.names()
+                .filter(Predicate.not(httpHeaderNames::contains))
+                .toList();
         assertEquals(expectedNames, names);
     }
 }

@@ -19,9 +19,9 @@
  * An HTTP server that can be used in unit tests.
  */
 module com.github.robtimus.test.httpserver {
+    requires org.eclipse.jetty.server;
     requires org.apache.httpcomponents.core5.httpcore5;
     requires org.json;
-    requires org.slf4j;
 
     exports com.github.robtimus.test.httpserver;
     exports com.github.robtimus.test.httpserver.httpbin;

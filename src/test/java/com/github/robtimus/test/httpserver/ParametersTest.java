@@ -33,14 +33,14 @@ class ParametersTest {
 
     private static final List<Parameter> PARAMETERS = IntStream.range(0, 10)
             .mapToObj(i -> new Parameter("name" + i, "value" + i))
-            .collect(Collectors.toList());
+            .toList();
 
     @Test
     void testStream() {
         Parameters parameters = new TestParameters();
 
         List<Parameter> parameterList = parameters.stream()
-                .collect(Collectors.toList());
+                .toList();
 
         assertEquals(PARAMETERS, parameterList);
     }
@@ -59,7 +59,7 @@ class ParametersTest {
 
         List<String> expectedNames = PARAMETERS.stream()
                 .map(Parameter::name)
-                .collect(Collectors.toList());
+                .toList();
 
         assertEquals(expectedNames, List.copyOf(parameterMap.keySet()));
     }

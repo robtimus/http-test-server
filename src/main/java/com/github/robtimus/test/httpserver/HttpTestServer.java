@@ -17,64 +17,44 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import java.io.ByteArrayOutputStream;
-import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URLDecoder;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.Set;
-import java.util.Spliterator;
-import java.util.Spliterators;
 import java.util.TreeSet;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import java.util.stream.Stream;
-import java.util.stream.StreamSupport;
-import javax.net.ServerSocketFactory;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLParameters;
-import org.apache.hc.core5.function.Callback;
-import org.apache.hc.core5.function.Supplier;
-import org.apache.hc.core5.http.ClassicHttpRequest;
-import org.apache.hc.core5.http.ClassicHttpResponse;
-import org.apache.hc.core5.http.ExceptionListener;
-import org.apache.hc.core5.http.HttpEntity;
-import org.apache.hc.core5.http.HttpException;
-import org.apache.hc.core5.http.HttpMessage;
-import org.apache.hc.core5.http.NameValuePair;
-import org.apache.hc.core5.http.impl.DefaultConnectionReuseStrategy;
-import org.apache.hc.core5.http.impl.HttpProcessors;
-import org.apache.hc.core5.http.impl.bootstrap.HttpServer;
-import org.apache.hc.core5.http.impl.io.DefaultBHttpServerConnection;
-import org.apache.hc.core5.http.impl.io.HttpService;
-import org.apache.hc.core5.http.impl.routing.RequestRouter;
-import org.apache.hc.core5.http.io.HttpConnectionFactory;
-import org.apache.hc.core5.http.io.HttpRequestHandler;
-import org.apache.hc.core5.http.io.HttpServerRequestHandler;
-import org.apache.hc.core5.http.io.SocketConfig;
-import org.apache.hc.core5.http.io.support.BasicHttpServerExpectationDecorator;
-import org.apache.hc.core5.http.io.support.BasicHttpServerRequestHandler;
-import org.apache.hc.core5.http.protocol.HttpContext;
-import org.apache.hc.core5.http.protocol.UriPatternType;
-import org.apache.hc.core5.net.URIAuthority;
-import org.apache.hc.core5.net.URIBuilder;
+import org.eclipse.jetty.http.HttpField;
+import org.eclipse.jetty.http.HttpFields;
+import org.eclipse.jetty.http.HttpHeader;
+import org.eclipse.jetty.http.HttpHeaderValue;
+import org.eclipse.jetty.server.Handler;
+import org.eclipse.jetty.server.Server;
+import org.eclipse.jetty.server.ServerConnector;
+import org.eclipse.jetty.util.Callback;
+import org.eclipse.jetty.util.URIUtil;
+import org.eclipse.jetty.util.thread.QueuedThreadPool;
 
 /**
  * An HTTP server that can be used in unit tests.
@@ -82,17 +62,17 @@ import org.apache.hc.core5.net.URIBuilder;
  * @author Rob Spoor
  */
 @SuppressWarnings("nls")
-public final class HttpTestServer implements Closeable {
+public final class HttpTestServer implements AutoCloseable {
 
     private static final Options DEFAULT_OPTIONS = new Options();
 
-    private final HttpServer httpServer;
-    private final DelegatingRequestHandler delegatingRequestHandler;
+    private final Server server;
+    private final DelegatingHandler delegatingHandler;
     private final URI baseUri;
 
-    private HttpTestServer(HttpServer httpServer, DelegatingRequestHandler delegatingRequestHandler, URI baseUri) {
-        this.httpServer = httpServer;
-        this.delegatingRequestHandler = delegatingRequestHandler;
+    private HttpTestServer(Server server, DelegatingHandler delegatingHandler, URI baseUri) {
+        this.server = server;
+        this.delegatingHandler = delegatingHandler;
         this.baseUri = baseUri;
     }
 
@@ -100,9 +80,9 @@ public final class HttpTestServer implements Closeable {
      * Starts a new HTTP test server.
      *
      * @return The started HTTP test server.
-     * @throws IOException If the HTTP test server could not be started.
+     * @throws Exception If the HTTP test server could not be started.
      */
-    public static HttpTestServer start() throws IOException {
+    public static HttpTestServer start() throws Exception {
         return start(null);
     }
 
@@ -111,50 +91,32 @@ public final class HttpTestServer implements Closeable {
      *
      * @param options Optional options for configuring the HTTP test server.
      * @return The started HTTP test server.
-     * @throws IOException If the HTTP test server could not be started.
+     * @throws Exception If the HTTP test server could not be started.
      */
     @SuppressWarnings("resource")
-    public static HttpTestServer start(Options options) throws IOException {
-        DelegatingRequestHandler requestHandler = new DelegatingRequestHandler();
-        RequestRouter<HttpRequestHandler> handlerMapper = RequestRouter.<HttpRequestHandler>builder(UriPatternType.URI_PATTERN)
-                .addRoute(RequestRouter.LOCAL_AUTHORITY, "*", requestHandler)
-                .resolveAuthority(RequestRouter.LOCAL_AUTHORITY_RESOLVER)
-                .build();
-        HttpServerRequestHandler serverRequestHandler = new BasicHttpServerRequestHandler(handlerMapper);
-
-        HttpService httpService = new HttpService(
-                HttpProcessors.server(),
-                new BasicHttpServerExpectationDecorator(serverRequestHandler),
-                DefaultConnectionReuseStrategy.INSTANCE,
-                null);
-
+    public static HttpTestServer start(Options options) throws Exception {
         Options optionsToUse = options != null ? options : DEFAULT_OPTIONS;
 
-        int port = optionsToUse.port;
-        InetAddress ifAddress = null;
-        SocketConfig socketConfig = null;
-        ServerSocketFactory serverSocketFactory = null;
-        HttpConnectionFactory<? extends DefaultBHttpServerConnection> connectionFactory = null;
-        SSLContext sslContext = null;
-        Callback<SSLParameters> sslSetupHandler = null;
-        ExceptionListener exceptionListener = new LoggingExceptionListener();
+        QueuedThreadPool threadPool = new QueuedThreadPool();
+        threadPool.setName("http-test-server");
 
-        HttpServer httpServer = new HttpServer(
-                port,
-                httpService,
-                ifAddress,
-                socketConfig,
-                serverSocketFactory,
-                connectionFactory,
-                sslContext,
-                sslSetupHandler,
-                exceptionListener);
+        Server server = new Server(threadPool);
 
-        httpServer.start();
+        ServerConnector connector = new ServerConnector(server);
+        if (optionsToUse.port != 0) {
+            connector.setPort(optionsToUse.port);
+        }
+        server.addConnector(connector);
 
-        URI uri = createUri("http", RequestRouter.LOCAL_AUTHORITY.getHostName(), httpServer.getLocalPort());
+        DelegatingHandler requestHandler = new DelegatingHandler();
+        server.setHandler(requestHandler);
+        server.setErrorHandler(new DefaultErrorHandler());
 
-        return new HttpTestServer(httpServer, requestHandler, uri);
+        server.start();
+
+        URI uri = createUri("http", "localhost", server.getURI().getPort());
+
+        return new HttpTestServer(server, requestHandler, uri);
     }
 
     /**
@@ -187,7 +149,7 @@ public final class HttpTestServer implements Closeable {
     public void addEndpoint(Endpoint endpoint) {
         Objects.requireNonNull(endpoint);
 
-        delegatingRequestHandler.addEndpoint(endpoint);
+        delegatingHandler.addEndpoint(endpoint);
     }
 
     /**
@@ -223,16 +185,14 @@ public final class HttpTestServer implements Closeable {
      * Clears all endpoints.
      */
     public void clearEndpoints() {
-        delegatingRequestHandler.clearEndpoints();
+        delegatingHandler.clearEndpoints();
     }
 
     /**
      * Sets an error handler for a specific error type.
      * <p>
-     * By default, if no error handler is set, any exception thrown from a {@link RequestHandler} will cause the connection to the client to be
-     * reset. By setting an error handler this can be prevented, and a proper error response can be returned.
-     * <p>
-     * If the error handler itself throws an error, the connection to the client will still be reset.
+     * By default, if no error handler is set, any exception thrown from a {@link RequestHandler} will cause a 500 response with no body will be
+     * returned. Such a response will also be returned if the error handler itself throws an exception.
      *
      * @param <X> The error type.
      * @param errorType The error type.
@@ -243,19 +203,19 @@ public final class HttpTestServer implements Closeable {
         Objects.requireNonNull(errorType);
         Objects.requireNonNull(errorHandler);
 
-        delegatingRequestHandler.setErrorHandler(errorType, errorHandler);
+        delegatingHandler.setErrorHandler(errorType, errorHandler);
     }
 
     /**
      * Clears all error handlers.
      */
     public void clearErrorHandlers() {
-        delegatingRequestHandler.clearErrorHandlers();
+        delegatingHandler.clearErrorHandlers();
     }
 
     @Override
-    public void close() throws IOException {
-        httpServer.close();
+    public void close() throws Exception {
+        server.stop();
     }
 
     static URI createUri(String scheme, String hostname, int port) {
@@ -291,18 +251,16 @@ public final class HttpTestServer implements Closeable {
         }
     }
 
-    private static final class DelegatingRequestHandler implements HttpRequestHandler {
+    private static final class DelegatingHandler extends Handler.Abstract {
 
         private final List<Endpoint> endpoints = new ArrayList<>();
         private final Map<Class<? extends Throwable>, ErrorHandler<?>> errorHandlers = new HashMap<>();
 
         @Override
-        public void handle(ClassicHttpRequest httpRequest, ClassicHttpResponse httpResponse, HttpContext context) throws HttpException, IOException {
-            String path = httpRequest.getPath();
-            int indexOfQueryParams = path.indexOf('?');
-            if (indexOfQueryParams != -1) {
-                path = path.substring(0, indexOfQueryParams);
-            }
+        public boolean handle(org.eclipse.jetty.server.Request jettyRequest, org.eclipse.jetty.server.Response jettyResponse, Callback callback)
+                throws Exception {
+
+            String path = jettyRequest.getHttpURI().getPath();
 
             RequestHandler requestHandler = null;
             PathMatchResult pathMatchResult = null;
@@ -318,22 +276,30 @@ public final class HttpTestServer implements Closeable {
                 }
             }
             if (requestHandler == null) {
-                httpResponse.setCode(StatusCode.NOT_IMPLEMENTED);
-                return;
+                jettyResponse.setStatus(StatusCode.NOT_IMPLEMENTED);
+                callback.succeeded();
+                return true;
             }
-            Request request = new ClassicHttpRequestWrapper(httpRequest, pathMatchResult);
-            Response response = new ClassicHttpResponseWrapper(httpResponse);
+            JettyRequestWrapper request = new JettyRequestWrapper(jettyRequest, pathMatchResult);
+            JettyResponseWrapper response = new JettyResponseWrapper(jettyResponse);
             try {
+                response.statusCode(StatusCode.OK);
                 requestHandler.handle(request, response);
             } catch (OutOfMemoryError e) {
                 throw e;
             } catch (Error | RuntimeException | IOException e) { // NOSONAR
                 ErrorHandler<Throwable> errorHandler = findErrorHandler(e);
                 if (errorHandler == null) {
-                    throw e;
+                    response.statusCode(StatusCode.INTERNAL_SERVER_ERROR);
+                    response.removeHeaders();
+                    response.body(null);
+                } else {
+                    errorHandler.handle(e, request, response);
                 }
-                errorHandler.handle(e, request, response);
             }
+            response.flush(jettyRequest);
+            callback.succeeded();
+            return true;
         }
 
         private void addEndpoint(Endpoint endpoint) {
@@ -378,46 +344,43 @@ public final class HttpTestServer implements Closeable {
         }
     }
 
-    private static String emptyIfNull(String s) {
-        return s != null ? s : "";
+    private static final class DefaultErrorHandler extends Handler.Abstract {
+
+        @Override
+        public boolean handle(org.eclipse.jetty.server.Request request, org.eclipse.jetty.server.Response response, Callback callback)
+                throws Exception {
+
+            response.setStatus(StatusCode.INTERNAL_SERVER_ERROR);
+            response.getHeaders().clear();
+
+            callback.succeeded();
+            return true;
+        }
     }
 
-    static final class ClassicHttpRequestWrapper implements Request {
+    static final class JettyRequestWrapper implements Request {
 
-        private final ClassicHttpRequest request;
+        private final org.eclipse.jetty.server.Request jettyRequest;
         private final PathMatchResult pathMatchResult;
 
         private final URI uri;
-        private final String path;
         private final Parameters queryParameters;
         private final Headers headers;
         private final Optional<Body> body;
 
-        ClassicHttpRequestWrapper(ClassicHttpRequest request, PathMatchResult pathMatchResult) throws IOException {
-            this.request = request;
+        JettyRequestWrapper(org.eclipse.jetty.server.Request jettyRequest, PathMatchResult pathMatchResult) throws IOException {
+            this.jettyRequest = jettyRequest;
             this.pathMatchResult = pathMatchResult;
 
-            this.uri = extractUri(request);
-            URIBuilder uriBuilder = new URIBuilder(uri);
-            this.path = emptyIfNull(uriBuilder.getPath());
-            this.queryParameters = new NameValuePairParameters(uriBuilder.getQueryParams());
-            this.headers = new HttpMessageHeaders(request);
-            @SuppressWarnings("resource")
-            HttpEntity entity = request.getEntity();
-            this.body = Optional.ofNullable(toBody(entity));
-        }
-
-        static URI extractUri(ClassicHttpRequest request) {
-            try {
-                return request.getUri();
-            } catch (URISyntaxException e) {
-                throw new IllegalStateException(e);
-            }
+            this.uri = jettyRequest.getHttpURI().toURI();
+            this.queryParameters = new JettyRequestParameters(jettyRequest);
+            this.headers = new HttpFieldsHeaders(jettyRequest.getHeaders());
+            this.body = Optional.ofNullable(toBody(jettyRequest));
         }
 
         @Override
         public String method() {
-            return request.getMethod();
+            return jettyRequest.getMethod();
         }
 
         @Override
@@ -427,31 +390,26 @@ public final class HttpTestServer implements Closeable {
 
         @Override
         public Optional<String> scheme() {
-            return Optional.ofNullable(request.getScheme());
-        }
-
-        @Override
-        public Optional<String> userInfo() {
-            return Optional.ofNullable(request.getAuthority())
-                    .map(URIAuthority::getUserInfo);
+            return Optional.ofNullable(jettyRequest.getHttpURI().getScheme());
         }
 
         @Override
         public Optional<String> hostName() {
-            return Optional.ofNullable(request.getAuthority())
-                    .map(URIAuthority::getHostName);
+            return Optional.ofNullable(jettyRequest.getHttpURI().getHost());
         }
 
         @Override
         public OptionalInt port() {
-            URIAuthority authority = request.getAuthority();
-            int port = authority != null ? authority.getPort() : -1;
-            return port != -1 ? OptionalInt.of(port) : OptionalInt.empty();
+            return port(jettyRequest.getHttpURI().getPort());
+        }
+
+        static OptionalInt port(int port) {
+            return port != URIUtil.UNDEFINED_PORT ? OptionalInt.of(port) : OptionalInt.empty();
         }
 
         @Override
         public String path() {
-            return path;
+            return jettyRequest.getHttpURI().getPath();
         }
 
         @Override
@@ -474,99 +432,76 @@ public final class HttpTestServer implements Closeable {
             return body;
         }
 
-        private Body toBody(HttpEntity entity) throws IOException {
-            if (entity == null) {
+        private static Body toBody(org.eclipse.jetty.server.Request request) throws IOException {
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            try (InputStream inputStream = org.eclipse.jetty.server.Request.asInputStream(request)) {
+                inputStream.transferTo(outputStream);
+            }
+
+            byte[] content = outputStream.toByteArray();
+            String contentType = request.getHeaders().get(HttpHeader.CONTENT_TYPE);
+            long contentLength = request.getHeaders().getLongField(HttpHeader.CONTENT_LENGTH);
+            String contentEncoding = request.getHeaders().get(HttpHeader.CONTENT_ENCODING);
+            String transferEncoding = request.getHeaders().get(HttpHeader.TRANSFER_ENCODING);
+
+            if (content.length == 0 && contentType == null) {
                 return null;
             }
 
-            byte[] content = getContent(entity);
-            Optional<ContentType> contentType = Optional.ofNullable(entity.getContentType()).map(ContentType::parseLenient);
-            OptionalLong contentLength = getContentLength(entity);
-            Optional<String> contentEncoding = Optional.ofNullable(entity.getContentEncoding());
-            boolean chunked = entity.isChunked();
+            boolean chunked = HttpHeaderValue.CHUNKED.is(transferEncoding);
 
-            return new Body(content, contentType, contentLength, contentEncoding, chunked);
-        }
-
-        private byte[] getContent(HttpEntity entity) throws IOException {
-            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            entity.writeTo(outputStream);
-            return outputStream.toByteArray();
-        }
-
-        private OptionalLong getContentLength(HttpEntity entity) {
-            long contentLength = entity.getContentLength();
-            return contentLength <= 0 ? OptionalLong.empty() : OptionalLong.of(contentLength);
+            return new Body(content,
+                    Optional.ofNullable(contentType).map(ContentType::parseLenient),
+                    contentLength != -1 ? OptionalLong.of(contentLength) : OptionalLong.empty(),
+                    Optional.ofNullable(contentEncoding),
+                    chunked);
         }
     }
 
-    static final class ClassicHttpResponseWrapper implements Response {
+    static final class JettyResponseWrapper implements Response {
 
-        private static final org.apache.hc.core5.http.Header[] NO_HEADERS = {};
-
-        private final ClassicHttpResponse response;
+        private final org.eclipse.jetty.server.Response jettyResponse;
         private final Headers headers;
         private Optional<Body> body;
 
-        ClassicHttpResponseWrapper(ClassicHttpResponse response) {
-            this.response = response;
-            this.headers = new HttpMessageHeaders(response);
+        JettyResponseWrapper(org.eclipse.jetty.server.Response jettyResponse) {
+            this.jettyResponse = jettyResponse;
+            this.headers = new HttpFieldsHeaders(jettyResponse.getHeaders());
             this.body = Optional.empty();
         }
 
         @Override
-        public Response statusCode(int statusCode, String reasonPhrase) {
-            response.setCode(statusCode);
-            response.setReasonPhrase(Optional.ofNullable(reasonPhrase)
-                    .filter(Predicate.not(String::isBlank))
-                    .or(() -> StatusCode.reasonPhrase(statusCode))
-                    .orElse(null));
+        public Response statusCode(int statusCode) {
+            jettyResponse.setStatus(statusCode);
             return this;
         }
 
         @Override
         public int statusCode() {
-            return response.getCode();
-        }
-
-        @Override
-        public Optional<String> reasonPhrase() {
-            return Optional.ofNullable(response.getReasonPhrase());
+            return jettyResponse.getStatus();
         }
 
         @Override
         public Response addHeader(String name, String value) {
-            response.addHeader(name, value);
+            jettyResponse.getHeaders().add(name, value);
             return this;
         }
 
         @Override
         public Response setHeader(String name, String value) {
-            boolean foundMatch = false;
-            // response.setHeader overwrites the first but leaves all other occurrences intact
-            // Therefore, first remove all but the first, then call response.setHeader
-            for (Iterator<org.apache.hc.core5.http.Header> iterator = response.headerIterator(); iterator.hasNext(); ) {
-                if (iterator.next().getName().equalsIgnoreCase(name)) {
-                    if (foundMatch) {
-                        iterator.remove();
-                    } else {
-                        foundMatch = true;
-                    }
-                }
-            }
-            response.setHeader(name, value);
+            jettyResponse.getHeaders().put(name, value);
             return this;
         }
 
         @Override
         public Response removeHeaders(String name) {
-            response.removeHeaders(name);
+            jettyResponse.getHeaders().remove(name);
             return this;
         }
 
         @Override
         public Response removeHeaders() {
-            response.setHeaders(NO_HEADERS);
+            jettyResponse.getHeaders().clear();
             return this;
         }
 
@@ -576,10 +511,7 @@ public final class HttpTestServer implements Closeable {
         }
 
         @Override
-        @SuppressWarnings("resource")
         public Response body(Body body) {
-            HttpEntity entity = body != null ? new BodyHttpEntity(body) : null;
-            response.setEntity(entity);
             this.body = Optional.ofNullable(body);
             return this;
         }
@@ -588,50 +520,114 @@ public final class HttpTestServer implements Closeable {
         public Optional<Body> body() {
             return body;
         }
+
+        private void flush(org.eclipse.jetty.server.Request jettyRequest) throws IOException {
+            Body currentBody = body.orElse(null);
+            if (currentBody != null) {
+                HttpFields.Mutable responseHeaders = jettyResponse.getHeaders();
+                currentBody.contentType().ifPresent(contentType -> responseHeaders.put(HttpHeader.CONTENT_TYPE, contentType.toString()));
+                currentBody.contentLength().ifPresent(contentLength -> responseHeaders.put(HttpHeader.CONTENT_LENGTH, Long.toString(contentLength)));
+                currentBody.contentEncoding().ifPresent(contentEncoding -> responseHeaders.put(HttpHeader.CONTENT_ENCODING, contentEncoding));
+                if (currentBody.isChunked()) {
+                    responseHeaders.put(HttpHeader.TRANSFER_ENCODING, HttpHeaderValue.CHUNKED);
+                }
+                try (OutputStream outputStream = org.eclipse.jetty.server.Response.asBufferedOutputStream(jettyRequest, jettyResponse)) {
+                    currentBody.writeTo(outputStream);
+                    outputStream.flush();
+                }
+            }
+        }
     }
 
-    private static final class NameValuePairParameters implements Parameters {
+    private static final class JettyRequestParameters implements Parameters {
 
-        private final List<NameValuePair> nameValuePairs;
+        private final List<Parameter> parameters;
+        private final Map<String, List<String>> parameterMap;
 
-        private NameValuePairParameters(List<NameValuePair> nameValuePairs) {
-            this.nameValuePairs = nameValuePairs;
+        private JettyRequestParameters(org.eclipse.jetty.server.Request jettyRequest) {
+            this.parameters = new ArrayList<>();
+            this.parameterMap = new LinkedHashMap<>();
+
+            // Don't use Request.extractQueryParameters, as that a) combines parameters, and b) turns no values into empty values
+            // Instead, parse manually
+
+            String query = jettyRequest.getHttpURI().getQuery();
+            parse(query);
+        }
+
+        private void parse(String query) {
+            if (query == null) {
+                return;
+            }
+
+            int queryLength = query.length();
+
+            int offset = 0;
+            while (offset < queryLength) {
+                int indexOfSeparator = query.indexOf('&', offset);
+                if (indexOfSeparator == -1) {
+                    parse(query, offset, queryLength);
+                    offset = queryLength;
+                } else {
+                    parse(query, offset, indexOfSeparator);
+                    offset = indexOfSeparator + 1;
+                }
+            }
+        }
+
+        private void parse(String query, int offset, int end) {
+            String name;
+            String value;
+
+            int endOfName = query.indexOf('=', offset);
+            if (endOfName == -1 || endOfName >= end) {
+                name = URLDecoder.decode(query.substring(offset, end), UTF_8);
+                value = null;
+            } else {
+                name = URLDecoder.decode(query.substring(offset, endOfName), UTF_8);
+                value = URLDecoder.decode(query.substring(endOfName + 1, end), UTF_8);
+            }
+
+            parameters.add(new Parameter(name, value));
+            parameterMap.computeIfAbsent(name, k -> new ArrayList<>()).add(value);
         }
 
         @Override
         public int parameterCount() {
-            return nameValuePairs.size();
+            return parameters.size();
         }
 
         @Override
         public Stream<String> names() {
-            return nameValuePairs()
-                    .map(NameValuePair::getName)
-                    .distinct();
+            return parameterMap.keySet().stream();
         }
 
         @Override
         public boolean contains(String name) {
-            return nameValuePairs().anyMatch(nameValuePair -> nameValuePair.getName().equals(name));
+            return parameterMap.containsKey(name);
         }
 
         @Override
         public Optional<String> firstValue(String name) {
-            return values(name)
-                    .filter(Objects::nonNull)
-                    .findFirst();
+            List<String> values = parameterMap.getOrDefault(name, List.of());
+            for (String value : values) {
+                if (value != null) {
+                    return Optional.of(value);
+                }
+            }
+            return Optional.empty();
         }
 
         @Override
         public Stream<String> values(String name) {
-            return nameValuePairs(name)
-                    .map(NameValuePair::getValue);
+            return parameterMap.getOrDefault(name, List.of())
+                    .stream();
         }
 
         @Override
         public Iterator<Parameter> iterator() {
             return new Iterator<>() {
-                private final Iterator<NameValuePair> iterator = nameValuePairs.iterator();
+                private final Iterator<Parameter> iterator = parameters.iterator();
 
                 @Override
                 public boolean hasNext() {
@@ -640,7 +636,7 @@ public final class HttpTestServer implements Closeable {
 
                 @Override
                 public Parameter next() {
-                    return toParameter(iterator.next());
+                    return iterator.next();
                 }
             };
         }
@@ -648,87 +644,79 @@ public final class HttpTestServer implements Closeable {
         @Override
         public void forEach(BiConsumer<? super String, ? super Optional<String>> action) {
             Objects.requireNonNull(action);
-            for (NameValuePair nameValuePair : nameValuePairs) {
-                action.accept(nameValuePair.getName(), Optional.ofNullable(nameValuePair.getValue()));
+            for (Parameter parameter : parameters) {
+                action.accept(parameter.name(), parameter.value());
             }
         }
 
         @Override
         public void forEach(Consumer<? super Parameter> action) {
             Objects.requireNonNull(action);
-            for (NameValuePair nameValuePair : nameValuePairs) {
-                action.accept(toParameter(nameValuePair));
+            for (Parameter parameter : parameters) {
+                action.accept(parameter);
             }
         }
 
         @Override
         public Stream<Parameter> stream() {
-            return nameValuePairs().map(this::toParameter);
-        }
-
-        private Stream<NameValuePair> nameValuePairs() {
-            return nameValuePairs.stream();
-        }
-
-        private Stream<NameValuePair> nameValuePairs(String name) {
-            return nameValuePairs.stream()
-                    .filter(nameValuePair -> nameValuePair.getName().equals(name));
-        }
-
-        private Parameter toParameter(NameValuePair nameValuePair) {
-            return new Parameter(nameValuePair.getName(), nameValuePair.getValue());
+            return parameters.stream();
         }
     }
 
-    private static final class HttpMessageHeaders implements Headers {
+    private static final class HttpFieldsHeaders implements Headers {
 
-        private final HttpMessage message;
+        private final HttpFields fields;
 
-        private HttpMessageHeaders(HttpMessage message) {
-            this.message = message;
+        private HttpFieldsHeaders(HttpFields fields) {
+            this.fields = fields;
         }
 
         @Override
         public int headerCount() {
-            int count = 0;
-            for (Iterator<?> iterator = message.headerIterator(); iterator.hasNext(); ) {
-                iterator.next();
-                count++;
-            }
-            return count;
+            return fields.size();
         }
 
         @Override
         public Stream<String> names() {
             final Set<String> seenHeaders = Collections.synchronizedSet(new TreeSet<>(String.CASE_INSENSITIVE_ORDER));
-            return messageHeaders()
-                    .map(org.apache.hc.core5.http.Header::getName)
+            return fields.stream()
+                    .map(HttpField::getName)
                     .filter(seenHeaders::add);
         }
 
         @Override
         public Optional<String> firstValue(String name) {
-            return Optional.ofNullable(message.getFirstHeader(name))
-                    .map(header -> emptyIfNull(header.getValue()));
+            for (Iterator<HttpField> iterator = fields.iterator(); iterator.hasNext(); ) {
+                HttpField field = iterator.next();
+                if (field.getName().equalsIgnoreCase(name)) {
+                    return Optional.of(field.getValue());
+                }
+            }
+            return Optional.empty();
         }
 
         @Override
         public Optional<String> lastValue(String name) {
-            return Optional.ofNullable(message.getLastHeader(name))
-                    .map(header -> emptyIfNull(header.getValue()));
+            for (ListIterator<HttpField> iterator = fields.listIterator(fields.size()); iterator.hasPrevious(); ) {
+                HttpField field = iterator.previous();
+                if (field.getName().equalsIgnoreCase(name)) {
+                    return Optional.of(field.getValue());
+                }
+            }
+            return Optional.empty();
         }
 
         @Override
         public Stream<String> values(String name) {
-            return messageHeaders()
-                    .filter(header -> header.getName().equalsIgnoreCase(name))
-                    .map(header -> emptyIfNull(header.getValue()));
+            return fields.stream()
+                    .filter(field -> field.getName().equalsIgnoreCase(name))
+                    .map(HttpField::getValue);
         }
 
         @Override
         public Iterator<Header> iterator() {
             return new Iterator<>() {
-                private final Iterator<org.apache.hc.core5.http.Header> iterator = message.headerIterator();
+                private final Iterator<HttpField> iterator = fields.iterator();
 
                 @Override
                 public boolean hasNext() {
@@ -745,99 +733,28 @@ public final class HttpTestServer implements Closeable {
         @Override
         public void forEach(BiConsumer<? super String, ? super String> action) {
             Objects.requireNonNull(action);
-            for (Iterator<org.apache.hc.core5.http.Header> iterator = message.headerIterator(); iterator.hasNext(); ) {
-                org.apache.hc.core5.http.Header header = iterator.next();
-                action.accept(header.getName(), emptyIfNull(header.getValue()));
+            for (Iterator<HttpField> iterator = fields.iterator(); iterator.hasNext(); ) {
+                HttpField field = iterator.next();
+                action.accept(field.getName(), field.getValue());
             }
         }
 
         @Override
         public void forEach(Consumer<? super Header> action) {
             Objects.requireNonNull(action);
-            for (Iterator<org.apache.hc.core5.http.Header> iterator = message.headerIterator(); iterator.hasNext(); ) {
+            for (Iterator<HttpField> iterator = fields.iterator(); iterator.hasNext(); ) {
                 action.accept(toHeader(iterator.next()));
             }
         }
 
         @Override
         public Stream<Header> stream() {
-            return messageHeaders().map(this::toHeader);
+            return fields.stream()
+                    .map(this::toHeader);
         }
 
-        private Stream<org.apache.hc.core5.http.Header> messageHeaders() {
-            Spliterator<org.apache.hc.core5.http.Header> spliterator = Spliterators.spliteratorUnknownSize(message.headerIterator(),
-                    Spliterator.IMMUTABLE | Spliterator.NONNULL);
-            return StreamSupport.stream(spliterator, false);
-        }
-
-        private Header toHeader(org.apache.hc.core5.http.Header header) {
-            return new Header(header.getName(), emptyIfNull(header.getValue()));
-        }
-    }
-
-    static final class BodyHttpEntity implements HttpEntity {
-
-        private final Body body;
-
-        private BodyHttpEntity(Body body) {
-            this.body = body;
-        }
-
-        @Override
-        public long getContentLength() {
-            return body.contentLength().orElse(0);
-        }
-
-        @Override
-        public String getContentType() {
-            return body.contentType()
-                    .map(ContentType::toString)
-                    .orElse(null);
-        }
-
-        @Override
-        public String getContentEncoding() {
-            return body.contentEncoding().orElse(null);
-        }
-
-        @Override
-        public boolean isChunked() {
-            return body.isChunked();
-        }
-
-        @Override
-        public Set<String> getTrailerNames() {
-            return Set.of();
-        }
-
-        @Override
-        public void close() {
-            // does nothing
-        }
-
-        @Override
-        public boolean isRepeatable() {
-            return true;
-        }
-
-        @Override
-        public InputStream getContent() throws IOException {
-            return body.content();
-        }
-
-        @Override
-        public void writeTo(OutputStream outStream) throws IOException {
-            body.writeTo(outStream);
-        }
-
-        @Override
-        public boolean isStreaming() {
-            return false;
-        }
-
-        @Override
-        public Supplier<List<? extends org.apache.hc.core5.http.Header>> getTrailers() {
-            return null;
+        private Header toHeader(HttpField field) {
+            return new Header(field.getName(), field.getValue());
         }
     }
 }

@@ -17,10 +17,10 @@
 
 package com.github.robtimus.test.httpserver.httpbin;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import java.net.URI;
-import java.net.URISyntaxException;
+import java.net.URLEncoder;
 import java.util.Objects;
-import org.apache.hc.core5.net.URIBuilder;
 import com.github.robtimus.test.httpserver.Header;
 
 /**
@@ -220,16 +220,18 @@ public final class HttpBinUris {
      * @throws NullPointerException If the given base URI or any of the given headers is {@code null}.
      */
     public static URI responseHeaders(URI baseUri, Header... headers) {
-        try {
-            URIBuilder uriBuilder = new URIBuilder(baseUri + "/response-headers");
-            for (Header header : headers) {
-                uriBuilder.addParameter(header.name(), header.value());
-            }
-            return uriBuilder.build();
-        } catch (URISyntaxException e) {
-            // This should never occur, since the input guarantees that the result will always be a valid URI
-            throw new IllegalStateException(e);
+        StringBuilder uri = new StringBuilder()
+                .append(baseUri)
+                .append("/response-headers");
+        char separator = '?';
+        for (Header header : headers) {
+            uri.append(separator);
+            uri.append(URLEncoder.encode(header.name(), UTF_8))
+                    .append('=')
+                    .append(URLEncoder.encode(header.value(), UTF_8));
+            separator = '&';
         }
+        return URI.create(uri.toString());
     }
 
     // Response formats

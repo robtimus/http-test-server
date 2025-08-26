@@ -29,27 +29,12 @@ import java.util.Optional;
 public interface Response {
 
     /**
-     * Sets the status code. This method will also set the reason phrase, if available.
+     * Sets the status code.
      *
-     * @implSpec This method calls {@link #statusCode(int, String)} with the given status code and a {@code null} reason phrase.
      * @param statusCode The status code to set.
      * @return This object.
      */
-    default Response statusCode(int statusCode) {
-        String reasonPhrase = StatusCode.reasonPhrase(statusCode).orElse(null);
-        return statusCode(statusCode, reasonPhrase);
-    }
-
-    /**
-     * Sets the status code and the reason phrase.
-     *
-     * @param statusCode The status code to set.
-     * @param reasonPhrase The reason phrase to set.
-     *                     If {@code null} or {@link String#isBlank() blank}, a default reason phrase will be used, if available.
-     * @return This object.
-     * @see StatusCode#reasonPhrase(int)
-     */
-    Response statusCode(int statusCode, String reasonPhrase);
+    Response statusCode(int statusCode);
 
     /**
      * Returns the status code.
@@ -57,13 +42,6 @@ public interface Response {
      * @return The status code; 200 if not {@linkplain #statusCode(int) set} yet.
      */
     int statusCode();
-
-    /**
-     * Returns the reason phrase.
-     *
-     * @return An {@link Optional} describing the reason phrase, or {@link Optional#empty()} if not set yet.
-     */
-    Optional<String> reasonPhrase();
 
     /**
      * Adds a response header.

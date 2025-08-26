@@ -18,6 +18,8 @@
 package com.github.robtimus.test.httpserver;
 
 import static com.github.robtimus.junit.support.OptionalAssertions.assertIsPresent;
+import static java.nio.charset.StandardCharsets.US_ASCII;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -28,7 +30,6 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -92,16 +93,16 @@ class BodyTest {
 
             Body body = Body.fromString(content, contentType);
 
-            assertEqualContent(content, StandardCharsets.UTF_8, body);
+            assertEqualContent(content, UTF_8, body);
             assertEquals(Optional.of(contentType), body.contentType());
-            assertEquals(OptionalLong.of(content.getBytes(StandardCharsets.UTF_8).length), body.contentLength());
+            assertEquals(OptionalLong.of(content.getBytes(UTF_8).length), body.contentLength());
             assertEquals(Optional.empty(), body.contentEncoding());
             assertFalse(body.isChunked());
 
             assertEquals(content, body.content(is -> {
                 ByteArrayOutputStream os = new ByteArrayOutputStream();
                 is.transferTo(os);
-                return os.toString(StandardCharsets.UTF_8);
+                return os.toString(UTF_8);
             }));
 
             assertEquals(content, body.contentString());
@@ -122,7 +123,7 @@ class BodyTest {
             assertEquals("", body.content(is -> {
                 ByteArrayOutputStream os = new ByteArrayOutputStream();
                 is.transferTo(os);
-                return os.toString(StandardCharsets.UTF_8);
+                return os.toString(UTF_8);
             }));
 
             assertEquals("", body.contentString());
@@ -165,7 +166,7 @@ class BodyTest {
                 return os.toByteArray();
             }));
 
-            assertEquals(new String(expected, StandardCharsets.UTF_8), body.contentString());
+            assertEquals(new String(expected, UTF_8), body.contentString());
         }
 
         @Test
@@ -241,7 +242,7 @@ class BodyTest {
                 return os.toByteArray();
             }));
 
-            assertEquals(new String(expected, StandardCharsets.UTF_8), body.contentString());
+            assertEquals(new String(expected, UTF_8), body.contentString());
         }
     }
 
@@ -256,7 +257,7 @@ class BodyTest {
             String expected = new BasicHttpResponse(statusCode).getReasonPhrase();
             expected = StatusCodeTest.REASON_PHRASE_MAPPING.getOrDefault(expected, expected);
 
-            assertEqualContent(expected, StandardCharsets.US_ASCII, body);
+            assertEqualContent(expected, US_ASCII, body);
             assertEquals(Optional.of(ContentType.TEXT_PLAIN), body.contentType());
             assertEquals(OptionalLong.of(expected.length()), body.contentLength());
             assertEquals(Optional.empty(), body.contentEncoding());
@@ -265,7 +266,7 @@ class BodyTest {
             assertEquals(expected, body.content(is -> {
                 ByteArrayOutputStream os = new ByteArrayOutputStream();
                 is.transferTo(os);
-                return os.toString(StandardCharsets.US_ASCII);
+                return os.toString(US_ASCII);
             }));
 
             assertEquals(expected, body.contentString());

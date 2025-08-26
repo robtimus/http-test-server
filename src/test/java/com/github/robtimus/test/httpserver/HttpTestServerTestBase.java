@@ -17,6 +17,7 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.arrayContainingInAnyOrder;
 import static org.hamcrest.Matchers.arrayWithSize;
@@ -28,7 +29,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -37,6 +37,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import org.apache.hc.client5.http.classic.HttpClient;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.core5.http.ClassicHttpRequest;
@@ -51,37 +52,37 @@ import org.apache.hc.core5.http.message.BasicHeader;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeMatcher;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 
 @SuppressWarnings({ "javadoc", "nls" })
 public abstract class HttpTestServerTestBase {
 
-    protected static HttpTestServer server;
+    protected HttpTestServer server;
 
-    private static CloseableHttpClient httpClient;
+    private CloseableHttpClient httpClient;
 
-    @BeforeAll
-    static void startServer() throws IOException {
+    @BeforeEach
+    void startServer() throws Exception {
         server = HttpTestServer.start();
     }
 
-    @AfterAll
-    static void closeServer() throws IOException {
+    @AfterEach
+    void closeServer() throws Exception {
         server.close();
     }
 
-    @BeforeAll
-    static void setupClient() {
+    @BeforeEach
+    void setupClient() {
         httpClient = HttpClients.custom()
                 .disableAutomaticRetries()
                 .disableRedirectHandling()
+                .disableContentCompression()
                 .build();
     }
 
-    @AfterAll
-    static void closeClient() throws IOException {
+    @AfterEach
+    void closeClient() throws IOException {
         httpClient.close();
     }
 
@@ -95,7 +96,11 @@ public abstract class HttpTestServerTestBase {
         server.clearErrorHandlers();
     }
 
-    protected static void sendRequest(ClassicHttpRequest request, ResponseAsserter responseAsserter) throws IOException {
+    protected void sendRequest(ClassicHttpRequest request, ResponseAsserter responseAsserter) throws IOException {
+        sendRequest(httpClient, request, responseAsserter);
+    }
+
+    protected static void sendRequest(HttpClient httpClient, ClassicHttpRequest request, ResponseAsserter responseAsserter) throws IOException {
         httpClient.execute(request, response -> {
             responseAsserter.assertResponse(response);
             return null;
@@ -141,7 +146,7 @@ public abstract class HttpTestServerTestBase {
         try (InputStream inputStream = responseEntity.getContent()) {
             inputStream.transferTo(outputStream);
         }
-        return outputStream.toString(StandardCharsets.UTF_8);
+        return outputStream.toString(UTF_8);
     }
 
     protected static byte[] assertBinaryEntity(HttpEntityContainer response, ContentType expectedContentType) throws IOException {
@@ -227,7 +232,7 @@ public abstract class HttpTestServerTestBase {
 
         @Override
         protected boolean matchesSafely(Header item) {
-            return Objects.equals(expected.getName(), item.getName())
+            return expected.getName().equalsIgnoreCase(item.getName())
                     && Objects.equals(expected.getValue(), item.getValue());
         }
 
