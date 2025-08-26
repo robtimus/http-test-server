@@ -636,6 +636,38 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
         }
 
         @Nested
+        class IpTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().ip());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.ip(server.baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testIp() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.noPrefix().ip());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.ip(server.baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    JSONObject responseJson = assertJsonEntity(response);
+
+                    assertKeys(responseJson, Set.of("origin"));
+
+                    assertOrigin(responseJson);
+                });
+            }
+        }
+
+        @Nested
         class UserAgentTest {
 
             @ParameterizedTest

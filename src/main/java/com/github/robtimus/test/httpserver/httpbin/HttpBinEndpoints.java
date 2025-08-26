@@ -272,7 +272,6 @@ public final class HttpBinEndpoints {
     }
 
     // Request inspection
-    // ip is omitted until we find a way to expose it
 
     /**
      * Returns an endpoint similar to <a href="https://httpbin.org/#/Request_inspection/get_headers">GET /headers</a>.
@@ -281,6 +280,15 @@ public final class HttpBinEndpoints {
      */
     public Endpoint headers() {
         return createEndpoint("/headers", "GET", (request, response) -> respondJson(request, response, HEADERS));
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Request_inspection/get_ip">GET /ip</a>.
+     *
+     * @return An endpoint similar to <code>GET /ip</code>.
+     */
+    public Endpoint ip() {
+        return createEndpoint("/ip", "GET", (request, response) -> respondJson(request, response, ORIGIN));
     }
 
     /**

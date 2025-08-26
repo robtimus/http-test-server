@@ -163,6 +163,17 @@ public final class HttpBinUris {
     }
 
     /**
+     * Returns a URI for {@link HttpBinEndpoints#ip()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#ip()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI ip(URI baseUri) {
+        return addPath(baseUri, "/ip");
+    }
+
+    /**
      * Returns a URI for {@link HttpBinEndpoints#userAgent()}.
      *
      * @param baseUri The base URI for the URI.
