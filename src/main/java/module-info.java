@@ -20,7 +20,6 @@
  */
 module com.github.robtimus.test.httpserver {
     requires org.eclipse.jetty.server;
-    requires org.apache.httpcomponents.core5.httpcore5;
     requires org.json;
 
     exports com.github.robtimus.test.httpserver;

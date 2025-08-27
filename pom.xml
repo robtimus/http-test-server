@@ -65,7 +65,6 @@
     <version.java>17</version.java>
 
     <version.httpclient>5.5</version.httpclient>
-    <version.httpcore>5.3.4</version.httpcore>
     <version.jetty>12.1.0</version.jetty>
     <version.junit-support>3.1</version.junit-support>
     <version.json>20250517</version.json>
@@ -73,12 +72,6 @@
   </properties>
 
   <dependencies>
-    <dependency>
-      <groupId>org.apache.httpcomponents.core5</groupId>
-      <artifactId>httpcore5</artifactId>
-      <version>${version.httpcore}</version>
-    </dependency>
-
     <dependency>
       <groupId>org.eclipse.jetty</groupId>
       <artifactId>jetty-server</artifactId>

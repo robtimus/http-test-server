@@ -110,4 +110,15 @@ public interface Parameters extends Iterable<Parameter> {
         Objects.requireNonNull(action);
         forEach(parameter -> action.accept(parameter.name(), parameter.value()));
     }
+
+    /**
+     * Parses a parameter string.
+     *
+     * @param parameterString The parameter string to parse.
+     * @return A {@link Parameters} object containing the parameters from the given parameter string;
+     *         empty if the given parameter string is {@code null}.
+     */
+    static Parameters parse(String parameterString) {
+        return new ParsedParameters(parameterString);
+    }
 }

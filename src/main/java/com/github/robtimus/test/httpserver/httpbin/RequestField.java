@@ -17,7 +17,6 @@
 
 package com.github.robtimus.test.httpserver.httpbin;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import java.io.IOException;
 import java.util.Base64;
 import java.util.EnumSet;
@@ -25,11 +24,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import org.apache.hc.core5.net.WWWFormCodec;
 import org.json.JSONException;
 import org.json.JSONObject;
 import com.github.robtimus.test.httpserver.Body;
 import com.github.robtimus.test.httpserver.ContentType;
+import com.github.robtimus.test.httpserver.Parameters;
 import com.github.robtimus.test.httpserver.Request;
 
 @SuppressWarnings("nls")
@@ -146,8 +145,8 @@ enum RequestField {
                 // Keep the defaults for data, files and json
                 JSONObject form = responseJson.optJSONObject("form");
                 if (form != null) {
-                    WWWFormCodec.parse(body.contentString(), contentType.charset().orElse(UTF_8))
-                            .forEach(nameValuePair -> form.accumulate(nameValuePair.getName(), emptyIfNull(nameValuePair.getValue())));
+                    Parameters.parse(body.contentString())
+                            .forEach((name, value) -> form.accumulate(name, value.orElse("")));
                 }
                 return;
             }
@@ -179,9 +178,5 @@ enum RequestField {
 
     private static void setData(JSONObject responseJson, String data) {
         responseJson.put("data", data);
-    }
-
-    private static String emptyIfNull(String value) {
-        return value != null ? value : "";
     }
 }

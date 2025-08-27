@@ -17,19 +17,16 @@
 
 package com.github.robtimus.test.httpserver;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.URLDecoder;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Map;
@@ -373,7 +370,8 @@ public final class HttpTestServer implements AutoCloseable {
             this.pathMatchResult = pathMatchResult;
 
             this.uri = jettyRequest.getHttpURI().toURI();
-            this.queryParameters = new JettyRequestParameters(jettyRequest);
+            // Don't use Request.extractQueryParameters, as that a) combines parameters, and b) turns no values into empty values
+            this.queryParameters = Parameters.parse(jettyRequest.getHttpURI().getQuery());
             this.headers = new HttpFieldsHeaders(jettyRequest.getHeaders());
             this.body = Optional.ofNullable(toBody(jettyRequest));
         }
@@ -541,130 +539,6 @@ public final class HttpTestServer implements AutoCloseable {
                     outputStream.flush();
                 }
             }
-        }
-    }
-
-    private static final class JettyRequestParameters implements Parameters {
-
-        private final List<Parameter> parameters;
-        private final Map<String, List<String>> parameterMap;
-
-        private JettyRequestParameters(org.eclipse.jetty.server.Request jettyRequest) {
-            this.parameters = new ArrayList<>();
-            this.parameterMap = new LinkedHashMap<>();
-
-            // Don't use Request.extractQueryParameters, as that a) combines parameters, and b) turns no values into empty values
-            // Instead, parse manually
-
-            String query = jettyRequest.getHttpURI().getQuery();
-            parse(query);
-        }
-
-        private void parse(String query) {
-            if (query == null) {
-                return;
-            }
-
-            int queryLength = query.length();
-
-            int offset = 0;
-            while (offset < queryLength) {
-                int indexOfSeparator = query.indexOf('&', offset);
-                if (indexOfSeparator == -1) {
-                    parse(query, offset, queryLength);
-                    offset = queryLength;
-                } else {
-                    parse(query, offset, indexOfSeparator);
-                    offset = indexOfSeparator + 1;
-                }
-            }
-        }
-
-        private void parse(String query, int offset, int end) {
-            String name;
-            String value;
-
-            int endOfName = query.indexOf('=', offset);
-            if (endOfName == -1 || endOfName >= end) {
-                name = URLDecoder.decode(query.substring(offset, end), UTF_8);
-                value = null;
-            } else {
-                name = URLDecoder.decode(query.substring(offset, endOfName), UTF_8);
-                value = URLDecoder.decode(query.substring(endOfName + 1, end), UTF_8);
-            }
-
-            parameters.add(new Parameter(name, value));
-            parameterMap.computeIfAbsent(name, k -> new ArrayList<>()).add(value);
-        }
-
-        @Override
-        public int parameterCount() {
-            return parameters.size();
-        }
-
-        @Override
-        public Stream<String> names() {
-            return parameterMap.keySet().stream();
-        }
-
-        @Override
-        public boolean contains(String name) {
-            return parameterMap.containsKey(name);
-        }
-
-        @Override
-        public Optional<String> firstValue(String name) {
-            List<String> values = parameterMap.getOrDefault(name, List.of());
-            for (String value : values) {
-                if (value != null) {
-                    return Optional.of(value);
-                }
-            }
-            return Optional.empty();
-        }
-
-        @Override
-        public Stream<String> values(String name) {
-            return parameterMap.getOrDefault(name, List.of())
-                    .stream();
-        }
-
-        @Override
-        public Iterator<Parameter> iterator() {
-            return new Iterator<>() {
-                private final Iterator<Parameter> iterator = parameters.iterator();
-
-                @Override
-                public boolean hasNext() {
-                    return iterator.hasNext();
-                }
-
-                @Override
-                public Parameter next() {
-                    return iterator.next();
-                }
-            };
-        }
-
-        @Override
-        public void forEach(BiConsumer<? super String, ? super Optional<String>> action) {
-            Objects.requireNonNull(action);
-            for (Parameter parameter : parameters) {
-                action.accept(parameter.name(), parameter.value());
-            }
-        }
-
-        @Override
-        public void forEach(Consumer<? super Parameter> action) {
-            Objects.requireNonNull(action);
-            for (Parameter parameter : parameters) {
-                action.accept(parameter);
-            }
-        }
-
-        @Override
-        public Stream<Parameter> stream() {
-            return parameters.stream();
         }
     }
 
