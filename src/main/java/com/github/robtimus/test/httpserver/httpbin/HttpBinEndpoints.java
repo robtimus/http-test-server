@@ -39,6 +39,7 @@ import java.util.Base64;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.Random;
 import java.util.Set;
@@ -56,6 +57,7 @@ import org.json.JSONObject;
 import com.github.robtimus.test.httpserver.Body;
 import com.github.robtimus.test.httpserver.ContentType;
 import com.github.robtimus.test.httpserver.Endpoint;
+import com.github.robtimus.test.httpserver.Headers;
 import com.github.robtimus.test.httpserver.Request;
 import com.github.robtimus.test.httpserver.RequestHandler;
 import com.github.robtimus.test.httpserver.Response;
@@ -74,6 +76,7 @@ public final class HttpBinEndpoints {
 
     private static final Pattern COMMA_SPLIT_PATTERN = Pattern.compile(",");
     private static final Pattern ETAG_PATTERN = Pattern.compile("\\s*(?:W/)?\"?([^\"]+)\"?\\s*");
+    private static final Pattern RANGE_PATTERN = Pattern.compile("bytes=(?<first>\\d*)-(?<last>\\d*)");
 
     private HttpBinEndpoints() {
     }
@@ -526,8 +529,6 @@ public final class HttpBinEndpoints {
     }
 
     // Dynamic data
-    // drip and range are omitted because delayed response streams are currently not possible
-    // stream-bytes is omitted because response streams in actual chunks are currently not possible
 
     /**
      * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_base64__value_">GET /base64/{value}</a>.
@@ -563,8 +564,7 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint bytes() {
         return createEndpoint("/bytes/(?<n>\\d{1,6})", "GET", (request, response) -> {
-            int n = Integer.parseInt(request.pathMatchResult().group("n"));
-            n = Math.min(n, 100 * 1024);
+            int n = Math.min(Integer.parseInt(request.pathMatchResult().group("n")), 100 * 1024);
 
             Random random = request.queryParameters()
                     .firstValue("seed")
@@ -595,22 +595,63 @@ public final class HttpBinEndpoints {
             BigDecimal delayInSeconds = new BigDecimal(request.pathMatchResult().group("delay"));
             long delayInMillis = delayInMillis(delayInSeconds);
 
-            sleep(delayInMillis);
+            sleepMillis(delayInMillis);
 
             respondJson(request, response, URL, ARGS, FORM, DATA, ORIGIN, HEADERS, FILES);
         });
     }
 
     static long delayInMillis(BigDecimal delayInSeconds) {
-        return Math.min(10_000, delayInSeconds.multiply(BigDecimal.valueOf(1000)).longValue());
+        return Math.min(10_000, toMillis(delayInSeconds));
     }
 
-    static void sleep(long delayInMillis) {
-        try {
-            TimeUnit.MILLISECONDS.sleep(delayInMillis);
-        } catch (@SuppressWarnings("unused") InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_drip">GET /drip</a>.
+     * Note that the default delay is 0 seconds, also on httpbin.org, not the documented 2 seconds.
+     *
+     * @return An endpoint similar to <code>GET /drip</code>.
+     */
+    public static Endpoint drip() {
+        return createEndpoint("/drip", "GET", (request, response) -> {
+            BigDecimal durationInSeconds = request.queryParameters()
+                    .firstValue("duration")
+                    .map(BigDecimal::new)
+                    .orElseGet(() -> BigDecimal.valueOf(2));
+            long durationInNanos = toNanos(durationInSeconds);
+
+            int numBytes = Math.min(10 * 1024 * 1024, request.queryParameters()
+                    .firstValue("numbytes")
+                    .map(Integer::valueOf)
+                    .orElse(10));
+            int code = request.queryParameters()
+                    .firstValue("code")
+                    .map(Integer::valueOf)
+                    .orElse(200);
+
+            if (numBytes <= 0) {
+                response.statusCode(StatusCode.BAD_REQUEST);
+                response.body(Body.fromString("number of bytes must be positive", ContentType.TEXT_PLAIN));
+                return;
+            }
+
+            request.queryParameters()
+                    .firstValue("delay")
+                    .map(BigDecimal::new)
+                    .ifPresent(delay -> sleepNanos(toNanos(delay)));
+
+            long pause = (long) ((double) durationInNanos / numBytes);
+
+            response.statusCode(code);
+            response.body(Body.providedBy(outputStream -> {
+                outputStream.write('*');
+                outputStream.flush();
+                for (int i = 1; i < numBytes; i++) {
+                    sleepNanos(pause);
+                    outputStream.write('*');
+                    outputStream.flush();
+                }
+            }, ContentType.APPLICATION_OCTET_STREAM).withContentLength(numBytes));
+        });
     }
 
     /**
@@ -623,21 +664,171 @@ public final class HttpBinEndpoints {
             int n = Integer.parseInt(request.pathMatchResult().group("n"));
             int offset = Integer.parseInt(request.pathMatchResult().group("offset"));
 
-            String link = "<a href='/links/%1$d/%2$d'>%2$d</a> ";
-
             List<String> html = new ArrayList<>();
             html.add("<html><head><title>Links</title></head><body>");
             for (int i = 0; i < n; i++) {
                 if (i == offset) {
-                    html.add(String.format("%d ", i));
+                    html.add("%d ".formatted(i));
                 } else {
-                    html.add(String.format(link, n, i));
+                    html.add("<a href='/links/%1$d/%2$d'>%2$d</a> ".formatted(n, i));
                 }
             }
             html.add("</body></html>");
 
             response.statusCode(200);
             response.body(Body.fromString(String.join("", html), ContentType.TEXT_HTML));
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_range__numbytes_">GET /range/{numbytes}</a>.
+     * It does not support specifying a duration.
+     *
+     * @return An endpoint similar to <code>GET /range/{numbytes}</code>.
+     */
+    public static Endpoint range() {
+        return createEndpoint("/range/(?<numbytes>\\d+)", "GET", (request, response) -> {
+            long numBytesAsLong = Long.parseLong(request.pathMatchResult().group("numbytes"));
+
+            response.addHeader("ETag", "range" + numBytesAsLong);
+            response.addHeader("Accept-Ranges", "bytes");
+
+            if (numBytesAsLong <= 0 || numBytesAsLong > 100 * 1024) {
+                response.statusCode(404);
+                response.body(Body.fromString("number of bytes must be in the range (0, 102400]", ContentType.TEXT_PLAIN));
+                return;
+            }
+
+            int numBytes = (int) numBytesAsLong;
+
+            int chunkSize = Math.max(1, request.queryParameters()
+                    .firstValue("chunk_size")
+                    .map(Integer::valueOf)
+                    .orElse(10 * 1024));
+
+            RequestRange requestRange = getRequestRange(request.headers(), numBytes);
+            int firstBytePosition = requestRange.firstBytePosition;
+            int lastBytePosition = requestRange.lastBytePosition;
+            int rangeLength = lastBytePosition + 1 - firstBytePosition;
+
+            // No need to check for null, the pattern will have taken care of that
+            if (firstBytePosition > lastBytePosition
+                    || firstBytePosition >= numBytes
+                    || lastBytePosition >= numBytes) {
+
+                response.statusCode(StatusCode.RANGE_NOT_SATISFIABLE);
+                response.addHeader("Content-Range", "bytes */" + numBytes);
+                return;
+            }
+
+            if (firstBytePosition == 0 && lastBytePosition == numBytes - 1) {
+                response.statusCode(StatusCode.OK);
+            } else {
+                response.statusCode(StatusCode.PARTIAL_CONTENT);
+            }
+            response.addHeader("Content-Range", "bytes %d-%d/%d".formatted(firstBytePosition, lastBytePosition, numBytes));
+
+            Body.ContentProvider contentProvider = outputStream ->
+                    writeChunks(outputStream, firstBytePosition, lastBytePosition, rangeLength, chunkSize);
+            response.body(Body.providedBy(contentProvider, ContentType.APPLICATION_OCTET_STREAM)
+                    .withContentLength(rangeLength));
+        });
+    }
+
+    private static void writeChunks(OutputStream outputStream, int firstBytePosition, int lastBytePosition, int rangeLength, int chunkSize)
+            throws IOException {
+
+        byte[] chunk = new byte[Math.min(chunkSize, rangeLength)];
+        for (int offset = firstBytePosition; offset <= lastBytePosition; offset += chunkSize) {
+            int currentChunkSize = Math.min(lastBytePosition + 1 - offset, chunkSize);
+            for (int i = 0, j = offset; i < currentChunkSize; i++, j++) {
+                // We don't want the resource to change across requests, so we need to use a predictable data generation function
+                chunk[i] = (byte) ('A' + j % 26);
+            }
+            outputStream.write(chunk, 0, currentChunkSize);
+            outputStream.flush();
+        }
+    }
+
+    private static RequestRange getRequestRange(Headers headers, int upperBound) {
+        String rangeHeader = headers.firstValue("Range").orElse(null);
+
+        OptionalInt optionalFirstBytePosition = OptionalInt.empty();
+        OptionalInt optionalLastBytePosition = OptionalInt.empty();
+
+        if (rangeHeader != null) {
+            Matcher matcher = RANGE_PATTERN.matcher(rangeHeader);
+            if (!matcher.matches()) {
+                // This range will cause a 416 response to be sent later
+                return new RequestRange(1, 0);
+            }
+            String firstBytePositionValue = matcher.group("first");
+            String lastBytePositionValue = matcher.group("last");
+
+            if (!firstBytePositionValue.isEmpty()) {
+                optionalFirstBytePosition = OptionalInt.of(Integer.parseInt(firstBytePositionValue));
+            }
+            if (!lastBytePositionValue.isEmpty()) {
+                optionalLastBytePosition = OptionalInt.of(Integer.parseInt(lastBytePositionValue));
+            }
+        }
+
+        int firstBytePosition;
+        int lastBytePosition;
+
+        if (optionalFirstBytePosition.isEmpty() && optionalLastBytePosition.isEmpty()) {
+            // Request full range
+            firstBytePosition = 0;
+            lastBytePosition = upperBound - 1;
+        } else if (optionalFirstBytePosition.isEmpty()) {
+            // Request the last X bytes
+            int count = optionalLastBytePosition.getAsInt();
+            firstBytePosition = Math.max(0, upperBound - count);
+            lastBytePosition = upperBound - 1;
+        } else if (optionalLastBytePosition.isEmpty()) {
+            // Request the last X bytes
+            firstBytePosition = optionalFirstBytePosition.getAsInt();
+            lastBytePosition = upperBound - 1;
+        } else {
+            firstBytePosition = optionalFirstBytePosition.getAsInt();
+            lastBytePosition = optionalLastBytePosition.getAsInt();
+        }
+        return new RequestRange(firstBytePosition, lastBytePosition);
+    }
+
+    private record RequestRange(int firstBytePosition, int lastBytePosition) {
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_stream_bytes__n_">GET /stream-bytes/{n}</a>.
+     *
+     * @return An endpoint similar to <code>GET /stream-bytes/{n}</code>.
+     */
+    public static Endpoint streamBytes() {
+        return createEndpoint("/stream-bytes/(?<n>\\d{1,6})", "GET", (request, response) -> {
+            int n = Math.min(Integer.parseInt(request.pathMatchResult().group("n")), 100 * 1024);
+
+            Random random = request.queryParameters()
+                    .firstValue("seed")
+                    .map(Long::valueOf)
+                    .map(Random::new)
+                    .orElseGet(Random::new);
+
+            int chunkSize = Math.max(1, request.queryParameters()
+                    .firstValue("chunk_size")
+                    .map(Integer::valueOf)
+                    .orElse(10 * 1024));
+
+            response.statusCode(200);
+            response.body(Body.providedBy(outputStream -> {
+                byte[] chunk = new byte[Math.min(chunkSize, n)];
+                for (int offset = 0; offset < n; offset += chunkSize) {
+                    random.nextBytes(chunk);
+                    int currentChunkSize = Math.min(n - offset, chunkSize);
+                    outputStream.write(chunk, 0, currentChunkSize);
+                    outputStream.flush();
+                }
+            }, ContentType.APPLICATION_OCTET_STREAM));
         });
     }
 
@@ -705,5 +896,25 @@ public final class HttpBinEndpoints {
         Set<RequestField> fieldSet = EnumSet.of(fields[0], fields);
         JSONObject responseJson = RequestField.toJson(request, fieldSet);
         respondJson(response, statusCode, responseJson);
+    }
+
+    private static long toMillis(BigDecimal seconds) {
+        return seconds.multiply(BigDecimal.valueOf(TimeUnit.SECONDS.toMillis(1))).longValue();
+    }
+
+    private static long toNanos(BigDecimal seconds) {
+        return seconds.multiply(BigDecimal.valueOf(TimeUnit.SECONDS.toNanos(1))).longValue();
+    }
+
+    private static void sleepMillis(long millis) {
+        sleepNanos(TimeUnit.MILLISECONDS.toNanos(millis));
+    }
+
+    static void sleepNanos(long nanos) {
+        try {
+            TimeUnit.NANOSECONDS.sleep(nanos);
+        } catch (@SuppressWarnings("unused") InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 }

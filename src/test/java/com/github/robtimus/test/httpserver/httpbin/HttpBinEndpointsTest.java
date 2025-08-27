@@ -21,7 +21,9 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.lessThan;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.matchesRegex;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -35,11 +37,13 @@ import java.io.InputStream;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
@@ -55,6 +59,7 @@ import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.core5.http.ClassicHttpRequest;
+import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.HttpEntity;
 import org.json.JSONObject;
@@ -68,6 +73,8 @@ import com.github.robtimus.junit.support.extension.testresource.Encoding;
 import com.github.robtimus.junit.support.extension.testresource.TestResource;
 import com.github.robtimus.test.httpserver.Header;
 import com.github.robtimus.test.httpserver.StatusCode;
+import com.github.robtimus.test.httpserver.httpbin.HttpBinUris.DripOptions;
+import com.github.robtimus.test.httpserver.httpbin.HttpBinUris.StreamBytesOptions;
 
 @SuppressWarnings("nls")
 class HttpBinEndpointsTest extends HttpBinTestBase {
@@ -1592,27 +1599,152 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             void testDelayInMillis(BigDecimal delayInSeconds, long expected) {
                 assertEquals(expected, HttpBinEndpoints.delayInMillis(delayInSeconds));
             }
+        }
+
+        @Nested
+        class DripTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.drip());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.drip(server.baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
 
             @Test
-            void testInterruptedSleep() throws InterruptedException {
-                AtomicBoolean interrupted = new AtomicBoolean();
+            void testInvalidNumBytes() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.drip());
 
-                long start = System.nanoTime();
-
-                Thread thread = new Thread(() -> {
-                    HttpBinEndpoints.sleep(1000);
-                    interrupted.set(Thread.currentThread().isInterrupted());
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(server.baseUri(), new DripOptions().withNumBytes(0)));
+                sendRequest(request, response -> {
+                    assertEquals(400, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "number of bytes must be positive");
                 });
+            }
 
-                thread.start();
-                thread.interrupt();
-                thread.join();
+            @Test
+            void testDefaultOptions() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.drip());
 
-                long end = System.nanoTime();
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(server.baseUri()));
+                long start = System.nanoTime();
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
 
-                assertTrue(interrupted.get());
+                    List<ArrivedByte> arrivedBytes = ArrivedByte.capture(response, start);
 
-                assertThat(end - start, lessThan(TimeUnit.MILLISECONDS.toNanos(1000)));
+                    assertThat(arrivedBytes, hasSize(10));
+
+                    ArrivedByte.assertNoDelay(arrivedBytes);
+                    ArrivedByte.assertDrip(arrivedBytes, 2000);
+                });
+            }
+
+            @Test
+            void testCustomDelay() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.drip());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(server.baseUri(), new DripOptions().withDelay(0.5)));
+                long start = System.nanoTime();
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    List<ArrivedByte> arrivedBytes = ArrivedByte.capture(response, start);
+
+                    assertThat(arrivedBytes, hasSize(10));
+
+                    ArrivedByte.assertDelay(arrivedBytes, 500);
+                    ArrivedByte.assertDrip(arrivedBytes, 2000);
+                });
+            }
+
+            @Test
+            void testCustomNumBytes() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.drip());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(server.baseUri(), new DripOptions().withNumBytes(1)));
+                long start = System.nanoTime();
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    List<ArrivedByte> arrivedBytes = ArrivedByte.capture(response, start);
+
+                    assertThat(arrivedBytes, hasSize(1));
+
+                    ArrivedByte.assertNoDelay(arrivedBytes);
+                });
+            }
+
+            @Test
+            void testCustomCode() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.drip());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(server.baseUri(), new DripOptions().withCode(400)));
+                long start = System.nanoTime();
+                sendRequest(request, response -> {
+                    assertEquals(400, response.getCode());
+
+                    List<ArrivedByte> arrivedBytes = ArrivedByte.capture(response, start);
+
+                    assertThat(arrivedBytes, hasSize(10));
+
+                    ArrivedByte.assertNoDelay(arrivedBytes);
+                    ArrivedByte.assertDrip(arrivedBytes, 2000);
+                });
+            }
+
+            @Test
+            void testCustomDuration() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.drip());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(server.baseUri(), new DripOptions().withDuration(1)));
+                long start = System.nanoTime();
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    List<ArrivedByte> arrivedBytes = ArrivedByte.capture(response, start);
+
+                    assertThat(arrivedBytes, hasSize(10));
+
+                    ArrivedByte.assertNoDelay(arrivedBytes);
+                    ArrivedByte.assertDrip(arrivedBytes, 1000);
+                });
+            }
+
+            record ArrivedByte(int value, long time) {
+
+                @SuppressWarnings("resource")
+                static List<ArrivedByte> capture(ClassicHttpResponse response, long startNanos) throws IOException {
+                    List<ArrivedByte> arrivedBytes = new ArrayList<>();
+                    HttpEntity entity = response.getEntity();
+                    try (InputStream inputStream = entity.getContent()) {
+                        int b;
+                        while ((b = inputStream.read()) != -1) {
+                            arrivedBytes.add(new ArrivedByte(b, System.nanoTime() - startNanos));
+                        }
+                    }
+                    return arrivedBytes;
+                }
+
+                static void assertNoDelay(List<ArrivedByte> arrivedBytes) {
+                    assertThat(arrivedBytes.get(0).time, lessThanOrEqualTo(TimeUnit.MILLISECONDS.toNanos(100)));
+                }
+
+                static void assertDelay(List<ArrivedByte> arrivedBytes, int delayInMillis) {
+                    assertThat(arrivedBytes.get(0).time, greaterThanOrEqualTo(TimeUnit.MILLISECONDS.toNanos(delayInMillis)));
+                }
+
+                static void assertDrip(List<ArrivedByte> arrivedBytes, long durationInMillis) {
+                    long interval = TimeUnit.MILLISECONDS.toNanos(durationInMillis) / arrivedBytes.size();
+                    for (int i = 1; i < 10; i++) {
+                        assertThat(arrivedBytes.get(i).time - arrivedBytes.get(i - 1).time, greaterThanOrEqualTo(interval));
+                    }
+                }
             }
         }
 
@@ -1663,6 +1795,295 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
         }
 
         @Nested
+        class RangeTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.range());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.range(server.baseUri(), 1));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @ParameterizedTest
+            @ValueSource(ints = { 0, 102401 })
+            void testInvalidNumBytes(int numBytes) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.range());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                sendRequest(request, response -> {
+                    assertEquals(404, response.getCode());
+
+                    assertHeader(response, "ETag", "range" + numBytes);
+                    assertHeader(response, "Accept-Ranges", "bytes");
+
+                    assertEntity(response, ContentType.TEXT_PLAIN, "number of bytes must be in the range (0, 102400]");
+                });
+            }
+
+            @Nested
+            class DefaultOptionsTest {
+
+                @ParameterizedTest
+                @ValueSource(ints = { 1, 10, 102400 })
+                void testNoRequestedRange(int numBytes) throws IOException {
+                    server.addEndpoint(HttpBinEndpoints.range());
+
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    sendRequest(request, response -> {
+                        assertEquals(200, response.getCode());
+
+                        assertHeader(response, "ETag", "range" + numBytes);
+                        assertHeader(response, "Accept-Ranges", "bytes");
+                        assertHeader(response, "Content-Range", "bytes 0-%d/%d".formatted(numBytes - 1, numBytes));
+
+                        assertEntity(response, ContentType.APPLICATION_OCTET_STREAM, expectedContent(numBytes, 0));
+                    });
+                }
+
+                @ParameterizedTest
+                @ValueSource(strings = { "0-100", "bytes=100-99", "bytes=100-", "bytes=100-101", "bytes=0-100" })
+                void testInvalidRange(String range) throws IOException {
+                    server.addEndpoint(HttpBinEndpoints.range());
+
+                    int numBytes = 100;
+
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    request.addHeader("Range", range);
+                    sendRequest(request, response -> {
+                        assertEquals(416, response.getCode());
+
+                        assertHeader(response, "ETag", "range" + numBytes);
+                        assertHeader(response, "Accept-Ranges", "bytes");
+                        assertHeader(response, "Content-Range", "bytes */" + numBytes);
+
+                        assertNoEntity(response);
+                    });
+                }
+
+                @ParameterizedTest
+                @ValueSource(ints = { 1, 10, 102400 })
+                void testFullRange(int numBytes) throws IOException {
+                    server.addEndpoint(HttpBinEndpoints.range());
+
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    request.addHeader("Range", "bytes=0-%d".formatted(numBytes - 1));
+                    sendRequest(request, response -> {
+                        assertEquals(200, response.getCode());
+
+                        assertHeader(response, "ETag", "range" + numBytes);
+                        assertHeader(response, "Accept-Ranges", "bytes");
+                        assertHeader(response, "Content-Range", "bytes 0-%d/%d".formatted(numBytes - 1, numBytes));
+
+                        assertEntity(response, ContentType.APPLICATION_OCTET_STREAM, expectedContent(numBytes, 0));
+                    });
+                }
+
+                @Test
+                void testSubRange() throws IOException {
+                    server.addEndpoint(HttpBinEndpoints.range());
+
+                    int numBytes = 100;
+
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    request.addHeader("Range", "bytes=%d-%d".formatted(10, numBytes - 11));
+                    sendRequest(request, response -> {
+                        assertEquals(206, response.getCode());
+
+                        assertHeader(response, "ETag", "range" + numBytes);
+                        assertHeader(response, "Accept-Ranges", "bytes");
+                        assertHeader(response, "Content-Range", "bytes 10-%d/%d".formatted(numBytes - 11, numBytes));
+
+                        assertEntity(response, ContentType.APPLICATION_OCTET_STREAM, expectedContent(numBytes - 20, 10));
+                    });
+                }
+
+                @Test
+                void testFirstTen() throws IOException {
+                    server.addEndpoint(HttpBinEndpoints.range());
+
+                    int numBytes = 100;
+
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    request.addHeader("Range", "bytes=0-9");
+                    sendRequest(request, response -> {
+                        assertEquals(206, response.getCode());
+
+                        assertHeader(response, "ETag", "range" + numBytes);
+                        assertHeader(response, "Accept-Ranges", "bytes");
+                        assertHeader(response, "Content-Range", "bytes 0-9/%d".formatted(numBytes));
+
+                        assertEntity(response, ContentType.APPLICATION_OCTET_STREAM, expectedContent(10, 0));
+                    });
+                }
+
+                @Test
+                void testAllButFirstTen() throws IOException {
+                    server.addEndpoint(HttpBinEndpoints.range());
+
+                    int numBytes = 100;
+
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    request.addHeader("Range", "bytes=10-%d".formatted(numBytes - 1));
+                    sendRequest(request, response -> {
+                        assertEquals(206, response.getCode());
+
+                        assertHeader(response, "ETag", "range" + numBytes);
+                        assertHeader(response, "Accept-Ranges", "bytes");
+                        assertHeader(response, "Content-Range", "bytes 10-%d/%d".formatted(numBytes - 1, numBytes));
+
+                        assertEntity(response, ContentType.APPLICATION_OCTET_STREAM, expectedContent(numBytes - 10, 10));
+                    });
+                }
+
+                @Test
+                void testLastTen() throws IOException {
+                    server.addEndpoint(HttpBinEndpoints.range());
+
+                    int numBytes = 100;
+
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    request.addHeader("Range", "bytes=-10");
+                    sendRequest(request, response -> {
+                        assertEquals(206, response.getCode());
+
+                        assertHeader(response, "ETag", "range" + numBytes);
+                        assertHeader(response, "Accept-Ranges", "bytes");
+                        assertHeader(response, "Content-Range", "bytes %d-%d/%d".formatted(numBytes - 10, numBytes - 1, numBytes));
+
+                        assertEntity(response, ContentType.APPLICATION_OCTET_STREAM, expectedContent(10, numBytes - 10));
+                    });
+                }
+
+                @Test
+                void testFinalMoreThanNumBytes() throws IOException {
+                    server.addEndpoint(HttpBinEndpoints.range());
+
+                    int numBytes = 100;
+
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    request.addHeader("Range", "bytes=-%d".formatted(numBytes + 10));
+                    sendRequest(request, response -> {
+                        assertEquals(200, response.getCode());
+
+                        assertHeader(response, "ETag", "range" + numBytes);
+                        assertHeader(response, "Accept-Ranges", "bytes");
+                        assertHeader(response, "Content-Range", "bytes 0-%d/%d".formatted(numBytes - 1, numBytes));
+
+                        assertEntity(response, ContentType.APPLICATION_OCTET_STREAM, expectedContent(numBytes, 0));
+                    });
+                }
+            }
+
+            @ParameterizedTest
+            @ValueSource(ints = { 1, 10, 102400 })
+            void testCustomChunkSize(int numBytes) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.range());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes, 10));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    assertHeader(response, "ETag", "range" + numBytes);
+                    assertHeader(response, "Accept-Ranges", "bytes");
+                    assertHeader(response, "Content-Range", "bytes 0-%d/%d".formatted(numBytes - 1, numBytes));
+
+                    assertEntity(response, ContentType.APPLICATION_OCTET_STREAM, expectedContent(numBytes, 0));
+                });
+            }
+
+            // Let's not test that long max durations are used through HTTP calls, instead test the static method separately
+
+            private String expectedContent(int length, int firstBytePosition) {
+                char[] content = new char[length];
+                for (int i = 0, j = firstBytePosition; i < length; i++, j++) {
+                    content[i] = (char) ('A' + j % 26);
+                }
+                return new String(content);
+            }
+        }
+
+        @Nested
+        class StreamBytesTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.streamBytes());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.streamBytes(server.baseUri(), 1));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @ParameterizedTest
+            @ValueSource(ints = { 0, 10, 102400 })
+            void testDefaultOptions(int n) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.streamBytes());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.streamBytes(server.baseUri(), n));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] responseBody = assertBinaryEntity(response, ContentType.APPLICATION_OCTET_STREAM,
+                            entity -> assertTrue(entity.isChunked()));
+
+                    assertEquals(n, responseBody.length);
+                });
+            }
+
+            @Test
+            void testLimit() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.streamBytes());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.streamBytes(server.baseUri(), 102401));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] responseBody = assertBinaryEntity(response, ContentType.APPLICATION_OCTET_STREAM,
+                            entity -> assertTrue(entity.isChunked()));
+                    assertEquals(102400, responseBody.length);
+                });
+            }
+
+            @ParameterizedTest
+            @ValueSource(ints = { 0, 10, 102400 })
+            void testCustomSeed(int n) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.streamBytes());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.streamBytes(server.baseUri(), n, new StreamBytesOptions().withSeed(0)));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] responseBody = assertBinaryEntity(response, ContentType.APPLICATION_OCTET_STREAM,
+                            entity -> assertTrue(entity.isChunked()));
+                    assertEquals(n, responseBody.length);
+                });
+            }
+
+            @ParameterizedTest
+            @ValueSource(ints = { 0, 10, 102400 })
+            void testCustomChunkSize(int n) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.streamBytes());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.streamBytes(server.baseUri(), n, new StreamBytesOptions().withChunkSize(10)));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] responseBody = assertBinaryEntity(response, ContentType.APPLICATION_OCTET_STREAM,
+                            entity -> assertTrue(entity.isChunked()));
+                    assertEquals(n, responseBody.length);
+                });
+            }
+        }
+
+        @Nested
         class StreamTest {
 
             @ParameterizedTest
@@ -1685,7 +2106,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
-                    String responseBody = assertEntity(response, ContentType.APPLICATION_JSON);
+                    String responseBody = assertEntity(response, ContentType.APPLICATION_JSON, entity -> assertTrue(entity.isChunked()));
                     List<String> jsons = Pattern.compile("\n")
                             .splitAsStream(responseBody)
                             .toList();
@@ -1779,5 +2200,31 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                 }
             }
         }
+    }
+
+    @Test
+    void testInterruptedSleep() throws InterruptedException {
+        AtomicBoolean interrupted = new AtomicBoolean();
+
+        long start = System.nanoTime();
+
+        CountDownLatch latch = new CountDownLatch(1);
+
+        Thread thread = new Thread(() -> {
+            latch.countDown();
+            HttpBinEndpoints.sleepNanos(TimeUnit.SECONDS.toNanos(1));
+            interrupted.set(Thread.currentThread().isInterrupted());
+        });
+
+        thread.start();
+        latch.await();
+        thread.interrupt();
+        thread.join();
+
+        long end = System.nanoTime();
+
+        assertTrue(interrupted.get());
+
+        assertThat(end - start, lessThan(TimeUnit.MILLISECONDS.toNanos(1000)));
     }
 }

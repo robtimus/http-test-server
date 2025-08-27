@@ -236,7 +236,7 @@ public abstract sealed class Body permits InMemoryBody, ProvidedBody {
     public static Body fromResource(Class<?> c, String resource, ContentType contentType) throws IOException {
         try (InputStream inputStream = c.getResourceAsStream(resource)) {
             if (inputStream == null) {
-                throw new FileNotFoundException(String.format("Could not find resource '%s' for %s", resource, c));
+                throw new FileNotFoundException("Could not find resource '%s' for %s".formatted(resource, c));
             }
             return fromInputStream(inputStream, contentType);
         }

@@ -54,6 +54,7 @@ import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeMatcher;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import com.github.robtimus.io.function.IOConsumer;
 
 @SuppressWarnings({ "javadoc", "nls" })
 public abstract class HttpTestServerTestBase {
@@ -133,14 +134,30 @@ public abstract class HttpTestServerTestBase {
         return assertEntity(response, expectedContentType.getMimeType());
     }
 
-    @SuppressWarnings("resource")
+    protected static String assertEntity(HttpEntityContainer response, ContentType expectedContentType, IOConsumer<HttpEntity> entityAsserter)
+            throws IOException {
+
+        return assertEntity(response, expectedContentType.getMimeType(), entityAsserter);
+    }
+
     protected static String assertEntity(HttpEntityContainer response, String expectedMimeType) throws IOException {
+        return assertEntity(response, expectedMimeType, entity -> {
+            // // does nothing
+        });
+    }
+
+    @SuppressWarnings("resource")
+    protected static String assertEntity(HttpEntityContainer response, String expectedMimeType, IOConsumer<HttpEntity> entityAsserter)
+            throws IOException {
+
         HttpEntity responseEntity = response.getEntity();
         assertNotNull(responseEntity);
 
         String contentType = responseEntity.getContentType();
         assertNotNull(contentType);
         assertEquals(expectedMimeType, ContentType.parse(contentType).getMimeType());
+
+        entityAsserter.accept(responseEntity);
 
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         try (InputStream inputStream = responseEntity.getContent()) {
@@ -153,14 +170,30 @@ public abstract class HttpTestServerTestBase {
         return assertBinaryEntity(response, expectedContentType.getMimeType());
     }
 
-    @SuppressWarnings("resource")
+    protected static byte[] assertBinaryEntity(HttpEntityContainer response, ContentType expectedContentType, IOConsumer<HttpEntity> entityAsserter)
+            throws IOException {
+
+        return assertBinaryEntity(response, expectedContentType.getMimeType(), entityAsserter);
+    }
+
     protected static byte[] assertBinaryEntity(HttpEntityContainer response, String expectedMimeType) throws IOException {
+        return assertBinaryEntity(response, expectedMimeType, entity -> {
+            // does nothing
+        });
+    }
+
+    @SuppressWarnings("resource")
+    protected static byte[] assertBinaryEntity(HttpEntityContainer response, String expectedMimeType, IOConsumer<HttpEntity> entityAsserter)
+            throws IOException {
+
         HttpEntity responseEntity = response.getEntity();
         assertNotNull(responseEntity);
 
         String contentType = responseEntity.getContentType();
         assertNotNull(contentType);
         assertEquals(expectedMimeType, ContentType.parse(contentType).getMimeType());
+
+        entityAsserter.accept(responseEntity);
 
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         try (InputStream inputStream = responseEntity.getContent()) {

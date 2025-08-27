@@ -21,6 +21,9 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.util.Objects;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 import com.github.robtimus.test.httpserver.Header;
 
 /**
@@ -388,6 +391,106 @@ public final class HttpBinUris {
     }
 
     /**
+     * Returns a URI for {@link HttpBinEndpoints#drip()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#drip()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI drip(URI baseUri) {
+        return addPath(baseUri, "/drip");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#drip()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param options Additional options for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#drip()}.
+     * @throws NullPointerException If the given base URI or options object is {@code null}.
+     */
+    public static URI drip(URI baseUri, DripOptions options) {
+        StringBuilder uri = new StringBuilder()
+                .append(baseUri)
+                .append("/drip");
+
+        char separator = '?';
+        if (options.duration.isPresent()) {
+            uri.append(separator).append("duration=").append(options.duration.getAsDouble());
+            separator = '&';
+        }
+        if (options.numBytes.isPresent()) {
+            uri.append(separator).append("numbytes=").append(options.numBytes.getAsInt());
+            separator = '&';
+        }
+        if (options.code.isPresent()) {
+            uri.append(separator).append("code=").append(options.code.getAsInt());
+            separator = '&';
+        }
+        if (options.delay.isPresent()) {
+            uri.append(separator).append("delay=").append(options.delay.getAsDouble());
+        }
+        return URI.create(uri.toString());
+    }
+
+    /**
+     * Options for {@link HttpBinUris#drip(URI, DripOptions)}.
+     *
+     * @author Rob Spoor
+     */
+    public static final class DripOptions {
+
+        private OptionalDouble duration = OptionalDouble.empty();
+        private OptionalInt numBytes = OptionalInt.empty();
+        private OptionalInt code = OptionalInt.empty();
+        private OptionalDouble delay = OptionalDouble.empty();
+
+        /**
+         * Sets the amount of time in (possibly fractional) seconds over which to drip each byte.
+         *
+         * @param duration The amount of time over which to drip each byte.
+         * @return This object.
+         */
+        public DripOptions withDuration(double duration) {
+            this.duration = OptionalDouble.of(duration);
+            return this;
+        }
+
+        /**
+         * Sets the number of bytes to respond with.
+         *
+         * @param numBytes The number of bytes to respond with.
+         * @return This object.
+         */
+        public DripOptions withNumBytes(int numBytes) {
+            this.numBytes = OptionalInt.of(numBytes);
+            return this;
+        }
+
+        /**
+         * Sets the status code that will be returned.
+         *
+         * @param code The status code that will be returned
+         * @return This object.
+         */
+        public DripOptions withCode(int code) {
+            this.code = OptionalInt.of(code);
+            return this;
+        }
+
+        /**
+         * Sets the amount of time in (possibly fractional) seconds to delay before responding.
+         *
+         * @param delay The amount of time to delay before responding.
+         * @return This object.
+         */
+        public DripOptions withDelay(double delay) {
+            this.delay = OptionalDouble.of(delay);
+            return this;
+        }
+    }
+
+    /**
      * Returns a URI for {@link HttpBinEndpoints#links()}.
      *
      * @param baseUri The base URI for the URI.
@@ -398,6 +501,101 @@ public final class HttpBinUris {
      */
     public static URI links(URI baseUri, int n, int offset) {
         return addPath(baseUri, "/links/" + n + "/" + offset);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#range()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param numBytes The number of bytes to return.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#range()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI range(URI baseUri, int numBytes) {
+        return addPath(baseUri, "/range/" + numBytes);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#range()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param numBytes The number of bytes to return.
+     * @param chunkSize The chunk size.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#range()}.
+     * @throws NullPointerException If the given base URI or options object is {@code null}.
+     */
+    public static URI range(URI baseUri, int numBytes, long chunkSize) {
+        return addPath(baseUri, "/range/" + numBytes + "?chunk_size=" + chunkSize);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#streamBytes()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param n The number of JSON responses to return.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#streamBytes()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI streamBytes(URI baseUri, int n) {
+        return addPath(baseUri, "/stream-bytes/" + n);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#streamBytes()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param n The number of JSON responses to return.
+     * @param options Additional options for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#streamBytes()}.
+     * @throws NullPointerException If the given base URI or options object is {@code null}.
+     */
+    public static URI streamBytes(URI baseUri, int n, StreamBytesOptions options) {
+        StringBuilder uri = new StringBuilder()
+                .append(baseUri)
+                .append("/stream-bytes/").append(n);
+
+        char separator = '?';
+        if (options.seed.isPresent()) {
+            uri.append(separator).append("seed=").append(options.seed.getAsLong());
+            separator = '&';
+        }
+        if (options.chunkSize.isPresent()) {
+            uri.append(separator).append("chunk_size=").append(options.chunkSize.getAsInt());
+        }
+        return URI.create(uri.toString());
+    }
+
+    /**
+     * Options for {@link HttpBinUris#streamBytes(URI, int, StreamBytesOptions)}.
+     *
+     * @author Rob Spoor
+     */
+    public static final class StreamBytesOptions {
+
+        private OptionalLong seed = OptionalLong.empty();
+        private OptionalInt chunkSize = OptionalInt.empty();
+
+        /**
+         * Sets the seed for the random number generator.
+         *
+         * @param seed The seed for the random number generator.
+         * @return This object.
+         */
+        public StreamBytesOptions withSeed(long seed) {
+            this.seed = OptionalLong.of(seed);
+            return this;
+        }
+
+        /**
+         * Sets the chunk size.
+         *
+         * @param chunkSize The chunk size.
+         * @return This object.
+         */
+        public StreamBytesOptions withChunkSize(int chunkSize) {
+            this.chunkSize = OptionalInt.of(chunkSize);
+            return this;
+        }
     }
 
     /**
