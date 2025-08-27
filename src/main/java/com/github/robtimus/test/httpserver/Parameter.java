@@ -25,7 +25,7 @@ import java.util.Optional;
  *
  * @author Rob Spoor
  */
-public final class Parameter {
+public final class Parameter { // NOSONAR, turning this into a record exposes a constructor that takes an Optional
 
     private final String name;
     private final Optional<String> value;

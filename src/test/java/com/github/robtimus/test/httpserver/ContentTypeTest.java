@@ -53,6 +53,8 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
@@ -68,6 +70,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.ArgumentsProvider;
 import org.junit.jupiter.params.provider.ArgumentsSource;
+import org.junit.jupiter.params.provider.EmptySource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.support.ParameterDeclarations;
@@ -128,6 +131,109 @@ class ContentTypeTest {
     @Nested
     class ParseTest {
 
+        @ParameterizedTest
+        @ValueSource(strings = ";")
+        @EmptySource
+        void testNoParameters(String parameterString) {
+            ContentType contentType = ContentType.parse("text/plain" + parameterString);
+            assertEquals("text/plain", contentType.mimeType());
+            assertEquals("text", contentType.type());
+            assertEquals("plain", contentType.subType());
+            assertEquals(Optional.empty(), contentType.charset());
+            assertEquals("text/plain", contentType.toString());
+        }
+
+        @Test
+        void testWithOneParameter() {
+            String s = "application/json; CHARSET=UTF-8";
+
+            ContentType contentType = ContentType.parse(s);
+
+            assertEquals("application/json", contentType.mimeType());
+            assertEquals("application", contentType.type());
+            assertEquals("json", contentType.subType());
+            assertEquals(Optional.of(UTF_8), contentType.charset());
+            assertEquals(Optional.of("UTF-8"), contentType.parameter("charset"));
+            assertEquals(s, contentType.toString());
+        }
+
+        @Test
+        void testWithMultipleParameter() {
+            String s = "application/json; CHARSET=UTF-8; last-modified=0";
+
+            ContentType contentType = ContentType.parse(s);
+
+            assertEquals("application/json", contentType.mimeType());
+            assertEquals("application", contentType.type());
+            assertEquals("json", contentType.subType());
+            assertEquals(Optional.of(UTF_8), contentType.charset());
+            assertEquals(Optional.of("UTF-8"), contentType.parameter("charset"));
+            assertEquals(Optional.of("0"), contentType.parameter("last-modified"));
+            assertEquals(s, contentType.toString());
+        }
+
+        @Test
+        void testWithEmptyValueParameterInMiddle() {
+            String s = "application/json; dummy=; CHARSET=UTF-8";
+
+            ContentType contentType = ContentType.parse(s);
+
+            assertEquals("application/json", contentType.mimeType());
+            assertEquals("application", contentType.type());
+            assertEquals("json", contentType.subType());
+            assertEquals(Optional.of(UTF_8), contentType.charset());
+            assertEquals(Optional.of("UTF-8"), contentType.parameter("charset"));
+            assertEquals(Optional.of(""), contentType.parameter("dummy"));
+            assertEquals(s, contentType.toString());
+        }
+
+        @Test
+        void testWithEmptyValueParameterAtEnd() {
+            String s = "application/json; CHARSET=UTF-8; dummy=";
+
+            ContentType contentType = ContentType.parse(s);
+
+            assertEquals("application/json", contentType.mimeType());
+            assertEquals("application", contentType.type());
+            assertEquals("json", contentType.subType());
+            assertEquals(Optional.of(UTF_8), contentType.charset());
+            assertEquals(Optional.of("UTF-8"), contentType.parameter("charset"));
+            assertEquals(Optional.of(""), contentType.parameter("dummy"));
+            assertEquals(s, contentType.toString());
+        }
+
+        @Test
+        void testWithNoValueParameterInMiddle() {
+            String s = "application/json; dummy; CHARSET=UTF-8";
+
+            ContentType contentType = ContentType.parse(s);
+
+            assertEquals("application/json", contentType.mimeType());
+            assertEquals("application", contentType.type());
+            assertEquals("json", contentType.subType());
+            assertEquals(Optional.of(UTF_8), contentType.charset());
+            assertEquals(Optional.of("UTF-8"), contentType.parameter("charset"));
+            assertEquals(Optional.of(""), contentType.parameter("dummy"));
+            assertNotEquals(s, contentType.toString());
+            assertEquals("application/json; dummy=; CHARSET=UTF-8", contentType.toString());
+        }
+
+        @Test
+        void testWithNoValueParameterAtEnd() {
+            String s = "application/json; CHARSET=UTF-8; dummy";
+
+            ContentType contentType = ContentType.parse(s);
+
+            assertEquals("application/json", contentType.mimeType());
+            assertEquals("application", contentType.type());
+            assertEquals("json", contentType.subType());
+            assertEquals(Optional.of(UTF_8), contentType.charset());
+            assertEquals(Optional.of("UTF-8"), contentType.parameter("charset"));
+            assertEquals(Optional.of(""), contentType.parameter("dummy"));
+            assertNotEquals(s, contentType.toString());
+            assertEquals("application/json; CHARSET=UTF-8; dummy=", contentType.toString());
+        }
+
         @Test
         void testUnsupportedCharset() {
             assertThrows(UnsupportedCharsetException.class, () -> ContentType.parse("text/plain; charset=xxx"));
@@ -136,6 +242,7 @@ class ContentTypeTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = { "text", "text/plain/more" })
         void testInvalidMimeTypeFormat(String mimeType) {
+            assertThrows(IllegalArgumentException.class, () -> ContentType.parse(mimeType));
             assertThrows(IllegalArgumentException.class, () -> ContentType.parse(mimeType + "; charset=UTF-8"));
         }
 
@@ -150,6 +257,40 @@ class ContentTypeTest {
 
     @Nested
     class ParseLenientTest {
+
+        @Test
+        void testWithEscapedAndQuotedParameter() {
+            String s = "application/json; CHARSET=\"UTF-8;\"; last-modified=\\\"\\\\0; quote=\"\\\"\"; slash=\"\\\\\"";
+
+            ContentType contentType = ContentType.parseLenient(s);
+
+            assertEquals("application/json", contentType.mimeType());
+            assertEquals("application", contentType.type());
+            assertEquals("json", contentType.subType());
+            assertEquals(Optional.empty(), contentType.charset());
+            assertEquals(Optional.of("UTF-8;"), contentType.parameter("charset"));
+            assertEquals(Optional.of("\"\\0"), contentType.parameter("last-modified"));
+            assertEquals(Optional.of("\""), contentType.parameter("quote"));
+            assertEquals(Optional.of("\\"), contentType.parameter("slash"));
+            assertNotEquals(s, contentType.toString());
+            assertEquals("application/json; CHARSET=\"UTF-8;\"; last-modified=\"\\\"\\\\0\"; quote=\"\\\"\"; slash=\"\\\\\"", contentType.toString());
+        }
+
+        @Test
+        void testWithOnlyNoParametera() {
+            String s = "application/json; CHARSET; dummy";
+
+            ContentType contentType = ContentType.parseLenient(s);
+
+            assertEquals("application/json", contentType.mimeType());
+            assertEquals("application", contentType.type());
+            assertEquals("json", contentType.subType());
+            assertEquals(Optional.empty(), contentType.charset());
+            assertEquals(Optional.of(""), contentType.parameter("charset"));
+            assertEquals(Optional.of(""), contentType.parameter("dummy"));
+            assertNotEquals(s, contentType.toString());
+            assertEquals("application/json; CHARSET=; dummy=", contentType.toString());
+        }
 
         @Test
         void testUnsupportedCharset() {
@@ -182,7 +323,7 @@ class ContentTypeTest {
             ContentType contentType = BASE_CONTENT_TYPE.withCharset(US_ASCII);
             assertEquals(BASE_CONTENT_TYPE.mimeType(), contentType.mimeType());
             assertEquals(Optional.of(US_ASCII), contentType.charset());
-            assertEquals(Optional.empty(), contentType.parameter("charset"));
+            assertEquals(Optional.of("US-ASCII"), contentType.parameter("charset"));
             assertEquals(Optional.empty(), contentType.parameter("value"));
             assertEquals(Optional.empty(), contentType.parameter("non-existing"));
         }
@@ -202,7 +343,7 @@ class ContentTypeTest {
             ContentType contentType = BASE_CONTENT_TYPE.withCharset("US-ASCII");
             assertEquals(BASE_CONTENT_TYPE.mimeType(), contentType.mimeType());
             assertEquals(Optional.of(US_ASCII), contentType.charset());
-            assertEquals(Optional.empty(), contentType.parameter("charset"));
+            assertEquals(Optional.of("US-ASCII"), contentType.parameter("charset"));
             assertEquals(Optional.empty(), contentType.parameter("value"));
             assertEquals(Optional.empty(), contentType.parameter("non-existing"));
         }
@@ -225,6 +366,12 @@ class ContentTypeTest {
 
     @Nested
     class WithParametersTest {
+
+        @Test
+        void testNoParameters() {
+            ContentType contentType = BASE_CONTENT_TYPE.withParameters();
+            assertSame(BASE_CONTENT_TYPE, contentType);
+        }
 
         @Test
         void testNonNullParameters() {
@@ -256,6 +403,17 @@ class ContentTypeTest {
             assertEquals(Optional.of(US_ASCII), contentType.charset());
             assertEquals(Optional.of("US-ASCII"), contentType.parameter("charset"));
             assertEquals(Optional.of("1"), contentType.parameter("value"));
+            assertEquals(Optional.empty(), contentType.parameter("non-existing"));
+        }
+
+        @Test
+        void testNullValueParameters() {
+            ContentType contentType = BASE_CONTENT_TYPE.withParameters(new Parameter("param", null));
+            assertEquals(BASE_CONTENT_TYPE.mimeType(), contentType.mimeType());
+            assertEquals(BASE_CONTENT_TYPE.charset(), contentType.charset());
+            assertEquals(BASE_CONTENT_TYPE.parameter("charset"), contentType.parameter("charset"));
+            assertEquals(BASE_CONTENT_TYPE.parameter("value"), contentType.parameter("value"));
+            assertEquals(Optional.of(""), contentType.parameter("param"));
             assertEquals(Optional.empty(), contentType.parameter("non-existing"));
         }
 
