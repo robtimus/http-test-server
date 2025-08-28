@@ -26,7 +26,6 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.json.JSONException;
 import org.json.JSONObject;
-import com.github.robtimus.test.httpserver.Body;
 import com.github.robtimus.test.httpserver.ContentType;
 import com.github.robtimus.test.httpserver.Parameters;
 import com.github.robtimus.test.httpserver.Request;
@@ -127,13 +126,13 @@ enum RequestField {
     }
 
     private static void process(JSONObject responseJson, Request request, Set<RequestField> dataFields) throws IOException {
-        Body body = request.body().orElse(null);
+        Request.Body body = request.body().orElse(null);
         if (body != null) {
             process(responseJson, body, dataFields);
         }
     }
 
-    private static void process(JSONObject responseJson, Body body, Set<RequestField> dataFields) throws IOException {
+    private static void process(JSONObject responseJson, Request.Body body, Set<RequestField> dataFields) throws IOException {
         ContentType contentType = body.contentType().orElse(null);
         if (contentType != null) {
             if (contentType.matches(ContentType.MULTIPART_FORM_DATA)) {
@@ -167,7 +166,7 @@ enum RequestField {
         }
     }
 
-    private static void setData(JSONObject responseJson, Body body, ContentType contentType) throws IOException {
+    private static void setData(JSONObject responseJson, Request.Body body, ContentType contentType) throws IOException {
         String data = body.contentString();
         if (data.codePoints().anyMatch(c -> Character.isISOControl(c) && c != '\t' && c != '\r' && c != '\n')) {
             String mimeType = contentType != null ? contentType.mimeType() : "application/octet-stream";

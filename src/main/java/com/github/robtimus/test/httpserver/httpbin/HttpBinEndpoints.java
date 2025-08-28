@@ -52,9 +52,9 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.GZIPOutputStream;
+import org.eclipse.jetty.http.HttpHeaderValue;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import com.github.robtimus.test.httpserver.Body;
 import com.github.robtimus.test.httpserver.ContentType;
 import com.github.robtimus.test.httpserver.Endpoint;
 import com.github.robtimus.test.httpserver.Headers;
@@ -162,7 +162,7 @@ public final class HttpBinEndpoints {
                         .put("authenticated", true)
                         .put("token", token));
             } else {
-                response.statusCode(StatusCode.UNAUTHORIZED);
+                response.setStatusCode(StatusCode.UNAUTHORIZED);
                 response.addHeader("WWW-Authenticate", "Bearer");
             }
         });
@@ -188,7 +188,7 @@ public final class HttpBinEndpoints {
                         .put("authenticated", true)
                         .put("user", user));
             } else {
-                response.statusCode(failureStatusCode);
+                response.setStatusCode(failureStatusCode);
             }
         };
     }
@@ -220,13 +220,13 @@ public final class HttpBinEndpoints {
         return createEndpoint("/status/(?<code>[1-5][0-9]{2})", ALL_METHODS, (request, response) -> {
             int statusCode = Integer.parseInt(request.pathMatchResult().group("code"));
 
-            response.statusCode(statusCode);
+            response.setStatusCode(statusCode);
             switch (statusCode) {
                 case 301, 302, 303, 305, 307 -> response.addHeader("Location", "/redirect/1");
                 case 401 -> response.addHeader("WWW-Authenticate", "Basic realm=\"Fake Realm\"");
                 case 402 -> {
                     // httpbin.org is bit more crude here
-                    response.body(Body.fromString("Screw you, pay me!", ContentType.TEXT_PLAIN));
+                    response.setBody(Response.Body.fromString("Screw you, pay me!", ContentType.TEXT_PLAIN));
                     response.addHeader("x-more-info", "http://vimeo.com/22053820");
                 }
                 case 406 -> respondJson(response, statusCode, new JSONObject()
@@ -240,7 +240,7 @@ public final class HttpBinEndpoints {
                 case 407 -> response.addHeader("Proxy-Authenticate", "Basic realm=\"Fake Realm\"");
                 case 418 -> {
                     response.addHeader("x-more-info", "http://tools.ietf.org/html/rfc2324");
-                    response.body(Body.fromResource(HttpBinEndpoints.class, "teapot.txt", ContentType.TEXT_PLAIN));
+                    response.setBody(Response.Body.fromResource(HttpBinEndpoints.class, "teapot.txt", ContentType.TEXT_PLAIN));
                 }
                 default -> {
                     // Just the status code is enough
@@ -302,7 +302,7 @@ public final class HttpBinEndpoints {
                     .isPresent();
 
             if (isConditional) {
-                response.statusCode(StatusCode.NOT_MODIFIED);
+                response.setStatusCode(StatusCode.NOT_MODIFIED);
             } else {
                 response.addHeader("Last-Modified", ZonedDateTime.now());
                 response.addHeader("ETag", UUID.randomUUID().toString().replace("-", ""));
@@ -340,12 +340,12 @@ public final class HttpBinEndpoints {
 
             if (!ifNoneMatch.isEmpty()) {
                 if (ifNoneMatch.contains(eTag) || ifNoneMatch.contains("*")) {
-                    response.statusCode(StatusCode.NOT_MODIFIED);
+                    response.setStatusCode(StatusCode.NOT_MODIFIED);
                     response.addHeader("ETag", eTag);
                     return;
                 }
             } else if (!ifMatch.isEmpty() && !ifMatch.contains(eTag) && !ifMatch.contains("*")) {
-                response.statusCode(StatusCode.PRECONDITION_FAILED);
+                response.setStatusCode(StatusCode.PRECONDITION_FAILED);
                 return;
             }
 
@@ -377,18 +377,18 @@ public final class HttpBinEndpoints {
 
             ContentType contentType = ContentType.APPLICATION_JSON;
             responseJson.put("Content-Type", contentType.toString());
-            Body body = Body.fromString(responseJson.toString(2), contentType);
+            Response.Body body = Response.Body.fromString(responseJson.toString(2), contentType).build();
 
             while (true) {
                 OptionalLong originalContentLength = body.contentLength();
                 responseJson.put("Content-Length", originalContentLength.orElseThrow());
-                body = Body.fromString(responseJson.toString(2), contentType);
+                body = Response.Body.fromString(responseJson.toString(2), contentType).build();
                 if (body.contentLength().equals(originalContentLength)) {
                     break;
                 }
             }
 
-            response.body(body);
+            response.setBody(body);
         });
     }
 
@@ -421,8 +421,8 @@ public final class HttpBinEndpoints {
             try (OutputStream deflaterOutputStream = new DeflaterOutputStream(outputStream)) {
                 deflaterOutputStream.write(responseJson.toString(2).getBytes(UTF_8));
             }
-            response.statusCode(200);
-            response.body(Body.fromBytes(outputStream.toByteArray(), ContentType.APPLICATION_JSON).withContentEncoding("deflate"));
+            response.setStatusCode(200);
+            response.setBody(Response.Body.fromBytes(outputStream.toByteArray(), ContentType.APPLICATION_JSON).withContentEncoding("deflate"));
         });
     }
 
@@ -433,8 +433,8 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint deny() {
         return createEndpoint("/deny", "GET", (request, response) -> {
-            response.statusCode(200);
-            response.body(Body.fromResource(HttpBinEndpoints.class, "deny.txt", ContentType.TEXT_PLAIN));
+            response.setStatusCode(200);
+            response.setBody(Response.Body.fromResource(HttpBinEndpoints.class, "deny.txt", ContentType.TEXT_PLAIN));
         });
     }
 
@@ -452,8 +452,8 @@ public final class HttpBinEndpoints {
             try (OutputStream gzipOutputStream = new GZIPOutputStream(outputStream)) {
                 gzipOutputStream.write(responseJson.toString(2).getBytes(UTF_8));
             }
-            response.statusCode(200);
-            response.body(Body.fromBytes(outputStream.toByteArray(), ContentType.APPLICATION_JSON).withContentEncoding("gzip"));
+            response.setStatusCode(200);
+            response.setBody(Response.Body.fromBytes(outputStream.toByteArray(), ContentType.APPLICATION_JSON).withContentEncoding("gzip"));
         });
     }
 
@@ -464,8 +464,8 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint utf8Encoding() {
         return createEndpoint("/encoding/utf8", "GET", (request, response) -> {
-            response.statusCode(200);
-            response.body(Body.fromResource(HttpBinEndpoints.class, "UTF-8-demo.txt", ContentType.TEXT_HTML));
+            response.setStatusCode(200);
+            response.setBody(Response.Body.fromResource(HttpBinEndpoints.class, "UTF-8-demo.txt", ContentType.TEXT_HTML));
         });
     }
 
@@ -476,8 +476,8 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint html() {
         return createEndpoint("/html", "GET", (request, response) -> {
-            response.statusCode(200);
-            response.body(Body.fromResource(HttpBinEndpoints.class, "moby.html", ContentType.TEXT_HTML));
+            response.setStatusCode(200);
+            response.setBody(Response.Body.fromResource(HttpBinEndpoints.class, "moby.html", ContentType.TEXT_HTML));
         });
     }
 
@@ -511,8 +511,8 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint robotsTxt() {
         return createEndpoint("/robots.txt", "GET", (request, response) -> {
-            response.statusCode(200);
-            response.body(Body.fromResource(HttpBinEndpoints.class, "robots.txt", ContentType.TEXT_PLAIN));
+            response.setStatusCode(200);
+            response.setBody(Response.Body.fromResource(HttpBinEndpoints.class, "robots.txt", ContentType.TEXT_PLAIN));
         });
     }
 
@@ -523,8 +523,8 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint xml() {
         return createEndpoint("/xml", "GET", (request, response) -> {
-            response.statusCode(200);
-            response.body(Body.fromResource(HttpBinEndpoints.class, "sample.xml", ContentType.APPLICATION_XML));
+            response.setStatusCode(200);
+            response.setBody(Response.Body.fromResource(HttpBinEndpoints.class, "sample.xml", ContentType.APPLICATION_XML));
         });
     }
 
@@ -548,11 +548,11 @@ public final class HttpBinEndpoints {
 
             try {
                 byte[] decoded = Base64.getUrlDecoder().decode(value);
-                response.statusCode(200);
-                response.body(Body.fromBytes(decoded, ContentType.APPLICATION_OCTET_STREAM));
+                response.setStatusCode(200);
+                response.setBody(Response.Body.fromBytes(decoded, ContentType.APPLICATION_OCTET_STREAM));
             } catch (@SuppressWarnings("unused") IllegalArgumentException e) {
-                response.statusCode(400);
-                response.body(Body.fromString("Incorrect Base64 data try: SFRUUEJJTiBpcyBhd2Vzb21l", ContentType.TEXT_PLAIN));
+                response.setStatusCode(400);
+                response.setBody(Response.Body.fromString("Incorrect Base64 data try: SFRUUEJJTiBpcyBhd2Vzb21l", ContentType.TEXT_PLAIN));
             }
         });
     }
@@ -575,8 +575,8 @@ public final class HttpBinEndpoints {
             byte[] bytes = new byte[n];
             random.nextBytes(bytes);
 
-            response.statusCode(200);
-            response.body(Body.fromBytes(bytes, ContentType.APPLICATION_OCTET_STREAM));
+            response.setStatusCode(200);
+            response.setBody(Response.Body.fromBytes(bytes, ContentType.APPLICATION_OCTET_STREAM));
         });
     }
 
@@ -629,8 +629,8 @@ public final class HttpBinEndpoints {
                     .orElse(200);
 
             if (numBytes <= 0) {
-                response.statusCode(StatusCode.BAD_REQUEST);
-                response.body(Body.fromString("number of bytes must be positive", ContentType.TEXT_PLAIN));
+                response.setStatusCode(StatusCode.BAD_REQUEST);
+                response.setBody(Response.Body.fromString("number of bytes must be positive", ContentType.TEXT_PLAIN));
                 return;
             }
 
@@ -641,8 +641,8 @@ public final class HttpBinEndpoints {
 
             long pause = (long) ((double) durationInNanos / numBytes);
 
-            response.statusCode(code);
-            response.body(Body.providedBy(outputStream -> {
+            response.setStatusCode(code);
+            response.setBody(Response.Body.providedBy(outputStream -> {
                 outputStream.write('*');
                 outputStream.flush();
                 for (int i = 1; i < numBytes; i++) {
@@ -675,8 +675,8 @@ public final class HttpBinEndpoints {
             }
             html.add("</body></html>");
 
-            response.statusCode(200);
-            response.body(Body.fromString(String.join("", html), ContentType.TEXT_HTML));
+            response.setStatusCode(200);
+            response.setBody(Response.Body.fromString(String.join("", html), ContentType.TEXT_HTML));
         });
     }
 
@@ -694,8 +694,8 @@ public final class HttpBinEndpoints {
             response.addHeader("Accept-Ranges", "bytes");
 
             if (numBytesAsLong <= 0 || numBytesAsLong > 100 * 1024) {
-                response.statusCode(404);
-                response.body(Body.fromString("number of bytes must be in the range (0, 102400]", ContentType.TEXT_PLAIN));
+                response.setStatusCode(404);
+                response.setBody(Response.Body.fromString("number of bytes must be in the range (0, 102400]", ContentType.TEXT_PLAIN));
                 return;
             }
 
@@ -716,21 +716,21 @@ public final class HttpBinEndpoints {
                     || firstBytePosition >= numBytes
                     || lastBytePosition >= numBytes) {
 
-                response.statusCode(StatusCode.RANGE_NOT_SATISFIABLE);
+                response.setStatusCode(StatusCode.RANGE_NOT_SATISFIABLE);
                 response.addHeader("Content-Range", "bytes */" + numBytes);
                 return;
             }
 
             if (firstBytePosition == 0 && lastBytePosition == numBytes - 1) {
-                response.statusCode(StatusCode.OK);
+                response.setStatusCode(StatusCode.OK);
             } else {
-                response.statusCode(StatusCode.PARTIAL_CONTENT);
+                response.setStatusCode(StatusCode.PARTIAL_CONTENT);
             }
             response.addHeader("Content-Range", "bytes %d-%d/%d".formatted(firstBytePosition, lastBytePosition, numBytes));
 
-            Body.ContentProvider contentProvider = outputStream ->
+            Response.Body.ContentProvider contentProvider = outputStream ->
                     writeChunks(outputStream, firstBytePosition, lastBytePosition, rangeLength, chunkSize);
-            response.body(Body.providedBy(contentProvider, ContentType.APPLICATION_OCTET_STREAM)
+            response.setBody(Response.Body.providedBy(contentProvider, ContentType.APPLICATION_OCTET_STREAM)
                     .withContentLength(rangeLength));
         });
     }
@@ -819,8 +819,8 @@ public final class HttpBinEndpoints {
                     .map(Integer::valueOf)
                     .orElse(10 * 1024));
 
-            response.statusCode(200);
-            response.body(Body.providedBy(outputStream -> {
+            response.setStatusCode(200);
+            response.setBody(Response.Body.providedBy(outputStream -> {
                 byte[] chunk = new byte[Math.min(chunkSize, n)];
                 for (int offset = 0; offset < n; offset += chunkSize) {
                     random.nextBytes(chunk);
@@ -842,15 +842,15 @@ public final class HttpBinEndpoints {
             int n = Math.min(Integer.parseInt(request.pathMatchResult().group("n")), 100);
 
             JSONObject json = RequestField.toJson(request, EnumSet.of(URL, ARGS, HEADERS, ORIGIN));
-            response.statusCode(200);
-            response.body(Body.providedBy(outputStream -> {
+            response.setStatusCode(200);
+            response.setBody(Response.Body.providedBy(outputStream -> {
                 for (int i = 0; i < n; i++) {
                     json.put("id", i);
                     String jsonString = json.toString(0) + "\n";
                     outputStream.write(jsonString.getBytes(StandardCharsets.UTF_8));
                     outputStream.flush();
                 }
-            }, ContentType.APPLICATION_JSON).chunked(true));
+            }, ContentType.APPLICATION_JSON).withContentEncoding(HttpHeaderValue.CHUNKED.asString()));
         });
     }
 
@@ -884,8 +884,8 @@ public final class HttpBinEndpoints {
     }
 
     private static void respondJson(Response response, int statusCode, JSONObject responseObject) {
-        response.statusCode(statusCode)
-                .body(Body.fromString(responseObject.toString(2), ContentType.APPLICATION_JSON));
+        response.setStatusCode(statusCode);
+        response.setBody(Response.Body.fromString(responseObject.toString(2), ContentType.APPLICATION_JSON));
     }
 
     private static void respondJson(Request request, Response response, RequestField... fields) throws IOException {

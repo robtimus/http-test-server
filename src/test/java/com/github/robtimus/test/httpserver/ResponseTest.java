@@ -17,16 +17,37 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static com.github.robtimus.junit.support.OptionalAssertions.assertIsPresent;
+import static java.nio.charset.StandardCharsets.US_ASCII;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import java.io.ByteArrayOutputStream;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.nio.charset.Charset;
+import java.security.SecureRandom;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
+import org.apache.hc.core5.http.message.BasicHttpResponse;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ArgumentsSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import com.github.robtimus.junit.support.extension.testresource.EOL;
+import com.github.robtimus.junit.support.extension.testresource.TestResource;
+import com.github.robtimus.test.httpserver.Response.Body.ContentProvider;
+import com.github.robtimus.test.httpserver.StatusCodeTest.SupportedStatusCodeProvider;
 
 @SuppressWarnings("nls")
 class ResponseTest {
@@ -93,17 +114,450 @@ class ResponseTest {
         }
     }
 
+    @Nested
+    class BodyTest {
+
+        @Nested
+        class FromStringTest {
+
+            private @TestResource("lorum.txt") @EOL(EOL.LF) String content;
+
+            @Test
+            void testNullContent() {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                assertThrows(NullPointerException.class, () -> Response.Body.fromString(null, contentType));
+            }
+
+            @Test
+            void testNullContentType() {
+                assertThrows(NullPointerException.class, () -> Response.Body.fromString(content, null));
+            }
+
+            @Test
+            void testContentTypeWithCharset() throws IOException {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+                Charset charset = contentType.charset().orElseThrow();
+
+                Response.Body body = Response.Body.fromString(content, contentType).build();
+
+                assertEqualContent(content, charset, body);
+                assertEquals(Optional.of(contentType), body.contentType());
+                assertEquals(OptionalLong.of(content.getBytes(charset).length), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.empty(), body.transferEncoding());
+
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                body.writeTo(os);
+                assertEquals(content, os.toString(charset));
+            }
+
+            @Test
+            void testContentTypeWithoutCharset() throws IOException {
+                ContentType contentType = ContentType.TEXT_PLAIN.withCharset((Charset) null);
+                assertEquals(Optional.empty(), contentType.charset());
+
+                Response.Body body = Response.Body.fromString(content, contentType).build();
+
+                assertEqualContent(content, UTF_8, body);
+                assertEquals(Optional.of(contentType), body.contentType());
+                assertEquals(OptionalLong.of(content.getBytes(UTF_8).length), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.empty(), body.transferEncoding());
+
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                body.writeTo(os);
+                assertEquals(content, os.toString(UTF_8));
+            }
+
+            @Test
+            void testEmptyContent() throws IOException {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                Response.Body body = Response.Body.fromString("", contentType).build();
+
+                assertEqualContent(new byte[0], body);
+                assertEquals(Optional.of(contentType), body.contentType());
+                assertEquals(OptionalLong.of(0), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.empty(), body.transferEncoding());
+
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                body.writeTo(os);
+                assertEquals("", os.toString(UTF_8));
+            }
+        }
+
+        @Nested
+        class FromBytesTest {
+
+            @Test
+            void testNullContent() {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                assertThrows(NullPointerException.class, () -> Response.Body.fromBytes(null, contentType));
+            }
+
+            @Test
+            void testNullContentType() {
+                assertThrows(NullPointerException.class, () -> Response.Body.fromBytes(new byte[100], null));
+            }
+
+            @Test
+            void testNonEmptyContent(@TestResource("lorum.txt") byte[] content, @TestResource("lorum.txt") byte[] expected) throws IOException {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                Response.Body body = Response.Body.fromBytes(content, contentType).build();
+
+                Arrays.fill(content, (byte) 0);
+
+                assertEqualContent(expected, body);
+                assertEquals(Optional.of(contentType), body.contentType());
+                assertEquals(OptionalLong.of(content.length), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.empty(), body.transferEncoding());
+
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                body.writeTo(os);
+                assertArrayEquals(expected, os.toByteArray());
+            }
+
+            @Test
+            void testEmptyContent() throws IOException {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                Response.Body body = Response.Body.fromBytes(new byte[0], contentType).build();
+
+                assertEqualContent(new byte[0], body);
+                assertEquals(Optional.of(contentType), body.contentType());
+                assertEquals(OptionalLong.of(0), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.empty(), body.transferEncoding());
+
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                body.writeTo(os);
+                assertArrayEquals(new byte[0], os.toByteArray());
+            }
+        }
+
+        @Nested
+        class FromResourceTest {
+
+            @Test
+            void testNullClass() {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                assertThrows(NullPointerException.class, () -> Response.Body.fromResource(null, "lorum.txt", contentType));
+            }
+
+            @Test
+            void testNullResource() {
+                Class<?> c = getClass();
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                assertThrows(NullPointerException.class, () -> Response.Body.fromResource(c, null, contentType));
+            }
+
+            @Test
+            void testNullContentType() {
+                Class<?> c = getClass();
+
+                assertThrows(NullPointerException.class, () -> Response.Body.fromResource(c, "lorum.txt", null));
+            }
+
+            @Test
+            void testNonExistingResource() {
+                Class<?> c = getClass();
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                assertThrows(FileNotFoundException.class, () -> Response.Body.fromResource(c, "non-existing", contentType));
+            }
+
+            @Test
+            void testNonEmptyContent(@TestResource("lorum.txt") byte[] expected) throws IOException {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                Response.Body body = Response.Body.fromResource(getClass(), "lorum.txt", contentType).build();
+
+                assertEqualContent(expected, body);
+                assertEquals(Optional.of(contentType), body.contentType());
+                assertEquals(OptionalLong.of(expected.length), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.empty(), body.transferEncoding());
+
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                body.writeTo(os);
+                assertArrayEquals(expected, os.toByteArray());
+            }
+        }
+
+        @Nested
+        class ProvidedByTest {
+
+            @Test
+            void testNullContentProvider() {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                assertThrows(NullPointerException.class, () -> Response.Body.providedBy(null, contentType));
+            }
+
+            @Test
+            void testNullContentType() {
+                ContentProvider contentProvider = outputStream -> outputStream.write(0);
+
+                assertThrows(NullPointerException.class, () -> Response.Body.providedBy(contentProvider, null));
+            }
+
+            @Test
+            void testNonEmptyContent() throws IOException {
+                byte[] data = new byte[100];
+                new SecureRandom().nextBytes(data);
+
+                ContentType contentType = ContentType.APPLICATION_OCTET_STREAM;
+
+                Response.Body body = Response.Body.providedBy(outputStream -> outputStream.write(data), contentType).build();
+
+                assertEqualContent(data, body);
+                assertEquals(Optional.of(contentType), body.contentType());
+                assertEquals(OptionalLong.empty(), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.empty(), body.transferEncoding());
+
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                body.writeTo(os);
+                assertArrayEquals(data, os.toByteArray());
+            }
+
+            @Test
+            void testEmptyContent() throws IOException {
+                byte[] data = new byte[0];
+
+                ContentType contentType = ContentType.APPLICATION_OCTET_STREAM;
+
+                Response.Body body = Response.Body.providedBy(outputStream -> outputStream.write(data), contentType).build();
+
+                assertEqualContent(data, body);
+                assertEquals(Optional.of(contentType), body.contentType());
+                assertEquals(OptionalLong.empty(), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.empty(), body.transferEncoding());
+
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                body.writeTo(os);
+                assertArrayEquals(data, os.toByteArray());
+            }
+        }
+
+        @Nested
+        class ForStatusCodeTest {
+
+            @ParameterizedTest
+            @ArgumentsSource(SupportedStatusCodeProvider.class)
+            void testSupportedStatusCode(int statusCode) throws IOException {
+                Response.Body body = assertIsPresent(Response.Body.forStatusCode(statusCode));
+
+                String expected = new BasicHttpResponse(statusCode).getReasonPhrase();
+                expected = StatusCodeTest.REASON_PHRASE_MAPPING.getOrDefault(expected, expected);
+
+                assertEqualContent(expected, US_ASCII, body);
+                assertEquals(Optional.of(ContentType.TEXT_PLAIN), body.contentType());
+                assertEquals(OptionalLong.of(expected.length()), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.empty(), body.transferEncoding());
+
+                ByteArrayOutputStream os = new ByteArrayOutputStream();
+                body.writeTo(os);
+                assertEquals(expected, os.toString(US_ASCII));
+            }
+
+            @ParameterizedTest
+            @ValueSource(ints = { 0, 99, 199, 299, 399, 499, 599, 600 })
+            void testUnsupportedStatusCode(int statusCode) {
+                assertEquals(Optional.empty(), Response.Body.forStatusCode(statusCode));
+            }
+        }
+
+        @Nested
+        class BuilderTest {
+
+            @Nested
+            class WithContentLengthTest {
+
+                private @TestResource("lorum.txt") byte[] content;
+
+                @Test
+                void testNegativeContentLength() {
+                    ContentType contentType = ContentType.TEXT_PLAIN;
+
+                    Response.Body.Builder builder = Response.Body.fromBytes(content, contentType);
+
+                    assertThrows(IllegalArgumentException.class, () -> builder.withContentLength(-1));
+                }
+
+                @ParameterizedTest(name = "contentLength = {0}")
+                @ValueSource(longs = { 0, 1, 200, Long.MAX_VALUE })
+                void testNonNegativeContentLength(long contentLength) throws IOException {
+                    ContentType contentType = ContentType.TEXT_PLAIN;
+
+                    Response.Body body = Response.Body.fromBytes(content, contentType)
+                            .withContentLength(contentLength)
+                            .build();
+
+                    assertEqualContent(content, body);
+                    assertEquals(Optional.of(contentType), body.contentType());
+                    assertEquals(OptionalLong.of(contentLength), body.contentLength());
+                    assertEquals(Optional.empty(), body.contentEncoding());
+                    assertEquals(Optional.empty(), body.transferEncoding());
+                }
+            }
+
+            @Test
+            void testWithoutContentLength(@TestResource("lorum.txt") byte[] content) throws IOException {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                Response.Body body = Response.Body.fromBytes(content, contentType)
+                        .withoutContentLength()
+                        .build();
+
+                assertEqualContent(content, body);
+                assertEquals(Optional.of(contentType), body.contentType());
+                assertEquals(OptionalLong.empty(), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.empty(), body.transferEncoding());
+            }
+
+            @Nested
+            class WithContentEncodingTest {
+
+                private @TestResource("lorum.txt") byte[] content;
+
+                @Test
+                void testNullContentEncoding() {
+                    ContentType contentType = ContentType.TEXT_PLAIN;
+
+                    Response.Body.Builder builder = Response.Body.fromBytes(content, contentType);
+
+                    assertThrows(NullPointerException.class, () -> builder.withContentEncoding(null));
+                }
+
+                @Test
+                void testNonNullContentEncoding() throws IOException {
+                    ContentType contentType = ContentType.TEXT_PLAIN;
+
+                    Response.Body body = Response.Body.fromBytes(content, contentType)
+                            .withContentEncoding("gzip")
+                            .build();
+
+                    assertEqualContent(content, body);
+                    assertEquals(Optional.of(contentType), body.contentType());
+                    assertEquals(OptionalLong.of(content.length), body.contentLength());
+                    assertEquals(Optional.of("gzip"), body.contentEncoding());
+                    assertEquals(Optional.empty(), body.transferEncoding());
+                }
+            }
+
+            @Test
+            void testWithoutContentEncoding(@TestResource("lorum.txt") byte[] content) throws IOException {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                Response.Body body = Response.Body.fromBytes(content, contentType)
+                        .withContentEncoding("gzip")
+                        .withoutContentEncoding()
+                        .build();
+
+                assertEqualContent(content, body);
+                assertEquals(Optional.of(contentType), body.contentType());
+                assertEquals(OptionalLong.of(content.length), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.empty(), body.transferEncoding());
+            }
+
+            @Nested
+            class WithTransferEncodingTest {
+
+                private @TestResource("lorum.txt") byte[] content;
+
+                @Test
+                void testNullTransferEncoding() {
+                    ContentType contentType = ContentType.TEXT_PLAIN;
+
+                    Response.Body.Builder builder = Response.Body.fromBytes(content, contentType);
+
+                    assertThrows(NullPointerException.class, () -> builder.withTransferEncoding(null));
+                }
+
+                @Test
+                void testNonNullTransferEncoding() throws IOException {
+                    ContentType contentType = ContentType.TEXT_PLAIN;
+
+                    Response.Body body = Response.Body.fromBytes(content, contentType)
+                            .withTransferEncoding("gzip")
+                            .build();
+
+                    assertEqualContent(content, body);
+                    assertEquals(Optional.of(contentType), body.contentType());
+                    assertEquals(OptionalLong.of(content.length), body.contentLength());
+                    assertEquals(Optional.empty(), body.contentEncoding());
+                    assertEquals(Optional.of("gzip"), body.transferEncoding());
+                }
+            }
+
+            @Test
+            void testWithoutTransferEncoding(@TestResource("lorum.txt") byte[] content) throws IOException {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                Response.Body body = Response.Body.fromBytes(content, contentType)
+                        .withTransferEncoding("gzip")
+                        .withoutTransferEncoding()
+                        .build();
+
+                assertEqualContent(content, body);
+                assertEquals(Optional.of(contentType), body.contentType());
+                assertEquals(OptionalLong.of(content.length), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.empty(), body.transferEncoding());
+            }
+
+            @Test
+            void testChunked(@TestResource("lorum.txt") byte[] content) throws IOException {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                Response.Body body = Response.Body.fromBytes(content, contentType)
+                        .chunked()
+                        .build();
+
+                assertEqualContent(content, body);
+                assertEquals(Optional.of(contentType), body.contentType());
+                assertEquals(OptionalLong.of(content.length), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.of("chunked"), body.transferEncoding());
+            }
+        }
+
+        private void assertEqualContent(String expected, Charset charset, Response.Body body) throws IOException {
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            body.writeTo(outputStream);
+            assertEquals(expected, outputStream.toString(charset));
+        }
+
+        private void assertEqualContent(byte[] expected, Response.Body body) throws IOException {
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            body.writeTo(outputStream);
+            assertArrayEquals(expected, outputStream.toByteArray());
+        }
+    }
+
     private static final class TestResponse implements Response {
 
         private final Map<String, List<String>> headers = new HashMap<>();
 
         @Override
-        public int statusCode() {
+        public Response setStatusCode(int statusCode) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public Response statusCode(int statusCode) {
+        public int statusCode() {
             throw new UnsupportedOperationException();
         }
 
@@ -141,12 +595,12 @@ class ResponseTest {
         }
 
         @Override
-        public Optional<Body> body() {
+        public Response setBody(Body body) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public Response body(Body body) {
+        public Optional<Body> body() {
             throw new UnsupportedOperationException();
         }
     }

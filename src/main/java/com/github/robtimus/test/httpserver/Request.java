@@ -17,9 +17,15 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
+import java.nio.charset.Charset;
+import java.util.Base64;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 
 /**
  * A representation of an HTTP request.
@@ -105,4 +111,122 @@ public interface Request {
      * @return An {@link Optional} describing the the remote address, or {@link Optional#empty()} if no remote address is present.
      */
     Optional<String> remoteAddress();
+
+    /**
+     * A representation of a request body.
+     *
+     * @author Rob Spoor
+     */
+    sealed interface Body permits InMemoryBody {
+
+        /**
+         * Returns the content.
+         *
+         * @return An input stream containing the content.
+         * @throws IOException If an I/O error occurs.
+         */
+        InputStream content() throws IOException;
+
+        /**
+         * Returns the content as base64.
+         *
+         * @param encoder The base64 encoder to use.
+         * @return The content as base64.
+         * @throws NullPointerException If the given base64 encoder is {@code null}.
+         * @throws IOException If an I/O error occurs.
+         */
+        String content(Base64.Encoder encoder) throws IOException;
+
+        /**
+         * Converts the content and returns the result.
+         *
+         * @implSpec This method calls {@link #content()}, then provides its result to the given {@link ContentConverter}.
+         * @param <R> The type of the conversion result.
+         * @param <X> The type of exception that can be thrown.
+         * @param converter The {@link ContentConverter} to use for converting the content.
+         * @return The converted content.
+         * @throws NullPointerException If the given {@link ContentConverter} is {@code null}.
+         * @throws IOException If an I/O error occurs.
+         * @throws X If the content could not be converted.
+         */
+        default <R, X extends Exception> R content(ContentConverter<? extends R, X> converter) throws IOException, X {
+            try (InputStream content = content()) {
+                return converter.convert(content);
+            }
+        }
+
+        /**
+         * Returns the content as a string. It will use the content type's charset if available, otherwise UTF-8.
+         *
+         * @implSpec This method extracts the charset from the {@linkplain #contentType() content type}, defaulting to UTF-8,
+         *           then calls {@link #contentString(Charset)}.
+         * @return The content as a string.
+         * @throws IOException If an I/O error occurs.
+         */
+        default String contentString() throws IOException {
+            Charset charset = contentType()
+                    .flatMap(ContentType::charset)
+                    .orElse(UTF_8);
+            return contentString(charset);
+        }
+
+        /**
+         * Returns the content as a string.
+         *
+         * @param charset The charset to use.
+         * @return The content as a string.
+         * @throws NullPointerException If the given charset is {@code null}.
+         * @throws IOException If an I/O error occurs.
+         */
+        String contentString(Charset charset) throws IOException;
+
+        /**
+         * Returns the content type.
+         *
+         * @return An {@link Optional} describing the content type, or {@link Optional#empty()} if no content type is available.
+         */
+        Optional<ContentType> contentType();
+
+        /**
+         * Returns the content length.
+         *
+         * @return An {@link OptionalLong} describing the content length, or {@link OptionalLong#empty()} if no content length is available.
+         */
+        OptionalLong contentLength();
+
+        /**
+         * Returns the content encoding.
+         *
+         * @return An {@link Optional} describing the content encoding, or {@link Optional#empty()} if no content encoding is available.
+         */
+        Optional<String> contentEncoding();
+
+        /**
+         * Returns the transfer encoding.
+         *
+         * @return An {@link Optional} describing the transfer encoding, or {@link Optional#empty()} if no transfer encoding is available.
+         */
+        Optional<String> transferEncoding();
+
+        /**
+         * A converter for the content of a request body.
+         *
+         * @author Rob Spoor
+         * @param <R> The type of the conversion result.
+         * @param <X> The type of exception that can be thrown.
+         */
+        @FunctionalInterface
+        interface ContentConverter<R, X extends Exception> {
+
+            /**
+             * Converts the content of the given {@link InputStream}.
+             *
+             * @param inputStream The {@link InputStream} with the content to convert.
+             * @return The conversion result.
+             * @throws NullPointerException If the given {@link InputStream} is {@code null}.
+             * @throws X If the content could not be converted.
+             */
+            R convert(InputStream inputStream) throws X;
+        }
+    }
 }

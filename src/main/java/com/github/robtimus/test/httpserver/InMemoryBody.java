@@ -26,37 +26,64 @@ import java.util.Base64;
 import java.util.Optional;
 import java.util.OptionalLong;
 
-final class InMemoryBody extends Body {
+final class InMemoryBody implements Request.Body, Response.Body {
 
     private final byte[] content;
+    private final Optional<ContentType> contentType;
+    private final OptionalLong contentLength;
+    private final Optional<String> contentEncoding;
+    private final Optional<String> transferEncoding;
 
-    InMemoryBody(byte[] content, Optional<ContentType> contentType, OptionalLong contentLength, Optional<String> contentEncoding, boolean chunked) {
-        super(contentType, contentLength, contentEncoding, chunked);
+    InMemoryBody(byte[] content,
+                 Optional<ContentType> contentType,
+                 OptionalLong contentLength,
+                 Optional<String> contentEncoding,
+                 Optional<String> transferEncoding) {
+
         this.content = content;
+        this.contentType = contentType;
+        this.contentLength = contentLength;
+        this.contentEncoding = contentEncoding;
+        this.transferEncoding = transferEncoding;
     }
 
     @Override
-    public InputStream content() {
+    public InputStream content() throws IOException {
         return new ByteArrayInputStream(content);
     }
 
     @Override
-    public String content(Base64.Encoder encoder) {
+    public String content(Base64.Encoder encoder) throws IOException {
         return encoder.encodeToString(content);
     }
 
     @Override
-    String contentString(Charset charset) throws IOException {
+    public String contentString(Charset charset) throws IOException {
         return new String(content, charset);
     }
 
     @Override
-    void writeTo(OutputStream outputStream) throws IOException {
-        outputStream.write(content);
+    public Optional<ContentType> contentType() {
+        return contentType;
     }
 
     @Override
-    Body copy(Optional<ContentType> contentType, OptionalLong contentLength, Optional<String> contentEncoding, boolean chunked) {
-        return new InMemoryBody(content, contentType, contentLength, contentEncoding, chunked);
+    public OptionalLong contentLength() {
+        return contentLength;
+    }
+
+    @Override
+    public Optional<String> contentEncoding() {
+        return contentEncoding;
+    }
+
+    @Override
+    public Optional<String> transferEncoding() {
+        return transferEncoding;
+    }
+
+    @Override
+    public void writeTo(OutputStream outputStream) throws IOException {
+        outputStream.write(content);
     }
 }

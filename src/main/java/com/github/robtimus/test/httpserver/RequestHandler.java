@@ -64,7 +64,7 @@ public interface RequestHandler {
      * @return A {@link RequestHandler} that checks that requests have an allowed method.
      * @throws NullPointerException If the given method, request handler or body supplier is {@code null}.
      */
-    static RequestHandler requireMethod(String method, RequestHandler handler, Supplier<Body> bodySupplier) {
+    static RequestHandler requireMethod(String method, RequestHandler handler, Supplier<Response.Body> bodySupplier) {
         Objects.requireNonNull(method);
         Objects.requireNonNull(handler);
         Objects.requireNonNull(bodySupplier);
@@ -94,7 +94,7 @@ public interface RequestHandler {
      * @return A {@link RequestHandler} that checks that requests have an allowed method.
      * @throws NullPointerException If any of the given methods or the given request handler or body supplier is {@code null}.
      */
-    static RequestHandler requireMethod(Collection<String> methods, RequestHandler handler, Supplier<Body> bodySupplier) {
+    static RequestHandler requireMethod(Collection<String> methods, RequestHandler handler, Supplier<Response.Body> bodySupplier) {
         methods.forEach(Objects::requireNonNull);
         Objects.requireNonNull(handler);
         Objects.requireNonNull(bodySupplier);
@@ -105,20 +105,20 @@ public interface RequestHandler {
         return requireMethod(caseInsensitiveMethods::contains, handler, bodySupplier);
     }
 
-    private static RequestHandler requireMethod(Predicate<String> methodMatcher, RequestHandler handler, Supplier<Body> bodySupplier) {
+    private static RequestHandler requireMethod(Predicate<String> methodMatcher, RequestHandler handler, Supplier<Response.Body> bodySupplier) {
         return (request, response) -> {
             String method = request.method();
             if (methodMatcher.test(method)) {
                 handler.handle(request, response);
             } else {
-                response.statusCode(StatusCode.METHOD_NOT_ALLOWED)
-                        .body(bodySupplier.get());
+                response.setStatusCode(StatusCode.METHOD_NOT_ALLOWED);
+                response.setBody(bodySupplier.get());
             }
         };
     }
 
-    private static Supplier<Body> methodNotAllowedBody() {
-        return () -> Body.fromString(StatusCode.internalReasonPhrase(StatusCode.METHOD_NOT_ALLOWED), ContentType.TEXT_PLAIN);
+    private static Supplier<Response.Body> methodNotAllowedBody() {
+        return () -> Response.Body.fromString(StatusCode.internalReasonPhrase(StatusCode.METHOD_NOT_ALLOWED), ContentType.TEXT_PLAIN).build();
     }
 
     /**
@@ -143,7 +143,7 @@ public interface RequestHandler {
      * @return A {@link RequestHandler} that checks that requests have an allowed content type.
      * @throws NullPointerException If the given content type, request handler or body supplier is {@code null}.
      */
-    static RequestHandler requireContentType(ContentType contentType, RequestHandler handler, Supplier<Body> bodySupplier) {
+    static RequestHandler requireContentType(ContentType contentType, RequestHandler handler, Supplier<Response.Body> bodySupplier) {
         Objects.requireNonNull(contentType);
         Objects.requireNonNull(handler);
         Objects.requireNonNull(bodySupplier);
@@ -173,7 +173,7 @@ public interface RequestHandler {
      * @return A {@link RequestHandler} that checks that requests have an allowed content type.
      * @throws NullPointerException If any of the given content types or the given request handler or body supplier is {@code null}.
      */
-    static RequestHandler requireContentType(Collection<ContentType> contentTypes, RequestHandler handler, Supplier<Body> bodySupplier) {
+    static RequestHandler requireContentType(Collection<ContentType> contentTypes, RequestHandler handler, Supplier<Response.Body> bodySupplier) {
         contentTypes.forEach(Objects::requireNonNull);
         Objects.requireNonNull(handler);
         Objects.requireNonNull(bodySupplier);
@@ -181,22 +181,23 @@ public interface RequestHandler {
         return requireContentType(ct -> ct.matchesAny(contentTypes), handler, bodySupplier);
     }
 
-    private static RequestHandler requireContentType(Predicate<ContentType> contentTypeMatcher, RequestHandler handler, Supplier<Body> bodySupplier) {
+    private static RequestHandler requireContentType(Predicate<ContentType> contentTypeMatcher, RequestHandler handler,
+                                                     Supplier<Response.Body> bodySupplier) {
         return (request, response) -> {
             ContentType contentType = request.body()
-                    .flatMap(Body::contentType)
+                    .flatMap(Request.Body::contentType)
                     .orElse(null);
 
             if (contentType != null && contentTypeMatcher.test(contentType)) {
                 handler.handle(request, response);
             } else {
-                response.statusCode(StatusCode.UNSUPPORTED_MEDIA_TYPE)
-                        .body(bodySupplier.get());
+                response.setStatusCode(StatusCode.UNSUPPORTED_MEDIA_TYPE);
+                response.setBody(bodySupplier.get());
             }
         };
     }
 
-    private static Supplier<Body> unsupportedMediaTypeBody() {
-        return () -> Body.fromString(StatusCode.internalReasonPhrase(StatusCode.UNSUPPORTED_MEDIA_TYPE), ContentType.TEXT_PLAIN);
+    private static Supplier<Response.Body> unsupportedMediaTypeBody() {
+        return () -> Response.Body.fromString(StatusCode.internalReasonPhrase(StatusCode.UNSUPPORTED_MEDIA_TYPE), ContentType.TEXT_PLAIN).build();
     }
 }

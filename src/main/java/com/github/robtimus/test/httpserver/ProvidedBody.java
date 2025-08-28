@@ -17,59 +17,54 @@
 
 package com.github.robtimus.test.httpserver;
 
-import static java.nio.charset.StandardCharsets.US_ASCII;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.charset.Charset;
-import java.util.Base64.Encoder;
 import java.util.Optional;
 import java.util.OptionalLong;
 
-final class ProvidedBody extends Body {
+final class ProvidedBody implements Response.Body {
 
     private final ContentProvider contentProvider;
+    private final Optional<ContentType> contentType;
+    private final OptionalLong contentLength;
+    private final Optional<String> contentEncoding;
+    private final Optional<String> transferEncoding;
 
-    ProvidedBody(ContentProvider contentProvider, Optional<ContentType> contentType, OptionalLong contentLength, Optional<String> contentEncoding,
-                  boolean chunked) {
+    ProvidedBody(ContentProvider contentProvider,
+                 ContentType contentType,
+                 OptionalLong contentLength,
+                 Optional<String> contentEncoding,
+                 Optional<String> transferEncoding) {
 
-        super(contentType, contentLength, contentEncoding, chunked);
         this.contentProvider = contentProvider;
+        this.contentType = Optional.of(contentType);
+        this.contentLength = contentLength;
+        this.contentEncoding = contentEncoding;
+        this.transferEncoding = transferEncoding;
     }
 
     @Override
-    public InputStream content() throws IOException {
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+    public Optional<ContentType> contentType() {
+        return contentType;
+    }
+
+    @Override
+    public OptionalLong contentLength() {
+        return contentLength;
+    }
+
+    @Override
+    public Optional<String> contentEncoding() {
+        return contentEncoding;
+    }
+
+    @Override
+    public Optional<String> transferEncoding() {
+        return transferEncoding;
+    }
+
+    @Override
+    public void writeTo(OutputStream outputStream) throws IOException {
         contentProvider.writeTo(outputStream);
-        byte[] content = outputStream.toByteArray();
-        return new ByteArrayInputStream(content);
-    }
-
-    @Override
-    public String content(Encoder encoder) throws IOException {
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        try (OutputStream base64OutputStream = encoder.wrap(outputStream)) {
-            contentProvider.writeTo(base64OutputStream);
-        }
-        return outputStream.toString(US_ASCII);
-    }
-
-    @Override
-    String contentString(Charset charset) throws IOException {
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        contentProvider.writeTo(outputStream);
-        return outputStream.toString(charset);
-    }
-
-    @Override
-    void writeTo(OutputStream outputStream) throws IOException {
-        contentProvider.writeTo(outputStream);
-    }
-
-    @Override
-    Body copy(Optional<ContentType> contentType, OptionalLong contentLength, Optional<String> contentEncoding, boolean chunked) {
-        return new ProvidedBody(contentProvider, contentType, contentLength, contentEncoding, chunked);
     }
 }

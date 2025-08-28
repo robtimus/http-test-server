@@ -96,7 +96,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
     void testNoMatchingEndpoints() throws IOException {
         URI uri = server.baseUri().resolve("/path/");
 
-        server.addEndpoint("/non-match", (request, response) -> response.statusCode(500));
+        server.addEndpoint("/non-match", (request, response) -> response.setStatusCode(500));
 
         ClassicHttpRequest request = new HttpGet(uri);
         sendRequest(request, response -> {
@@ -110,9 +110,9 @@ class HttpTestServerTest extends HttpTestServerTestBase {
     void testMultipleMatchingEndpoints() throws IOException {
         URI uri = server.baseUri().resolve("/path/");
 
-        server.addEndpoint("/path/.*", (request, response) -> response.statusCode(200));
-        server.addEndpoint("/non-match", (request, response) -> response.statusCode(500));
-        server.addEndpoint(".*", (request, response) -> response.statusCode(400));
+        server.addEndpoint("/path/.*", (request, response) -> response.setStatusCode(200));
+        server.addEndpoint("/non-match", (request, response) -> response.setStatusCode(500));
+        server.addEndpoint(".*", (request, response) -> response.setStatusCode(400));
 
         ClassicHttpRequest request = new HttpGet(uri);
         sendRequest(request, response -> {
@@ -126,9 +126,9 @@ class HttpTestServerTest extends HttpTestServerTestBase {
     void testMatchIgnoringQueryParams() throws IOException {
         URI uri = server.baseUri().resolve("/path/?param=value");
 
-        server.addEndpoint("/path/", (request, response) -> response.statusCode(200));
-        server.addEndpoint("/non-match", (request, response) -> response.statusCode(500));
-        server.addEndpoint(".*", (request, response) -> response.statusCode(400));
+        server.addEndpoint("/path/", (request, response) -> response.setStatusCode(200));
+        server.addEndpoint("/non-match", (request, response) -> response.setStatusCode(500));
+        server.addEndpoint(".*", (request, response) -> response.setStatusCode(400));
 
         ClassicHttpRequest request = new HttpGet(uri);
         sendRequest(request, response -> {
@@ -151,7 +151,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 URI baseUri = customServer.baseUri();
                 assertEquals(port, baseUri.getPort());
 
-                customServer.addEndpoint(".*", (request, response) -> response.statusCode(200));
+                customServer.addEndpoint(".*", (request, response) -> response.setStatusCode(200));
 
                 ClassicHttpRequest request = new HttpGet(baseUri);
                 // Don't use sendRequest because that uses httpClient, which keeps the connection alive.
@@ -169,7 +169,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         @Test
         void testNoErrorHandlerFound() throws IOException {
             server.addEndpoint(".*", (request, response) -> {
-                response.statusCode(204);
+                response.setStatusCode(204);
 
                 response.addHeader("x-test", "1");
 
@@ -229,7 +229,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             });
 
             ErrorHandler<IOException> errorHandler = (e, request, response) -> {
-                response.statusCode(599);
+                response.setStatusCode(599);
                 response.addHeader("x-test", "1");
                 throw new IllegalStateException();
             };
@@ -581,13 +581,13 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                     httpRequest.setEntity(entity);
 
                     testRequest(httpRequest, request -> {
-                        Body body = assertIsPresent(request.body());
+                        Request.Body body = assertIsPresent(request.body());
 
                         assertEqualContent("test", body);
                         assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
                         assertEquals(OptionalLong.of(4), body.contentLength());
                         assertEquals(Optional.empty(), body.contentEncoding());
-                        assertEquals(entity.isChunked(), body.isChunked());
+                        assertChunked(entity.isChunked(), body);
                     });
                 }
             }
@@ -599,13 +599,13 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                     httpRequest.setEntity(entity);
 
                     testRequest(httpRequest, request -> {
-                        Body body = assertIsPresent(request.body());
+                        Request.Body body = assertIsPresent(request.body());
 
                         assertEqualContent("test", body);
                         assertEquals(Optional.empty(), body.contentType());
                         assertEquals(OptionalLong.of(4), body.contentLength());
                         assertEquals(Optional.empty(), body.contentEncoding());
-                        assertEquals(entity.isChunked(), body.isChunked());
+                        assertChunked(entity.isChunked(), body);
                     });
                 }
             }
@@ -617,13 +617,13 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                     httpRequest.setEntity(entity);
 
                     testRequest(httpRequest, request -> {
-                        Body body = assertIsPresent(request.body());
+                        Request.Body body = assertIsPresent(request.body());
 
                         assertEqualContent("test", body);
                         assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
                         assertEquals(OptionalLong.of(4), body.contentLength());
                         assertEquals(Optional.of("gzip"), body.contentEncoding());
-                        assertEquals(entity.isChunked(), body.isChunked());
+                        assertChunked(entity.isChunked(), body);
                     });
                 }
             }
@@ -635,23 +635,28 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                     httpRequest.setEntity(entity);
 
                     testRequest(httpRequest, request -> {
-                        Body body = assertIsPresent(request.body());
+                        Request.Body body = assertIsPresent(request.body());
 
                         assertEqualContent("test", body);
                         assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
                         assertEquals(OptionalLong.empty(), body.contentLength());
                         assertEquals(Optional.empty(), body.contentEncoding());
-                        assertTrue(body.isChunked());
+                        assertChunked(true, body);
                     });
                 }
             }
 
-            private void assertEqualContent(String expected, Body body) throws IOException {
+            private void assertEqualContent(String expected, Request.Body body) throws IOException {
                 ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
                 try (InputStream contentStream = body.content()) {
                     contentStream.transferTo(outputStream);
                 }
                 assertEquals(expected, outputStream.toString(UTF_8));
+            }
+
+            private void assertChunked(boolean expected, Request.Body body) {
+                String expectedTransferEncoding = expected ? "chunked" : null;
+                assertEquals(Optional.ofNullable(expectedTransferEncoding), body.transferEncoding());
             }
         }
 
@@ -671,7 +676,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
             server.addEndpoint("(?<path>.*)", captor.captureFailure((request, response) -> {
                 requestAsserter.accept(request);
-                response.statusCode(204);
+                response.setStatusCode(204);
             }));
 
             sendRequest(httpRequest, httpResponse -> captor.throwFailure());
@@ -686,7 +691,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             testResponse((request, response) -> {
                 assertEquals(200, response.statusCode());
 
-                assertSame(response, response.statusCode(400));
+                assertSame(response, response.setStatusCode(400));
 
                 assertEquals(400, response.statusCode());
             }, response -> {
@@ -904,12 +909,12 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             @Test
             void testBodyRemoved() throws IOException {
                 testResponse((request, response) -> {
-                    Body body = Body.fromString("test", ContentType.TEXT_PLAIN);
+                    Response.Body body = Response.Body.fromString("test", ContentType.TEXT_PLAIN).build();
 
-                    assertSame(response, response.body(body));
+                    assertSame(response, response.setBody(body));
                     assertEquals(Optional.of(body), response.body());
 
-                    assertSame(response, response.body(null));
+                    assertSame(response, response.removeBody());
                     assertEquals(Optional.empty(), response.body());
                 }, response -> assertNoEntity(response));
             }
@@ -917,9 +922,9 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             @Test
             void testDefault() throws IOException {
                 testResponse((request, response) -> {
-                    Body body = Body.fromString("test", ContentType.TEXT_PLAIN);
+                    Response.Body body = Response.Body.fromString("test", ContentType.TEXT_PLAIN).build();
 
-                    assertSame(response, response.body(body));
+                    assertSame(response, response.setBody(body));
                     assertEquals(Optional.of(body), response.body());
                 }, response -> {
                     try (HttpEntity entity = response.getEntity()) {
@@ -937,9 +942,10 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             @Test
             void testNoContentType() throws IOException {
                 testResponse((request, response) -> {
-                    Body body = new InMemoryBody("test".getBytes(UTF_8), Optional.empty(), OptionalLong.of(4), Optional.empty(), false);
+                    byte[] content = "test".getBytes(UTF_8);
+                    Response.Body body = new InMemoryBody(content, Optional.empty(), OptionalLong.of(4), Optional.empty(), Optional.empty());
 
-                    assertSame(response, response.body(body));
+                    assertSame(response, response.setBody(body));
                     assertEquals(Optional.of(body), response.body());
                 }, response -> {
                     @SuppressWarnings("resource")
@@ -963,10 +969,11 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 byte[] content = outputStream.toByteArray();
 
                 testResponse((request, response) -> {
-                    Body body = Body.fromBytes(content, ContentType.TEXT_PLAIN)
-                            .withContentEncoding("gzip");
+                    Response.Body body = Response.Body.fromBytes(content, ContentType.TEXT_PLAIN)
+                            .withContentEncoding("gzip")
+                            .build();
 
-                    assertSame(response, response.body(body));
+                    assertSame(response, response.setBody(body));
                     assertEquals(Optional.of(body), response.body());
                 }, response -> {
                     try (HttpEntity entity = response.getEntity()) {
@@ -982,12 +989,13 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             }
 
             @Test
-            void testChunked() throws IOException {
+            void testTransferEncoding() throws IOException {
                 testResponse((request, response) -> {
-                    Body body = Body.fromString("test", ContentType.TEXT_PLAIN)
-                            .chunked(true);
+                    Response.Body body = Response.Body.fromString("test", ContentType.TEXT_PLAIN)
+                            .chunked()
+                            .build();
 
-                    assertSame(response, response.body(body));
+                    assertSame(response, response.setBody(body));
                     assertEquals(Optional.of(body), response.body());
                 }, response -> {
                     try (HttpEntity entity = response.getEntity()) {

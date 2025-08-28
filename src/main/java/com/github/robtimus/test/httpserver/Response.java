@@ -17,15 +17,25 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+import java.io.ByteArrayOutputStream;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.Charset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 
 /**
  * A representation of an HTTP response.
  *
  * @author Rob Spoor
  */
+@SuppressWarnings("nls")
 public interface Response {
 
     /**
@@ -34,12 +44,12 @@ public interface Response {
      * @param statusCode The status code to set.
      * @return This object.
      */
-    Response statusCode(int statusCode);
+    Response setStatusCode(int statusCode);
 
     /**
      * Returns the status code.
      *
-     * @return The status code; 200 if not {@linkplain #statusCode(int) set} yet.
+     * @return The status code; 200 if not {@linkplain #setStatusCode(int) set} yet.
      */
     int statusCode();
 
@@ -175,7 +185,29 @@ public interface Response {
      * @param body The response body to set.
      * @return This object.
      */
-    Response body(Body body);
+    Response setBody(Body body);
+
+    /**
+     * Sets the response body.
+     *
+     * @implSpec This method calls {@link #setBody(Body)} with the result of calling {@link Body.Builder#build() bodyBuilder.build()}.
+     * @param bodyBuilder The response body builder for the body to set.
+     * @return This object.
+     * @throws NullPointerException If the given response body builder is {@code null}.
+     */
+    default Response setBody(Body.Builder bodyBuilder) {
+        return setBody(bodyBuilder.build());
+    }
+
+    /**
+     * Removes the response body.
+     *
+     * @implSpec This method calls {@link #setBody(Body)} with a {@code null} body.
+     * @return This object.
+     */
+    default Response removeBody() {
+        return setBody((Body) null);
+    }
 
     /**
      * Returns the response body.
@@ -183,4 +215,288 @@ public interface Response {
      * @return An {@link Optional} describing the response body, or {@link Optional#empty()} if no response body is present.
      */
     Optional<Body> body();
+
+    /**
+     * A representation of a response body.
+     *
+     * @author Rob Spoor
+     */
+    sealed interface Body permits InMemoryBody, ProvidedBody {
+
+        /**
+         * Returns the content type.
+         *
+         * @return An {@link Optional} describing the content type, or {@link Optional#empty()} if no content type is available.
+         */
+        Optional<ContentType> contentType();
+
+        /**
+         * Returns the content length.
+         *
+         * @return An {@link OptionalLong} describing the content length, or {@link OptionalLong#empty()} if no content length is available.
+         */
+        OptionalLong contentLength();
+
+        /**
+         * Returns the content encoding.
+         *
+         * @return An {@link Optional} describing the content encoding, or {@link Optional#empty()} if no content encoding is available.
+         */
+        Optional<String> contentEncoding();
+
+        /**
+         * Returns the transfer encoding.
+         *
+         * @return An {@link Optional} describing the transfer encoding, or {@link Optional#empty()} if no transfer encoding is available.
+         */
+        Optional<String> transferEncoding();
+
+        /**
+         * Writes the content for the body to an {@link OutputStream}.
+         *
+         * @param outputStream The {@link OutputStream} to write to.
+         * @throws NullPointerException If the given {@link OutputStream} is {@code null}.
+         * @throws IOException If an I/O error occurs.
+         */
+        void writeTo(OutputStream outputStream) throws IOException;
+
+        /**
+         * Creates a response body builder with the content taken from a string.
+         * The content type's charset, if available, will be used to convert the string to bytes.
+         * If the content type has no charset, UTF-8 will be used.
+         *
+         * @param content The string containing the content for bodies created by the created response body builder.
+         * @param contentType The content type for bodies created by the created response body builder.
+         * @return The created response body builder.
+         * @throws NullPointerException If the given content or content type is {@code null}.
+         */
+        static Builder fromString(String content, ContentType contentType) {
+            Charset charset = contentType.charset().orElse(UTF_8);
+            byte[] contentBytes = content.getBytes(charset);
+
+            return fromSharedBytes(contentBytes, Optional.of(contentType));
+        }
+
+        /**
+         * Creates a response body builder with the content taken from zero or more bytes.
+         *
+         * @param content An array containing the content for bodies created by the created response body builder.
+         * @param contentType The content type for bodies created by the created response body builder.
+         * @return The created response body builder.
+         * @throws NullPointerException If the given content or content type is {@code null}.
+         */
+        static Builder fromBytes(byte[] content, ContentType contentType) {
+            byte[] contentCopy = content.clone();
+
+            return fromSharedBytes(contentCopy, Optional.of(contentType));
+        }
+
+        /**
+         * Creates a response body builder with the content taken from a resource.
+         *
+         * @param c The class to use for loading the resource.
+         * @param resource The name of the resource.
+         * @param contentType The content type for bodies created by the created response body builder.
+         * @return The created response body builder.
+         * @throws NullPointerException If the given class, resource name or content type is {@code null}.
+         * @throws FileNotFoundException If the resource could not be found.
+         * @throws IOException If an I/O error occurs.
+         */
+        static Builder fromResource(Class<?> c, String resource, ContentType contentType) throws IOException {
+            try (InputStream inputStream = c.getResourceAsStream(resource)) {
+                if (inputStream == null) {
+                    throw new FileNotFoundException("Could not find resource '%s' for %s".formatted(resource, c));
+                }
+                return fromInputStream(inputStream, contentType);
+            }
+        }
+
+        /**
+         * Creates a response body builder with the content taken from an {@link InputStream}.
+         * The returned response body builder has no ties to the given {@link InputStream}, which should be closed after this method returns.
+         *
+         * @param inputStream An {@link InputStream} containing the content for bodies created by the created response body builder.
+         * @param contentType The content type for bodies created by the created response body builder.
+         * @return The created response body builder.
+         * @throws NullPointerException If the given {@link InputStream} or content type is {@code null}.
+         * @throws IOException If an I/O error occurs.
+         */
+        static Builder fromInputStream(InputStream inputStream, ContentType contentType) throws IOException {
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            inputStream.transferTo(outputStream);
+            return fromSharedBytes(outputStream.toByteArray(), Optional.of(contentType));
+        }
+
+        private static Builder fromSharedBytes(byte[] content, Optional<ContentType> contentType) {
+            return new Builder((contentLength, contentEncoding, transferEncoding) -> new InMemoryBody(content,
+                                                                                                      contentType,
+                                                                                                      contentLength,
+                                                                                                      contentEncoding,
+                                                                                                      transferEncoding))
+                    .withContentLength(content.length);
+        }
+
+        /**
+         * Creates a response body builder with the content provided by a {@link ContentProvider}.
+         *
+         * @param contentProvider The {@link ContentProvider} that will provide the content for bodies created by the created response body builder.
+         * @param contentType The content type for bodies created by the created response body builder.
+         * @return The created response body builder.
+         * @throws NullPointerException If the given {@link ContentProvider} or content type is {@code null}.
+         */
+        static Builder providedBy(ContentProvider contentProvider, ContentType contentType) {
+            Objects.requireNonNull(contentProvider);
+            Objects.requireNonNull(contentType);
+
+            return new Builder((contentLength, contentEncoding, transferEncoding) -> new ProvidedBody(contentProvider,
+                                                                                                      contentType,
+                                                                                                      contentLength,
+                                                                                                      contentEncoding,
+                                                                                                      transferEncoding));
+        }
+
+        /**
+         * Creates a body with as body the reason phrase for an HTTP status code.
+         *
+         * @param statusCode The HTTP status code for which to use the reason phrase as body.
+         * @return An {@link Optional} describing the created body,
+         *         or {@link Optional#empty()} if the reason phrase for the given status code could not be determined.
+         */
+        static Optional<Body> forStatusCode(int statusCode) {
+            return StatusCode.reasonPhrase(statusCode)
+                    .map(reason -> fromString(reason, ContentType.TEXT_PLAIN))
+                    .map(Builder::build);
+        }
+
+        /**
+         * A provider for the content of a body.
+         *
+         * @author Rob Spoor
+         */
+        @FunctionalInterface
+        interface ContentProvider {
+
+            /**
+             * Writes the content to an {@link OutputStream}.
+             *
+             * @param outputStream The {@link OutputStream} to write the content to.
+             * @throws IOException If an I/O error occurs.
+             */
+            void writeTo(OutputStream outputStream) throws IOException;
+        }
+
+        /**
+         * A builder for response bodies. It allows specifying optional values like the content length and content encoding.
+         *
+         * @author Rob Spoor
+         */
+        final class Builder {
+
+            private final Factory factory;
+            private OptionalLong contentLength;
+            private Optional<String> contentEncoding;
+            private Optional<String> transferEncoding;
+
+            private Builder(Factory factory) {
+                this.factory = factory;
+                this.contentLength = OptionalLong.empty();
+                this.contentEncoding = Optional.empty();
+                this.transferEncoding = Optional.empty();
+            }
+
+            /**
+             * Sets the content length for created response bodies.
+             *
+             * @param contentLength The content length for created response bodies.
+             * @return This object.
+             * @throws IllegalArgumentException If the given content length is negative.
+             */
+            public Builder withContentLength(long contentLength) {
+                if (contentLength < 0) {
+                    throw new IllegalArgumentException(contentLength + " < 0");
+                }
+                this.contentLength = OptionalLong.of(contentLength);
+                return this;
+            }
+
+            /**
+             * Removes the content length for created response bodies.
+             *
+             * @return This object.
+             */
+            public Builder withoutContentLength() {
+                this.contentLength = OptionalLong.empty();
+                return this;
+            }
+
+            /**
+             * Sets the content encoding for created response bodies.
+             *
+             * @param contentEncoding The content encoding for created response bodies.
+             * @return This object.
+             * @throws NullPointerException If the given content encoding is {@code null}.
+             */
+            public Builder withContentEncoding(String contentEncoding) {
+                this.contentEncoding = Optional.of(contentEncoding);
+                return this;
+            }
+
+            /**
+             * Removes the content encoding for created response bodies.
+             *
+             * @return This object.
+             */
+            public Builder withoutContentEncoding() {
+                this.contentEncoding = Optional.empty();
+                return this;
+            }
+
+            /**
+             * Sets the transfer encoding for created response bodies.
+             *
+             * @param transferEncoding The transfer encoding for created response bodies.
+             * @return This object.
+             * @throws NullPointerException If the given transfer encoding is {@code null}.
+             */
+            public Builder withTransferEncoding(String transferEncoding) {
+                this.transferEncoding = Optional.of(transferEncoding);
+                return this;
+            }
+
+            /**
+             * Removes the transfer encoding for created response bodies.
+             *
+             * @return This object.
+             */
+            public Builder withoutTransferEncoding() {
+                this.transferEncoding = Optional.empty();
+                return this;
+            }
+
+            /**
+             * Sets the transfer encoding for created response bodies to {@code chunked}.
+             *
+             * @return This object.
+             */
+            public Builder chunked() {
+                return withTransferEncoding("chunked");
+            }
+
+            /**
+             * Creates a new body with the setting from this builder.
+             *
+             * @return The created body.
+             */
+            public Body build() {
+                return factory.create(contentLength, contentEncoding, transferEncoding);
+            }
+
+            private interface Factory {
+
+                Body create(OptionalLong contentLength,
+                            Optional<String> contentEncoding,
+                            Optional<String> transferEncoding);
+            }
+        }
+    }
 }

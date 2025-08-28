@@ -41,7 +41,9 @@ public interface ErrorHandler<X extends Throwable> {
      * @return An {@link ErrorHandler} that will set a 500 status code.
      */
     static ErrorHandler<Throwable> internalServerError() {
-        return (throwable, request, response) -> response.statusCode(StatusCode.INTERNAL_SERVER_ERROR)
-                .body(Body.fromString(StatusCode.internalReasonPhrase(StatusCode.INTERNAL_SERVER_ERROR), ContentType.TEXT_PLAIN));
+        return (throwable, request, response) -> {
+            response.setStatusCode(StatusCode.INTERNAL_SERVER_ERROR);
+            response.setBody(Response.Body.fromString(StatusCode.internalReasonPhrase(StatusCode.INTERNAL_SERVER_ERROR), ContentType.TEXT_PLAIN));
+        };
     }
 }

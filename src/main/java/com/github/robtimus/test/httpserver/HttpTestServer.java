@@ -45,7 +45,6 @@ import java.util.stream.Stream;
 import org.eclipse.jetty.http.HttpField;
 import org.eclipse.jetty.http.HttpFields;
 import org.eclipse.jetty.http.HttpHeader;
-import org.eclipse.jetty.http.HttpHeaderValue;
 import org.eclipse.jetty.server.Handler;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
@@ -280,16 +279,16 @@ public final class HttpTestServer implements AutoCloseable {
             JettyRequestWrapper request = new JettyRequestWrapper(jettyRequest, pathMatchResult);
             JettyResponseWrapper response = new JettyResponseWrapper(jettyResponse);
             try {
-                response.statusCode(StatusCode.OK);
+                response.setStatusCode(StatusCode.OK);
                 requestHandler.handle(request, response);
             } catch (OutOfMemoryError e) {
                 throw e;
             } catch (Error | RuntimeException | IOException e) { // NOSONAR
                 ErrorHandler<Throwable> errorHandler = findErrorHandler(e);
                 if (errorHandler == null) {
-                    response.statusCode(StatusCode.INTERNAL_SERVER_ERROR);
+                    response.setStatusCode(StatusCode.INTERNAL_SERVER_ERROR);
                     response.removeHeaders();
-                    response.body(null);
+                    response.removeBody();
                 } else {
                     errorHandler.handle(e, request, response);
                 }
@@ -443,21 +442,20 @@ public final class HttpTestServer implements AutoCloseable {
 
             byte[] content = outputStream.toByteArray();
             String contentType = request.getHeaders().get(HttpHeader.CONTENT_TYPE);
-            long contentLength = request.getHeaders().getLongField(HttpHeader.CONTENT_LENGTH);
-            String contentEncoding = request.getHeaders().get(HttpHeader.CONTENT_ENCODING);
-            String transferEncoding = request.getHeaders().get(HttpHeader.TRANSFER_ENCODING);
 
             if (content.length == 0 && contentType == null) {
                 return null;
             }
 
-            boolean chunked = HttpHeaderValue.CHUNKED.is(transferEncoding);
+            long contentLength = request.getHeaders().getLongField(HttpHeader.CONTENT_LENGTH);
+            String contentEncoding = request.getHeaders().get(HttpHeader.CONTENT_ENCODING);
+            String transferEncoding = request.getHeaders().get(HttpHeader.TRANSFER_ENCODING);
 
             return new InMemoryBody(content,
-                    Optional.ofNullable(contentType).map(ContentType::parseLenient),
-                    contentLength != -1 ? OptionalLong.of(contentLength) : OptionalLong.empty(),
-                    Optional.ofNullable(contentEncoding),
-                    chunked);
+                                    Optional.ofNullable(contentType).map(ContentType::parseLenient),
+                                    contentLength != -1 ? OptionalLong.of(contentLength) : OptionalLong.empty(),
+                                    Optional.ofNullable(contentEncoding),
+                                    Optional.ofNullable(transferEncoding));
         }
     }
 
@@ -474,7 +472,7 @@ public final class HttpTestServer implements AutoCloseable {
         }
 
         @Override
-        public Response statusCode(int statusCode) {
+        public Response setStatusCode(int statusCode) {
             jettyResponse.setStatus(statusCode);
             return this;
         }
@@ -514,7 +512,7 @@ public final class HttpTestServer implements AutoCloseable {
         }
 
         @Override
-        public Response body(Body body) {
+        public Response setBody(Body body) {
             this.body = Optional.ofNullable(body);
             return this;
         }
@@ -531,9 +529,7 @@ public final class HttpTestServer implements AutoCloseable {
                 currentBody.contentType().ifPresent(contentType -> responseHeaders.put(HttpHeader.CONTENT_TYPE, contentType.toString()));
                 currentBody.contentLength().ifPresent(contentLength -> responseHeaders.put(HttpHeader.CONTENT_LENGTH, Long.toString(contentLength)));
                 currentBody.contentEncoding().ifPresent(contentEncoding -> responseHeaders.put(HttpHeader.CONTENT_ENCODING, contentEncoding));
-                if (currentBody.isChunked()) {
-                    responseHeaders.put(HttpHeader.TRANSFER_ENCODING, HttpHeaderValue.CHUNKED);
-                }
+                currentBody.transferEncoding().ifPresent(transferEncoding -> responseHeaders.put(HttpHeader.TRANSFER_ENCODING, transferEncoding));
                 try (OutputStream outputStream = org.eclipse.jetty.server.Response.asBufferedOutputStream(jettyRequest, jettyResponse)) {
                     currentBody.writeTo(outputStream);
                     outputStream.flush();

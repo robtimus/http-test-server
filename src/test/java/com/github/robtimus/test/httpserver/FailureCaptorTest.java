@@ -60,7 +60,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 server.addEndpoint("/test/.*", (request, response) -> {
                     failureCaptor.captureFailure((FailureCaptor.Action) () -> {
                         assertNotEquals(Optional.empty(), request.body());
-                        Body body = request.body().orElseThrow();
+                        Request.Body body = request.body().orElseThrow();
                         assertEquals(OptionalLong.of(4), body.contentLength());
                     });
                 });
@@ -161,11 +161,11 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 server.addEndpoint("/test/.*", (request, response) -> {
                     int statusCode = failureCaptor.captureFailure(() -> {
                         assertNotEquals(Optional.empty(), request.body());
-                        Body body = request.body().orElseThrow();
+                        Request.Body body = request.body().orElseThrow();
                         assertEquals(OptionalLong.of(4), body.contentLength());
                         return 204;
                     });
-                    response.statusCode(statusCode);
+                    response.setStatusCode(statusCode);
                 });
 
                 ClassicHttpRequest request = new HttpPost(server.baseUri().resolve("/test/"));
@@ -203,7 +203,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                         assertNotEquals(Optional.empty(), request.body());
                         return 204;
                     });
-                    response.statusCode(statusCode);
+                    response.setStatusCode(statusCode);
                 });
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
@@ -225,7 +225,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                     int statusCode = failureCaptor.captureFailure(() -> {
                         throw new IllegalStateException();
                     });
-                    response.statusCode(statusCode);
+                    response.setStatusCode(statusCode);
                 });
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
@@ -246,7 +246,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                     int statusCode = failureCaptor.captureFailure(() -> {
                         throw new IOException();
                     });
-                    response.statusCode(statusCode);
+                    response.setStatusCode(statusCode);
                 });
 
                 ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
@@ -269,7 +269,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                 FailureCaptor failureCaptor = FailureCaptor.create();
                 server.addEndpoint("/test/.*", failureCaptor.captureFailure((request, response) -> {
                     assertNotEquals(Optional.empty(), request.body());
-                    Body body = request.body().orElseThrow();
+                    Request.Body body = request.body().orElseThrow();
                     assertEquals(OptionalLong.of(4), body.contentLength());
                 }));
 
