@@ -357,6 +357,18 @@ public interface Response {
         }
 
         /**
+         * Returns a response body based on a raw request body.
+         *
+         * @param rawReqestBody The raw request body to base the response body on.
+         * @return A response body based on a raw request body.
+         * @throws NullPointerException If the given raw request body is {@code null}.
+         */
+        static Body fromRawRequestBody(Request.RawBody rawReqestBody) {
+            // Request.RawBody has only one permitted implementation, InMemoryBody, that also implements Response.Body, so just cast and return
+            return (Body) Objects.requireNonNull(rawReqestBody);
+        }
+
+        /**
          * Creates a body with as body the reason phrase for an HTTP status code.
          *
          * @param statusCode The HTTP status code for which to use the reason phrase as body.

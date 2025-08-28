@@ -349,6 +349,31 @@ class ResponseTest {
         }
 
         @Nested
+        class FromRawRequestTest {
+
+            @Test
+            void testNullRequestBody() {
+                assertThrows(NullPointerException.class, () -> Response.Body.fromRawRequestBody(null));
+            }
+
+            @Test
+            void testNonNullRequestBody(@TestResource("lorum.txt") @EOL(EOL.LF) String content) {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+                Charset charset = contentType.charset().orElseThrow();
+
+                Request.RawBody requestBody = new InMemoryBody(content.getBytes(charset),
+                                                               Optional.of(contentType),
+                                                               OptionalLong.of(content.length()),
+                                                               Optional.empty(),
+                                                               Optional.empty());
+
+                Response.Body responseBody = Response.Body.fromRawRequestBody(requestBody);
+
+                assertSame(requestBody, responseBody);
+            }
+        }
+
+        @Nested
         class ForStatusCodeTest {
 
             @ParameterizedTest
