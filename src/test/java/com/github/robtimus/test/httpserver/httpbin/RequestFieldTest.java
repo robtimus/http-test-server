@@ -138,6 +138,49 @@ class RequestFieldTest extends HttpBinTestBase {
         }
 
         @Test
+        void testMultipartWorkaround() throws IOException {
+            server.addEndpoint(HttpBinEndpoints.post());
+
+            byte[] file1 = new byte[1024];
+            byte[] file2 = new byte[1024];
+            byte[] file1a = new byte[1024];
+            Random random = new SecureRandom();
+            random.nextBytes(file1);
+            random.nextBytes(file2);
+            random.nextBytes(file1a);
+
+            ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
+            try (HttpEntity entity = MultipartEntityBuilder.create()
+                    .addTextBody("param1", "value1")
+                    .addTextBody("param2", "value2")
+                    .addTextBody("param3", "")
+                    .addTextBody("param2", "value2a")
+                    .addTextBody("PARAM1", "VALUE1")
+                    .addBinaryBody("file1", file1, ContentType.APPLICATION_PDF, "file1.pdf")
+                    .addBinaryBody("file2", file1)
+                    .addBinaryBody("file1", file1a)
+                    .build()) {
+
+                request.setEntity(entity);
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    JSONObject responseJson = assertJsonEntity(response);
+
+                    assertKeys(responseJson, Set.of("url", "args", "form", "data", "origin", "headers", "files", "json"));
+
+                    assertForm(responseJson, new JSONObject());
+                    assertData(responseJson, "");
+                    assertHeaders(responseJson, Map.of(
+                            "Content-Type", entity.getContentType(),
+                            "Content-Length", Long.toString(entity.getContentLength())));
+                    assertFiles(responseJson, new JSONObject());
+                    assertJson(responseJson, null);
+                });
+            }
+        }
+
+        @Test
         void testFormData() throws IOException {
             server.addEndpoint(HttpBinEndpoints.post());
 
@@ -261,6 +304,31 @@ class RequestFieldTest extends HttpBinTestBase {
                         assertJson(responseJson, null);
                     });
                 }
+            }
+        }
+
+        @Test
+        void testEmptyBody() throws IOException {
+            server.addEndpoint(HttpBinEndpoints.post());
+
+            ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
+            try (HttpEntity entity = new StringEntity("", ContentType.TEXT_PLAIN)) {
+                request.setEntity(entity);
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    JSONObject responseJson = assertJsonEntity(response);
+
+                    assertKeys(responseJson, Set.of("url", "args", "form", "data", "origin", "headers", "files", "json"));
+
+                    assertForm(responseJson, new JSONObject());
+                    assertData(responseJson, "");
+                    assertHeaders(responseJson, Map.of(
+                            "Content-Type", entity.getContentType().toLowerCase(),
+                            "Content-Length", Long.toString(entity.getContentLength())));
+                    assertFiles(responseJson, new JSONObject());
+                    assertJson(responseJson, null);
+                });
             }
         }
     }
