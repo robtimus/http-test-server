@@ -22,45 +22,18 @@ import java.io.OutputStream;
 import java.util.Optional;
 import java.util.OptionalLong;
 
-final class ProvidedBody implements Response.Body {
+final class ProvidedBody extends AbstractBody implements Response.Body {
 
     private final ContentProvider contentProvider;
-    private final Optional<ContentType> contentType;
-    private final OptionalLong contentLength;
-    private final Optional<String> contentEncoding;
-    private final Optional<String> transferEncoding;
 
     ProvidedBody(ContentProvider contentProvider,
-                 ContentType contentType,
+                 Optional<ContentType> contentType,
                  OptionalLong contentLength,
                  Optional<String> contentEncoding,
                  Optional<String> transferEncoding) {
 
+        super(contentType, contentLength, contentEncoding, transferEncoding);
         this.contentProvider = contentProvider;
-        this.contentType = Optional.of(contentType);
-        this.contentLength = contentLength;
-        this.contentEncoding = contentEncoding;
-        this.transferEncoding = transferEncoding;
-    }
-
-    @Override
-    public Optional<ContentType> contentType() {
-        return contentType;
-    }
-
-    @Override
-    public OptionalLong contentLength() {
-        return contentLength;
-    }
-
-    @Override
-    public Optional<String> contentEncoding() {
-        return contentEncoding;
-    }
-
-    @Override
-    public Optional<String> transferEncoding() {
-        return transferEncoding;
     }
 
     @Override

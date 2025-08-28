@@ -60,12 +60,15 @@ import java.util.zip.GZIPOutputStream;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
+import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.HttpEntity;
+import org.apache.hc.core5.http.NameValuePair;
 import org.apache.hc.core5.http.io.entity.StringEntity;
+import org.apache.hc.core5.http.message.BasicNameValuePair;
 import org.eclipse.jetty.http.HttpHeader;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -581,7 +584,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                     httpRequest.setEntity(entity);
 
                     testRequest(httpRequest, request -> {
-                        Request.Body body = assertIsPresent(request.body());
+                        Request.RawBody body = assertInstanceOf(Request.RawBody.class, assertIsPresent(request.body()));
 
                         assertEqualContent("test", body);
                         assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
@@ -599,7 +602,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                     httpRequest.setEntity(entity);
 
                     testRequest(httpRequest, request -> {
-                        Request.Body body = assertIsPresent(request.body());
+                        Request.RawBody body = assertInstanceOf(Request.RawBody.class, assertIsPresent(request.body()));
 
                         assertEqualContent("test", body);
                         assertEquals(Optional.empty(), body.contentType());
@@ -617,7 +620,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                     httpRequest.setEntity(entity);
 
                     testRequest(httpRequest, request -> {
-                        Request.Body body = assertIsPresent(request.body());
+                        Request.RawBody body = assertInstanceOf(Request.RawBody.class, assertIsPresent(request.body()));
 
                         assertEqualContent("test", body);
                         assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
@@ -635,7 +638,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                     httpRequest.setEntity(entity);
 
                     testRequest(httpRequest, request -> {
-                        Request.Body body = assertIsPresent(request.body());
+                        Request.RawBody body = assertInstanceOf(Request.RawBody.class, assertIsPresent(request.body()));
 
                         assertEqualContent("test", body);
                         assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
@@ -646,7 +649,46 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 }
             }
 
-            private void assertEqualContent(String expected, Request.Body body) throws IOException {
+            @Test
+            void testUrlFormEncoded() throws IOException {
+                ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
+                List<NameValuePair> nameValuePairs = List.of(
+                        new BasicNameValuePair("param1", "value1"),
+                        new BasicNameValuePair("param2", "value2"),
+                        new BasicNameValuePair("param3", ""),
+                        new BasicNameValuePair("param4", null),
+                        new BasicNameValuePair("param2", "value2a"),
+                        new BasicNameValuePair("PARAM1", "VALUE1"));
+                try (HttpEntity entity = new UrlEncodedFormEntity(nameValuePairs)) {
+                    httpRequest.setEntity(entity);
+
+                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                    entity.writeTo(outputStream);
+                    byte[] rawRequestBytes = outputStream.toByteArray();
+
+                    testRequest(httpRequest, request -> {
+                        Request.UrlEncodedFormBody body = assertInstanceOf(Request.UrlEncodedFormBody.class, assertIsPresent(request.body()));
+
+                        assertEquals("application/x-www-form-urlencoded", assertIsPresent(body.contentType()).mimeType());
+                        assertEquals(OptionalLong.of(rawRequestBytes.length), body.contentLength());
+                        assertEquals(Optional.empty(), body.contentEncoding());
+                        assertChunked(entity.isChunked(), body);
+
+                        Parameters parameters = body.parameters();
+                        assertEquals(6, parameters.parameterCount());
+                        assertEquals(List.of("param1", "param2", "param3", "param4", "PARAM1"), parameters.names().toList());
+
+                        Request.RawBody rawBody = body.asRawBody();
+
+                        assertEquals("application/x-www-form-urlencoded", assertIsPresent(rawBody.contentType()).mimeType());
+                        assertEquals(OptionalLong.of(rawRequestBytes.length), rawBody.contentLength());
+                        assertEquals(Optional.empty(), rawBody.contentEncoding());
+                        assertChunked(entity.isChunked(), rawBody);
+                    });
+                }
+            }
+
+            private void assertEqualContent(String expected, Request.RawBody body) throws IOException {
                 ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
                 try (InputStream contentStream = body.content()) {
                     contentStream.transferTo(outputStream);

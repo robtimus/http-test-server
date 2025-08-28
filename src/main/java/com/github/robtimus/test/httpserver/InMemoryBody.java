@@ -26,13 +26,9 @@ import java.util.Base64;
 import java.util.Optional;
 import java.util.OptionalLong;
 
-final class InMemoryBody implements Request.Body, Response.Body {
+final class InMemoryBody extends AbstractBody implements Request.RawBody, Response.Body {
 
     private final byte[] content;
-    private final Optional<ContentType> contentType;
-    private final OptionalLong contentLength;
-    private final Optional<String> contentEncoding;
-    private final Optional<String> transferEncoding;
 
     InMemoryBody(byte[] content,
                  Optional<ContentType> contentType,
@@ -40,11 +36,8 @@ final class InMemoryBody implements Request.Body, Response.Body {
                  Optional<String> contentEncoding,
                  Optional<String> transferEncoding) {
 
+        super(contentType, contentLength, contentEncoding, transferEncoding);
         this.content = content;
-        this.contentType = contentType;
-        this.contentLength = contentLength;
-        this.contentEncoding = contentEncoding;
-        this.transferEncoding = transferEncoding;
     }
 
     @Override
@@ -60,26 +53,6 @@ final class InMemoryBody implements Request.Body, Response.Body {
     @Override
     public String contentString(Charset charset) throws IOException {
         return new String(content, charset);
-    }
-
-    @Override
-    public Optional<ContentType> contentType() {
-        return contentType;
-    }
-
-    @Override
-    public OptionalLong contentLength() {
-        return contentLength;
-    }
-
-    @Override
-    public Optional<String> contentEncoding() {
-        return contentEncoding;
-    }
-
-    @Override
-    public Optional<String> transferEncoding() {
-        return transferEncoding;
     }
 
     @Override

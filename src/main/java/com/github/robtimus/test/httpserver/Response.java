@@ -346,10 +346,11 @@ public interface Response {
          */
         static Builder providedBy(ContentProvider contentProvider, ContentType contentType) {
             Objects.requireNonNull(contentProvider);
-            Objects.requireNonNull(contentType);
+
+            Optional<ContentType> optionalContentType = Optional.of(contentType);
 
             return new Builder((contentLength, contentEncoding, transferEncoding) -> new ProvidedBody(contentProvider,
-                                                                                                      contentType,
+                                                                                                      optionalContentType,
                                                                                                       contentLength,
                                                                                                       contentEncoding,
                                                                                                       transferEncoding));

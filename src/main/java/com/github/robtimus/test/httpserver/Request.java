@@ -117,7 +117,43 @@ public interface Request {
      *
      * @author Rob Spoor
      */
-    sealed interface Body permits InMemoryBody {
+    sealed interface Body permits RawBody, UrlEncodedFormBody {
+
+        /**
+         * Returns the content type.
+         *
+         * @return An {@link Optional} describing the content type, or {@link Optional#empty()} if no content type is available.
+         */
+        Optional<ContentType> contentType();
+
+        /**
+         * Returns the content length.
+         *
+         * @return An {@link OptionalLong} describing the content length, or {@link OptionalLong#empty()} if no content length is available.
+         */
+        OptionalLong contentLength();
+
+        /**
+         * Returns the content encoding.
+         *
+         * @return An {@link Optional} describing the content encoding, or {@link Optional#empty()} if no content encoding is available.
+         */
+        Optional<String> contentEncoding();
+
+        /**
+         * Returns the transfer encoding.
+         *
+         * @return An {@link Optional} describing the transfer encoding, or {@link Optional#empty()} if no transfer encoding is available.
+         */
+        Optional<String> transferEncoding();
+    }
+
+    /**
+     * A representation of a raw, unprocessed request body.
+     *
+     * @author Rob Spoor
+     */
+    sealed interface RawBody extends Body permits InMemoryBody {
 
         /**
          * Returns the content.
@@ -181,34 +217,6 @@ public interface Request {
         String contentString(Charset charset) throws IOException;
 
         /**
-         * Returns the content type.
-         *
-         * @return An {@link Optional} describing the content type, or {@link Optional#empty()} if no content type is available.
-         */
-        Optional<ContentType> contentType();
-
-        /**
-         * Returns the content length.
-         *
-         * @return An {@link OptionalLong} describing the content length, or {@link OptionalLong#empty()} if no content length is available.
-         */
-        OptionalLong contentLength();
-
-        /**
-         * Returns the content encoding.
-         *
-         * @return An {@link Optional} describing the content encoding, or {@link Optional#empty()} if no content encoding is available.
-         */
-        Optional<String> contentEncoding();
-
-        /**
-         * Returns the transfer encoding.
-         *
-         * @return An {@link Optional} describing the transfer encoding, or {@link Optional#empty()} if no transfer encoding is available.
-         */
-        Optional<String> transferEncoding();
-
-        /**
          * A converter for the content of a request body.
          *
          * @author Rob Spoor
@@ -227,6 +235,48 @@ public interface Request {
              * @throws X If the content could not be converted.
              */
             R convert(InputStream inputStream) throws X;
+        }
+    }
+
+    /**
+     * A representation of an {@code application/x-www-form-urlencoded} body.
+     *
+     * @author Rob Spoor
+     */
+    final class UrlEncodedFormBody extends AbstractBody implements Body {
+
+        private final Parameters parameters;
+        private final InMemoryBody inMemoryBody;
+
+        UrlEncodedFormBody(byte[] content,
+                           Optional<ContentType> contentType,
+                           OptionalLong contentLength,
+                           Optional<String> contentEncoding,
+                           Optional<String> transferEncoding) throws IOException {
+
+            super(contentType, contentLength, contentEncoding, transferEncoding);
+
+            this.inMemoryBody = new InMemoryBody(content, contentType, contentLength, contentEncoding, transferEncoding);
+
+            this.parameters = Parameters.parse(inMemoryBody.contentString());
+        }
+
+        /**
+         * Returns the form parameters.
+         *
+         * @return The form parameters.
+         */
+        public Parameters parameters() {
+            return parameters;
+        }
+
+        /**
+         * Returns this body as a raw body.
+         *
+         * @return This body as a raw body.
+         */
+        public RawBody asRawBody() {
+            return inMemoryBody;
         }
     }
 }

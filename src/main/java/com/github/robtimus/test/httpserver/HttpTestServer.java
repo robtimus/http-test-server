@@ -434,28 +434,34 @@ public final class HttpTestServer implements AutoCloseable {
             return Optional.of(org.eclipse.jetty.server.Request.getRemoteAddr(jettyRequest));
         }
 
-        private static Body toBody(org.eclipse.jetty.server.Request request) throws IOException {
+        private static Body toBody(org.eclipse.jetty.server.Request jettyRequest) throws IOException {
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            try (InputStream inputStream = org.eclipse.jetty.server.Request.asInputStream(request)) {
+            try (InputStream inputStream = org.eclipse.jetty.server.Request.asInputStream(jettyRequest)) {
                 inputStream.transferTo(outputStream);
             }
 
             byte[] content = outputStream.toByteArray();
-            String contentType = request.getHeaders().get(HttpHeader.CONTENT_TYPE);
+            Optional<ContentType> contentType = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.CONTENT_TYPE))
+                    .map(ContentType::parseLenient);
 
-            if (content.length == 0 && contentType == null) {
+            if (content.length == 0 && contentType.isEmpty()) {
                 return null;
             }
 
-            long contentLength = request.getHeaders().getLongField(HttpHeader.CONTENT_LENGTH);
-            String contentEncoding = request.getHeaders().get(HttpHeader.CONTENT_ENCODING);
-            String transferEncoding = request.getHeaders().get(HttpHeader.TRANSFER_ENCODING);
+            OptionalLong contentLength = getContentLength(jettyRequest);
+            Optional<String> contentEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.CONTENT_ENCODING));
+            Optional<String> transferEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.TRANSFER_ENCODING));
 
-            return new InMemoryBody(content,
-                                    Optional.ofNullable(contentType).map(ContentType::parseLenient),
-                                    contentLength != -1 ? OptionalLong.of(contentLength) : OptionalLong.empty(),
-                                    Optional.ofNullable(contentEncoding),
-                                    Optional.ofNullable(transferEncoding));
+            if (contentType.isPresent() && contentType.get().matches(ContentType.APPLICATION_FORM_URLENCODED)) {
+                return new Request.UrlEncodedFormBody(content, contentType, contentLength, contentEncoding, transferEncoding);
+            }
+
+            return new InMemoryBody(content, contentType, contentLength, contentEncoding, transferEncoding);
+        }
+
+        private static OptionalLong getContentLength(org.eclipse.jetty.server.Request jettyRequest) {
+            long contentLength = jettyRequest.getHeaders().getLongField(HttpHeader.CONTENT_LENGTH);
+            return contentLength != -1 ? OptionalLong.of(contentLength) : OptionalLong.empty();
         }
     }
 

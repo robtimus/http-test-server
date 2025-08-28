@@ -27,7 +27,6 @@ import java.util.function.Consumer;
 import org.json.JSONException;
 import org.json.JSONObject;
 import com.github.robtimus.test.httpserver.ContentType;
-import com.github.robtimus.test.httpserver.Parameters;
 import com.github.robtimus.test.httpserver.Request;
 
 @SuppressWarnings("nls")
@@ -133,29 +132,26 @@ enum RequestField {
     }
 
     private static void process(JSONObject responseJson, Request.Body body, Set<RequestField> dataFields) throws IOException {
-        ContentType contentType = body.contentType().orElse(null);
-        if (contentType != null) {
-            if (contentType.matches(ContentType.MULTIPART_FORM_DATA)) {
-                // TODO: parse and add to form and files
-                // Keep the defaults for data and json
-                return;
+        // TODO: support multipart/form-data, and add to form and files
+        // Keep the defaults for data and json
+
+        if (body instanceof Request.UrlEncodedFormBody formBody) {
+            // Keep the defaults for data, files and json
+            JSONObject form = responseJson.optJSONObject("form");
+            if (form != null) {
+                formBody.parameters()
+                        .forEach((name, value) -> form.accumulate(name, value.orElse("")));
             }
-            if (contentType.matches(ContentType.APPLICATION_FORM_URLENCODED)) {
-                // Keep the defaults for data, files and json
-                JSONObject form = responseJson.optJSONObject("form");
-                if (form != null) {
-                    Parameters.parse(body.contentString())
-                            .forEach((name, value) -> form.accumulate(name, value.orElse("")));
-                }
-                return;
-            }
+            return;
         }
         // Not a multipart or form; keep the defaults for form and files, but try data and json
+
+        Request.RawBody rawBody = (Request.RawBody) body;
         if (dataFields.contains(DATA)) {
-            setData(responseJson, body, contentType);
+            setData(responseJson, rawBody);
         }
         if (dataFields.contains(JSON)) {
-            String contentString = body.contentString();
+            String contentString = rawBody.contentString();
             if (!contentString.isBlank()) {
                 try {
                     responseJson.put("json", new JSONObject(contentString));
@@ -166,10 +162,12 @@ enum RequestField {
         }
     }
 
-    private static void setData(JSONObject responseJson, Request.Body body, ContentType contentType) throws IOException {
+    private static void setData(JSONObject responseJson, Request.RawBody body) throws IOException {
         String data = body.contentString();
         if (data.codePoints().anyMatch(c -> Character.isISOControl(c) && c != '\t' && c != '\r' && c != '\n')) {
-            String mimeType = contentType != null ? contentType.mimeType() : "application/octet-stream";
+            String mimeType = body.contentType()
+                    .map(ContentType::mimeType)
+                    .orElse("application/octet-stream");
             data = "data:" + mimeType + ";base64," + body.content(Base64.getEncoder());
         }
         setData(responseJson, data);
