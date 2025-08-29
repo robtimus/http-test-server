@@ -25,6 +25,7 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
 import com.github.robtimus.test.httpserver.Header;
+import com.github.robtimus.test.httpserver.Parameter;
 
 /**
  * A factory for URIs to endpoints similar to those of <a href="https://httpbin.org/">https://httpbin.org/</a>.
@@ -621,10 +622,57 @@ public final class HttpBinUris {
         return addPath(baseUri, "/uuid");
     }
 
+    // Anything
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#anything()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param parameters Any query parameter to add.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#anything()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI anything(URI baseUri, Parameter... parameters) {
+        StringBuilder uri = new StringBuilder()
+                .append(baseUri)
+                .append("/anything");
+        addParameters(uri, parameters);
+        return URI.create(uri.toString());
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#anything()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param anything The suffix for the URI path.
+     * @param parameters Any query parameter to add.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#anything()}.
+     * @throws NullPointerException If the given base URI or path suffix is {@code null}.
+     */
+    public static URI anything(URI baseUri, String anything, Parameter... parameters) {
+        Objects.requireNonNull(anything);
+        StringBuilder uri = new StringBuilder()
+                .append(baseUri)
+                .append("/anything/")
+                .append(anything);
+        addParameters(uri, parameters);
+        return URI.create(uri.toString());
+    }
+
     // utility methods
 
     private static URI addPath(URI baseUri, String path) {
         Objects.requireNonNull(baseUri);
         return URI.create(baseUri + path);
+    }
+
+    private static void addParameters(StringBuilder uri, Parameter... parameters) {
+        char separator = '?';
+        for (Parameter parameter : parameters) {
+            uri.append(separator);
+            uri.append(URLEncoder.encode(parameter.name(), UTF_8));
+            parameter.value().ifPresent(value -> uri.append('=').append(URLEncoder.encode(value, UTF_8)));
+            separator = '&';
+        }
     }
 }

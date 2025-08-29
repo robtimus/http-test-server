@@ -20,6 +20,7 @@ package com.github.robtimus.test.httpserver.httpbin;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.lessThan;
@@ -62,6 +63,7 @@ import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.HttpEntity;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -72,6 +74,7 @@ import org.junitpioneer.jupiter.cartesian.CartesianTest;
 import com.github.robtimus.junit.support.extension.testresource.Encoding;
 import com.github.robtimus.junit.support.extension.testresource.TestResource;
 import com.github.robtimus.test.httpserver.Header;
+import com.github.robtimus.test.httpserver.Parameter;
 import com.github.robtimus.test.httpserver.StatusCode;
 import com.github.robtimus.test.httpserver.httpbin.HttpBinUris.DripOptions;
 import com.github.robtimus.test.httpserver.httpbin.HttpBinUris.StreamBytesOptions;
@@ -485,9 +488,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
         @Test
         void testUnsupportedMethod() throws IOException {
-            server.addEndpoint(HttpBinEndpoints.hiddenBasicAuth());
+            server.addEndpoint(HttpBinEndpoints.status());
 
-            ClassicHttpRequest request = new HttpOptions(HttpBinUris.hiddenBasicAuth(server.baseUri(), "test-user", "test-pass"));
+            ClassicHttpRequest request = new HttpOptions(HttpBinUris.status(server.baseUri(), 200));
             sendRequest(request, response -> {
                 assertEquals(405, response.getCode());
                 assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -2199,6 +2202,95 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     });
                 }
             }
+        }
+    }
+
+    @Nested
+    class AnythingTest {
+
+        @Test
+        void testUnsupportedMethod() throws IOException {
+            server.addEndpoint(HttpBinEndpoints.anything());
+
+            ClassicHttpRequest request = new HttpOptions(HttpBinUris.anything(server.baseUri()));
+            sendRequest(request, response -> {
+                assertEquals(405, response.getCode());
+                assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+            });
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = { "DELETE", "GET", "PATCH", "POST", "DELETE" })
+        void testWithoutPathSuffix(String method) throws IOException {
+            server.addEndpoint(HttpBinEndpoints.anything());
+
+            ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.anything(server.baseUri(),
+                    new Parameter("param1", "value1"),
+                    new Parameter("param2", "value2"),
+                    new Parameter("param3", ""),
+                    new Parameter("param4", null),
+                    new Parameter("param2", "value2a")));
+            sendRequest(request, response -> {
+                assertEquals(200, response.getCode());
+
+                JSONObject responseJson = assertJsonEntity(response);
+
+                assertKeys(responseJson, Set.of("url", "args", "headers", "origin", "method", "form", "data", "files", "json"));
+
+                assertUrl(responseJson, request);
+                assertArgs(responseJson, new JSONObject()
+                        .put("param1", "value1")
+                        .put("param2", new JSONArray()
+                                .put("value2")
+                                .put("value2a"))
+                        .put("param3", "")
+                        .put("param4", ""));
+                assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                assertOrigin(responseJson);
+                assertMethod(responseJson, method);
+                assertForm(responseJson, new JSONObject());
+                assertData(responseJson, "");
+                assertFiles(responseJson, new JSONObject());
+                assertJson(responseJson, null);
+            });
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = { "DELETE", "GET", "PATCH", "POST", "DELETE" })
+        void testWithPathSuffix(String method) throws IOException {
+            server.addEndpoint(HttpBinEndpoints.anything());
+
+            ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.anything(server.baseUri(), "suffix/parts",
+                    new Parameter("param1", "value1"),
+                    new Parameter("param2", "value2"),
+                    new Parameter("param3", ""),
+                    new Parameter("param4", null),
+                    new Parameter("param2", "value2a")));
+            sendRequest(request, response -> {
+                assertEquals(200, response.getCode());
+
+                JSONObject responseJson = assertJsonEntity(response);
+
+                assertKeys(responseJson, Set.of("url", "args", "headers", "origin", "method", "form", "data", "files", "json"));
+
+                assertUrl(responseJson, request);
+                assertThat(responseJson.getString("url"),
+                        endsWith("/anything/suffix/parts?param1=value1&param2=value2&param3=&param4&param2=value2a"));
+                assertArgs(responseJson, new JSONObject()
+                        .put("param1", "value1")
+                        .put("param2", new JSONArray()
+                                .put("value2")
+                                .put("value2a"))
+                        .put("param3", "")
+                        .put("param4", ""));
+                assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                assertOrigin(responseJson);
+                assertMethod(responseJson, method);
+                assertForm(responseJson, new JSONObject());
+                assertData(responseJson, "");
+                assertFiles(responseJson, new JSONObject());
+                assertJson(responseJson, null);
+            });
         }
     }
 

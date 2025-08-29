@@ -210,11 +210,11 @@ public final class HttpBinEndpoints {
      * <a href="https://httpbin.org/#/Status_codes/get_status__codes_">GET /status/{codes}</a>,
      * <a href="https://httpbin.org/#/Status_codes/patch_status__codes_">PATCH /status/{codes}</a>,
      * <a href="https://httpbin.org/#/Status_codes/post_status__codes_">POST /status/{codes}</a> and
-     * <a href="https://httpbin.org/#/Status_codes/put_status__codes_">PUT/status/{codes}</a>. It only supports one specific code, not a comma
+     * <a href="https://httpbin.org/#/Status_codes/put_status__codes_">PUT /status/{codes}</a>. It only supports one specific code, not a comma
      * separated list of weighted codes. It allows only codes between 100 and 599, inclusive.
      *
      * @return An endpoint similar to <code>DELETE /status/{codes}</code>, <code>GET /status/{codes}</code>, <code>PATCH /status/{codes}</code>,
-     *         <code>POST /status/{codes}</code> and <code>PUT/status/{codes}</code>.
+     *         <code>POST /status/{codes}</code> and <code>PUT /status/{codes}</code>.
      */
     public static Endpoint status() {
         return createEndpoint("/status/(?<code>[1-5][0-9]{2})", ALL_METHODS, (request, response) -> {
@@ -531,7 +531,7 @@ public final class HttpBinEndpoints {
     // Dynamic data
 
     /**
-     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_base64__value_">GET /base64/{value}</a>.
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Dynamic_data/get_base64__value_">GET /base64/{value}</a>.
      * There are some differences though:
      * <ul>
      *   <li>This endpoint supports decoding to binary data. To facilitate this, responses will have an {@code application/octet-stream} content
@@ -558,7 +558,7 @@ public final class HttpBinEndpoints {
     }
 
     /**
-     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_bytes__n_">GET /bytes/{n}</a>.
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Dynamic_data/get_bytes__n_">GET /bytes/{n}</a>.
      *
      * @return An endpoint similar to <code>GET /bytes/{n}</code>.
      */
@@ -581,11 +581,11 @@ public final class HttpBinEndpoints {
     }
 
     /**
-     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/delete_delay__delay_">DELETE /delay/{delay}</a>,
-     * <a href="https://httpbin.org/#/Response_formats/get_delay__delay_">GET /delay/{delay}</a>,
-     * <a href="https://httpbin.org/#/Response_formats/patch_delay__delay_">PATCH /delay/{delay}</a>,
-     * <a href="https://httpbin.org/#/Response_formats/post_delay__delay_">POST /delay/{delay}</a> and
-     * <a href="https://httpbin.org/#/Response_formats/put_delay__delay_">PUT /delay/{delay}</a>.
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Dynamic_data/delete_delay__delay_">DELETE /delay/{delay}</a>,
+     * <a href="https://httpbin.org/#/Dynamic_data/get_delay__delay_">GET /delay/{delay}</a>,
+     * <a href="https://httpbin.org/#/Dynamic_data/patch_delay__delay_">PATCH /delay/{delay}</a>,
+     * <a href="https://httpbin.org/#/Dynamic_data/post_delay__delay_">POST /delay/{delay}</a> and
+     * <a href="https://httpbin.org/#/Dynamic_data/put_delay__delay_">PUT /delay/{delay}</a>.
      *
      * @return An endpoint similar to <code>DELETE /delay/{delay}</code>, <code>GET /delay/{delay}</code>, <code>PATCH /delay/{delay}</code>,
      *         <code>POST /delay/{delay}</code> and <code>PUT /delay/{delay}</code>.
@@ -606,7 +606,7 @@ public final class HttpBinEndpoints {
     }
 
     /**
-     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_drip">GET /drip</a>.
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Dynamic_data/get_drip">GET /drip</a>.
      * Note that the default delay is 0 seconds, also on httpbin.org, not the documented 2 seconds.
      *
      * @return An endpoint similar to <code>GET /drip</code>.
@@ -655,7 +655,7 @@ public final class HttpBinEndpoints {
     }
 
     /**
-     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_links__n___offset_">GET /links/{n}/{offset}</a>.
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Dynamic_data/get_links__n___offset_">GET /links/{n}/{offset}</a>.
      *
      * @return An endpoint similar to <code>GET /links/{n}/{offset}</code>.
      */
@@ -681,7 +681,7 @@ public final class HttpBinEndpoints {
     }
 
     /**
-     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_range__numbytes_">GET /range/{numbytes}</a>.
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Dynamic_data/get_range__numbytes_">GET /range/{numbytes}</a>.
      * It does not support specifying a duration.
      *
      * @return An endpoint similar to <code>GET /range/{numbytes}</code>.
@@ -800,7 +800,7 @@ public final class HttpBinEndpoints {
     }
 
     /**
-     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_stream_bytes__n_">GET /stream-bytes/{n}</a>.
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Dynamic_data/get_stream_bytes__n_">GET /stream-bytes/{n}</a>.
      *
      * @return An endpoint similar to <code>GET /stream-bytes/{n}</code>.
      */
@@ -833,7 +833,7 @@ public final class HttpBinEndpoints {
     }
 
     /**
-     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_stream__n_">GET /stream/{n}</a>.
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Dynamic_data/get_stream__n_">GET /stream/{n}</a>.
      *
      * @return An endpoint similar to <code>GET /stream/{n}</code>.
      */
@@ -855,7 +855,7 @@ public final class HttpBinEndpoints {
     }
 
     /**
-     * Returns an endpoint similar to <a href="https://httpbin.org/#/Response_formats/get_uuid">GET /uuid</a>.
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Dynamic_data/get_uuid">GET /uuid</a>.
      *
      * @return An endpoint similar to <code>GET /uuid</code>.
      */
@@ -863,6 +863,30 @@ public final class HttpBinEndpoints {
         return createEndpoint("/uuid", "GET", (request, response) ->
                 respondJson(response, new JSONObject()
                         .put("uuid", UUID.randomUUID().toString())));
+    }
+
+    // Anything
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Anything/delete_anything">DELETE /anything</a>,
+     * <a href="https://httpbin.org/#/Anything/get_anything">GET /anything</a>,
+     * <a href="https://httpbin.org/#/Anything/patch_anything">PATCH /anything</a>,
+     * <a href="https://httpbin.org/#/Anything/post_anything">POST /anything</a>,
+     * <a href="https://httpbin.org/#/Anything/put_anything">PUT /anything</a>,
+     * <a href="https://httpbin.org/#/Anything/delete_anything__anything_">DELETE /anything/{anything}</a>,
+     * <a href="https://httpbin.org/#/Anything/get_anything__anything_">GET /anything/{anything}</a>,
+     * <a href="https://httpbin.org/#/Anything/patch_anything__anything_">PATCH /anything/{anything}</a>,
+     * <a href="https://httpbin.org/#/Anything/post_anything__anything_">POST /anything/{anything}</a> and
+     * <a href="https://httpbin.org/#/Anything/put_anything__anything_">PUT /anything/{anything}</a>.
+     *
+     * @return An endpoint similar to <code>DELETE /anything</code>, <code>GET /anything</code>, <code>PATCH /anything</code>,
+     *         <code>POST /anything</code>, <code>PUT /anything</code>, <code>DELETE /anything/{anything}</code>,
+     *         <code>GET /anything/{anything}</code>, <code>PATCH /anything/{anything}</code>, <code>POST /anything/{anything}</code> and
+     *         <code>PUT /anything/{anything}</code>.
+     */
+    public static Endpoint anything() {
+        return createEndpoint("/anything(?:/(?<anything>.*))?", ALL_METHODS, (request, response) ->
+                respondJson(request, response, URL, ARGS, HEADERS, ORIGIN, METHOD, FORM, DATA, FILES, JSON));
     }
 
     // utility
