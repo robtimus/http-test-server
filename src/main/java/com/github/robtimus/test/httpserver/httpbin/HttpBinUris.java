@@ -36,6 +36,8 @@ import com.github.robtimus.test.httpserver.Parameter;
 @SuppressWarnings("nls")
 public final class HttpBinUris {
 
+    private static final Parameter[] NO_PARAMETERS = {};
+
     private HttpBinUris() {
     }
 
@@ -630,6 +632,98 @@ public final class HttpBinUris {
      */
     public static URI uuid(URI baseUri) {
         return addPath(baseUri, "/uuid");
+    }
+
+    // Redirects
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#absoluteRedirect()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param n The number of redirects.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#absoluteRedirect()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI absoluteRedirect(URI baseUri, int n) {
+        return addPath(baseUri, "/absolute-redirect/" + n);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#redirectTo()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param url The URL to redirect to.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#redirectTo()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI redirectTo(URI baseUri, String url) {
+        return redirectTo(baseUri, new Parameter("url", url));
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#redirectTo()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param url The URL to redirect to.
+     * @param statusCode The status code to use.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#redirectTo()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI redirectTo(URI baseUri, String url, int statusCode) {
+        return redirectTo(baseUri, new Parameter("url", url), new Parameter("status_code", Integer.toString(statusCode)));
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#redirectTo()}. The URL to redirect to should be sent as parameter {@code url} in an
+     * {@code application/x-www-form-urlencoded} body. The status code to use, if applicable, should be sent as parameter {@code status_code}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#redirectTo()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI redirectTo(URI baseUri) {
+        return redirectTo(baseUri, NO_PARAMETERS);
+    }
+
+    private static URI redirectTo(URI baseUri, Parameter... parameters) {
+        return addPath(baseUri, "/redirect-to", parameters);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#redirect()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param n The number of redirects.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#redirect()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI redirect(URI baseUri, int n) {
+        return addPath(baseUri, "/redirect/" + n);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#redirect()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param n The number of redirects.
+     * @param absolute {@code true} to use absolute redirects, or {@code false} to use relative redirects.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#redirect()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI redirect(URI baseUri, int n, boolean absolute) {
+        return addPath(baseUri, "/redirect/" + n + "?absolute=" + absolute);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#relativeRedirect()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param n The number of redirects.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#relativeRedirect()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI relativeRedirect(URI baseUri, int n) {
+        return addPath(baseUri, "/relative-redirect/" + n);
     }
 
     // Anything

@@ -57,12 +57,15 @@ import org.apache.hc.client5.http.classic.methods.HttpPatch;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.classic.methods.HttpPut;
 import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
+import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.HttpEntity;
+import org.apache.hc.core5.http.NameValuePair;
+import org.apache.hc.core5.http.message.BasicNameValuePair;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Nested;
@@ -2203,6 +2206,351 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                         assertEquals(true, responseJson.get("deflated"));
                     });
                 }
+            }
+        }
+    }
+
+    @Nested
+    class RedirectsTest {
+
+        @Nested
+        class AbsoluteRedirectTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.absoluteRedirect());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.absoluteRedirect(server.baseUri(), 1));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testSingleRedirect() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.absoluteRedirect());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.absoluteRedirect(server.baseUri(), 1));
+                sendRequest(request, response -> {
+                    assertEquals(302, response.getCode());
+
+                    assertHeader(response, "Location", server.baseUri() + "/get");
+
+                    assertNoEntity(response);
+                });
+            }
+
+            @ParameterizedTest
+            @ValueSource(ints = { 2, 5, 10 })
+            void testMultipleRedirects(int n) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.absoluteRedirect());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.absoluteRedirect(server.baseUri(), n));
+                sendRequest(request, response -> {
+                    assertEquals(302, response.getCode());
+
+                    assertHeader(response, "Location", server.baseUri() + "/absolute-redirect/" + (n - 1));
+
+                    assertNoEntity(response);
+                });
+            }
+        }
+
+        @Nested
+        class RedirectToTest {
+
+            @Test
+            void testUnsupportedMethod() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.redirectTo());
+
+                ClassicHttpRequest request = new HttpOptions(HttpBinUris.redirectTo(server.baseUri(), server.baseUri() + "/status/200"));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Nested
+            class WithDefaultStatusCodeTest {
+
+                @ParameterizedTest
+                @ValueSource(strings = { "DELETE", "GET", "PATCH", "POST", "PUT" })
+                void testUsingQueryParameters(String method) throws IOException {
+                    server.addEndpoint(HttpBinEndpoints.redirectTo());
+
+                    String url = server.baseUri() + "/status/200";
+
+                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(server.baseUri(), url));
+                    sendRequest(request, response -> {
+                        assertEquals(302, response.getCode());
+
+                        assertHeader(response, "Location", url);
+
+                        assertNoEntity(response);
+                    });
+                }
+
+                @ParameterizedTest
+                @ValueSource(strings = { "PATCH", "POST", "PUT" })
+                void testUsingFormPost(String method) throws IOException {
+                    server.addEndpoint(HttpBinEndpoints.redirectTo());
+
+                    String url = server.baseUri() + "/status/200";
+
+                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(server.baseUri()));
+                    List<NameValuePair> parameters = List.of(new BasicNameValuePair("url", url));
+                    try (HttpEntity entity = new UrlEncodedFormEntity(parameters)) {
+                        request.setEntity(entity);
+
+                        sendRequest(request, response -> {
+                            assertEquals(302, response.getCode());
+
+                            assertHeader(response, "Location", url);
+
+                            assertNoEntity(response);
+                        });
+                    }
+                }
+            }
+
+            @Nested
+            class WithCustomStatusCodeInRangeTest {
+
+                @ParameterizedTest
+                @ValueSource(strings = { "DELETE", "GET", "PATCH", "POST", "PUT" })
+                void testUsingQueryParameters(String method) throws IOException {
+                    server.addEndpoint(HttpBinEndpoints.redirectTo());
+
+                    String url = server.baseUri() + "/status/200";
+
+                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(server.baseUri(), url, 301));
+                    sendRequest(request, response -> {
+                        assertEquals(301, response.getCode());
+
+                        assertHeader(response, "Location", url);
+
+                        assertNoEntity(response);
+                    });
+                }
+
+                @ParameterizedTest
+                @ValueSource(strings = { "PATCH", "POST", "PUT" })
+                void testUsingFormPost(String method) throws IOException {
+                    server.addEndpoint(HttpBinEndpoints.redirectTo());
+
+                    String url = server.baseUri() + "/status/200";
+
+                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(server.baseUri()));
+                    List<NameValuePair> parameters = List.of(new BasicNameValuePair("url", url), new BasicNameValuePair("status_code", "301"));
+                    try (HttpEntity entity = new UrlEncodedFormEntity(parameters)) {
+                        request.setEntity(entity);
+
+                        sendRequest(request, response -> {
+                            assertEquals(301, response.getCode());
+
+                            assertHeader(response, "Location", url);
+
+                            assertNoEntity(response);
+                        });
+                    }
+                }
+            }
+
+            @Nested
+            class WithCustomStatusCodeNotInRangeTest {
+
+                @CartesianTest
+                void testUsingQueryParameters(
+                        @CartesianTest.Values(strings = { "DELETE", "GET", "PATCH", "POST", "PUT" }) String method,
+                        @CartesianTest.Values(ints = { 299, 400 }) int statusCode) throws IOException {
+
+                    server.addEndpoint(HttpBinEndpoints.redirectTo());
+
+                    String url = server.baseUri() + "/status/200";
+
+                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(server.baseUri(), url, statusCode));
+                    sendRequest(request, response -> {
+                        assertEquals(302, response.getCode());
+
+                        assertHeader(response, "Location", url);
+
+                        assertNoEntity(response);
+                    });
+                }
+
+                @CartesianTest
+                void testUsingFormPost(
+                        @CartesianTest.Values(strings = { "DELETE", "GET", "PATCH", "POST", "PUT" }) String method,
+                        @CartesianTest.Values(strings = { "299", "400" }) String statusCode) throws IOException {
+
+                    server.addEndpoint(HttpBinEndpoints.redirectTo());
+
+                    String url = server.baseUri() + "/status/200";
+
+                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(server.baseUri()));
+                    List<NameValuePair> parameters = List.of(new BasicNameValuePair("url", url), new BasicNameValuePair("status_code", statusCode));
+                    try (HttpEntity entity = new UrlEncodedFormEntity(parameters)) {
+                        request.setEntity(entity);
+
+                        sendRequest(request, response -> {
+                            assertEquals(302, response.getCode());
+
+                            assertHeader(response, "Location", url);
+
+                            assertNoEntity(response);
+                        });
+                    }
+                }
+            }
+        }
+
+        @Nested
+        class RedirectTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.redirect());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirect(server.baseUri(), 1));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testSingleDefaultRedirect() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.redirect());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(server.baseUri(), 1));
+                sendRequest(request, response -> {
+                    assertEquals(302, response.getCode());
+
+                    assertHeader(response, "Location", "/get");
+
+                    assertNoEntity(response);
+                });
+            }
+
+            @ParameterizedTest
+            @ValueSource(ints = { 2, 5, 10 })
+            void testMultipleDefaultRedirects(int n) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.redirect());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(server.baseUri(), n));
+                sendRequest(request, response -> {
+                    assertEquals(302, response.getCode());
+
+                    assertHeader(response, "Location", "/relative-redirect/" + (n - 1));
+
+                    assertNoEntity(response);
+                });
+            }
+
+            @Test
+            void testSingleRelativeRedirect() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.redirect());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(server.baseUri(), 1, false));
+                sendRequest(request, response -> {
+                    assertEquals(302, response.getCode());
+
+                    assertHeader(response, "Location", "/get");
+
+                    assertNoEntity(response);
+                });
+            }
+
+            @ParameterizedTest
+            @ValueSource(ints = { 2, 5, 10 })
+            void testMultipleRelativeRedirects(int n) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.redirect());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(server.baseUri(), n, false));
+                sendRequest(request, response -> {
+                    assertEquals(302, response.getCode());
+
+                    assertHeader(response, "Location", "/relative-redirect/" + (n - 1));
+
+                    assertNoEntity(response);
+                });
+            }
+
+            @Test
+            void testSingleAbsoluteRedirect() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.redirect());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(server.baseUri(), 1, true));
+                sendRequest(request, response -> {
+                    assertEquals(302, response.getCode());
+
+                    assertHeader(response, "Location", server.baseUri() + "/get");
+
+                    assertNoEntity(response);
+                });
+            }
+
+            @ParameterizedTest
+            @ValueSource(ints = { 2, 5, 10 })
+            void testMultipleAbsoluteRedirects(int n) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.redirect());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(server.baseUri(), n, true));
+                sendRequest(request, response -> {
+                    assertEquals(302, response.getCode());
+
+                    assertHeader(response, "Location", server.baseUri() + "/absolute-redirect/" + (n - 1));
+
+                    assertNoEntity(response);
+                });
+            }
+        }
+
+        @Nested
+        class RelativeRedirectTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.relativeRedirect());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.relativeRedirect(server.baseUri(), 1));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testSingleRedirect() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.relativeRedirect());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.relativeRedirect(server.baseUri(), 1));
+                sendRequest(request, response -> {
+                    assertEquals(302, response.getCode());
+
+                    assertHeader(response, "Location", "/get");
+
+                    assertNoEntity(response);
+                });
+            }
+
+            @ParameterizedTest
+            @ValueSource(ints = { 2, 5, 10 })
+            void testMultipleRedirects(int n) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.relativeRedirect());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.relativeRedirect(server.baseUri(), n));
+                sendRequest(request, response -> {
+                    assertEquals(302, response.getCode());
+
+                    assertHeader(response, "Location", "/relative-redirect/" + (n - 1));
+
+                    assertNoEntity(response);
+                });
             }
         }
     }

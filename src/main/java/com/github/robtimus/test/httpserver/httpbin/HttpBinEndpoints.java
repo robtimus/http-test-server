@@ -74,6 +74,8 @@ public final class HttpBinEndpoints {
     // While technically not all, these are all that are supported by httpbin.org
     private static final Set<String> ALL_METHODS = Set.of("DELETE", "GET", "PATCH", "POST", "PUT");
 
+    private static final String LOCATION_HEADER = "Location";
+
     private static final Pattern COMMA_SPLIT_PATTERN = Pattern.compile(",");
     private static final Pattern ETAG_PATTERN = Pattern.compile("\\s*(?:W/)?\"?([^\"]+)\"?\\s*");
     private static final Pattern RANGE_PATTERN = Pattern.compile("bytes=(?<first>\\d*)-(?<last>\\d*)");
@@ -222,7 +224,7 @@ public final class HttpBinEndpoints {
 
             response.setStatusCode(statusCode);
             switch (statusCode) {
-                case 301, 302, 303, 305, 307 -> response.addHeader("Location", "/redirect/1");
+                case 301, 302, 303, 305, 307 -> response.addHeader(LOCATION_HEADER, "/redirect/1");
                 case 401 -> response.addHeader("WWW-Authenticate", "Basic realm=\"Fake Realm\"");
                 case 402 -> {
                     // httpbin.org is bit more crude here
@@ -863,6 +865,104 @@ public final class HttpBinEndpoints {
         return createEndpoint("/uuid", "GET", (request, response) ->
                 respondJson(response, new JSONObject()
                         .put("uuid", UUID.randomUUID().toString())));
+    }
+
+    // Redirects
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Redirects/get_absolute_redirect__n_">GET /absolute-redirect/{n}</a>.
+     *
+     * @return An endpoint similar to <code>GET GET /absolute-redirect/{n}</code>.
+     */
+    public static Endpoint absoluteRedirect() {
+        return createEndpoint("/absolute-redirect/(?<n>[1-9]\\d{0,3})", "GET", (request, response) -> {
+            int n = Integer.parseInt(request.pathMatchResult().group("n"));
+
+            redirect(request, response, n, true);
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Redirects/delete_redirect_to">DELETE /redirect-to</a>,
+     * <a href="https://httpbin.org/#/Redirects/get_redirect_to">GET /redirect-to</a>,
+     * <a href="https://httpbin.org/#/Redirects/patch_redirect_to">PATCH /redirect-to</a>,
+     * <a href="https://httpbin.org/#/Redirects/post_redirect_to">POST /redirect-to</a> and
+     * <a href="https://httpbin.org/#/Redirects/put_redirect_to">PUT /redirect-to</a>.
+     *
+     * @return An endpoint similar to <code>DELETE /redirect-to</code>, <code>GET /redirect-to</code>, <code>PATCH /redirect-to</code>,
+     *         <code>POST /redirect-to</code> and <code>PUT /redirect-to</code>.
+     */
+    public static Endpoint redirectTo() {
+        return createEndpoint("/redirect-to", ALL_METHODS, (request, response) -> {
+            String url = request.body()
+                    .filter(Request.UrlEncodedFormBody.class::isInstance)
+                    .map(Request.UrlEncodedFormBody.class::cast)
+                    .flatMap(body -> body.parameters().firstValue("url"))
+                    .or(() -> request.queryParameters()
+                            .firstValue("url"))
+                    .orElseThrow();
+
+            int statusCode = request.body()
+                    .filter(Request.UrlEncodedFormBody.class::isInstance)
+                    .map(Request.UrlEncodedFormBody.class::cast)
+                    .flatMap(body -> body.parameters().firstValue("status_code"))
+                    .or(() -> request.queryParameters()
+                            .firstValue("status_code"))
+                    .map(Integer::valueOf)
+                    .filter(code -> code >= 300 && code < 400)
+                    .orElse(StatusCode.FOUND);
+
+            response.setStatusCode(statusCode);
+            response.addHeader(LOCATION_HEADER, url);
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Redirects/get_redirect__n_">GET /redirect/{n}</a>.
+     *
+     * @return An endpoint similar to <code>GET GET /redirect/{n}</code>.
+     */
+    public static Endpoint redirect() {
+        return createEndpoint("/redirect/(?<n>[1-9]\\d{0,3})", "GET", (request, response) -> {
+            int n = Integer.parseInt(request.pathMatchResult().group("n"));
+
+            boolean absolute = request.queryParameters()
+                    .firstValue("absolute")
+                    .map(Boolean::valueOf)
+                    .orElse(false);
+
+            redirect(request, response, n, absolute);
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Redirects/get_relative_redirect__n_">GET /relative-redirect/{n}</a>.
+     *
+     * @return An endpoint similar to <code>GET GET /relative-redirect/{n}</code>.
+     */
+    public static Endpoint relativeRedirect() {
+        return createEndpoint("/relative-redirect/(?<n>[1-9]\\d{0,3})", "GET", (request, response) -> {
+            int n = Integer.parseInt(request.pathMatchResult().group("n"));
+
+            redirect(request, response, n, false);
+        });
+    }
+
+    private static void redirect(Request request, Response response, int n, boolean absolute) {
+        // n > 1, enforced by the pattern
+        String kind = absolute ? "absolute" : "relative";
+
+        String relativeLocation = n == 1
+                ? "/get"
+                : "/%s-redirect/%d".formatted(kind, n - 1);
+
+        String location = absolute
+                ? request.uri().resolve(relativeLocation).toString()
+                : relativeLocation;
+
+        response.setStatusCode(StatusCode.FOUND);
+        response.addHeader(LOCATION_HEADER, location);
+        // Don't include any response body like httpbin.org does
     }
 
     // Anything
