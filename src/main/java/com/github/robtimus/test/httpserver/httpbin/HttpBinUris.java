@@ -45,55 +45,60 @@ public final class HttpBinUris {
      * Returns a URI for {@link HttpBinEndpoints#delete()}.
      *
      * @param baseUri The base URI for the URI.
+     * @param parameters Any query parameter to add to the URI.
      * @return A URI relative to the base URI for {@link HttpBinEndpoints#delete()}.
      * @throws NullPointerException If the given base URI is {@code null}.
      */
-    public static URI delete(URI baseUri) {
-        return addPath(baseUri, "/delete");
+    public static URI delete(URI baseUri, Parameter... parameters) {
+        return addPath(baseUri, "/delete", parameters);
     }
 
     /**
      * Returns a URI for {@link HttpBinEndpoints#get()}.
      *
      * @param baseUri The base URI for the URI.
+     * @param parameters Any query parameter to add to the URI.
      * @return A URI relative to the base URI for {@link HttpBinEndpoints#get()}.
      * @throws NullPointerException If the given base URI is {@code null}.
      */
-    public static URI get(URI baseUri) {
-        return addPath(baseUri, "/get");
+    public static URI get(URI baseUri, Parameter... parameters) {
+        return addPath(baseUri, "/get", parameters);
     }
 
     /**
      * Returns a URI for {@link HttpBinEndpoints#patch()}.
      *
      * @param baseUri The base URI for the URI.
+     * @param parameters Any query parameter to add to the URI.
      * @return A URI relative to the base URI for {@link HttpBinEndpoints#patch()}.
      * @throws NullPointerException If the given base URI is {@code null}.
      */
-    public static URI patch(URI baseUri) {
-        return addPath(baseUri, "/patch");
+    public static URI patch(URI baseUri, Parameter... parameters) {
+        return addPath(baseUri, "/patch", parameters);
     }
 
     /**
      * Returns a URI for {@link HttpBinEndpoints#post()}.
      *
      * @param baseUri The base URI for the URI.
+     * @param parameters Any query parameter to add to the URI.
      * @return A URI relative to the base URI for {@link HttpBinEndpoints#post()}.
      * @throws NullPointerException If the given base URI is {@code null}.
      */
-    public static URI post(URI baseUri) {
-        return addPath(baseUri, "/post");
+    public static URI post(URI baseUri, Parameter... parameters) {
+        return addPath(baseUri, "/post", parameters);
     }
 
     /**
      * Returns a URI for {@link HttpBinEndpoints#put()}.
      *
      * @param baseUri The base URI for the URI.
+     * @param parameters Any query parameter to add to the URI.
      * @return A URI relative to the base URI for {@link HttpBinEndpoints#put()}.
      * @throws NullPointerException If the given base URI is {@code null}.
      */
-    public static URI put(URI baseUri) {
-        return addPath(baseUri, "/put");
+    public static URI put(URI baseUri, Parameter... parameters) {
+        return addPath(baseUri, "/put", parameters);
     }
 
     // Auth
@@ -194,11 +199,12 @@ public final class HttpBinUris {
      * Returns a URI for {@link HttpBinEndpoints#cache()}.
      *
      * @param baseUri The base URI for the URI.
+     * @param parameters Any query parameter to add to the URI.
      * @return A URI relative to the base URI for {@link HttpBinEndpoints#cache()}.
      * @throws NullPointerException If the given base URI is {@code null}.
      */
-    public static URI cache(URI baseUri) {
-        return addPath(baseUri, "/cache");
+    public static URI cache(URI baseUri, Parameter... parameters) {
+        return addPath(baseUri, "/cache", parameters);
     }
 
     /**
@@ -206,11 +212,12 @@ public final class HttpBinUris {
      *
      * @param baseUri The base URI for the URI.
      * @param value The maximum cache-control age in seconds.
+     * @param parameters Any query parameter to add to the URI.
      * @return A URI relative to the base URI for {@link HttpBinEndpoints#cacheControl()}.
      * @throws NullPointerException If the given base URI is {@code null}.
      */
-    public static URI cacheControl(URI baseUri, int value) {
-        return addPath(baseUri, "/cache/" + value);
+    public static URI cacheControl(URI baseUri, int value, Parameter... parameters) {
+        return addPath(baseUri, "/cache/" + value, parameters);
     }
 
     /**
@@ -218,12 +225,13 @@ public final class HttpBinUris {
      *
      * @param baseUri The base URI for the URI.
      * @param eTag The ETag value to check against.
+     * @param parameters Any query parameter to add to the URI.
      * @return A URI relative to the base URI for {@link HttpBinEndpoints#eTag()}.
      * @throws NullPointerException If the given base URI or ETag value is {@code null}.
      */
-    public static URI eTag(URI baseUri, String eTag) {
+    public static URI eTag(URI baseUri, String eTag, Parameter... parameters) {
         Objects.requireNonNull(eTag);
-        return addPath(baseUri, "/etag/" + eTag);
+        return addPath(baseUri, "/etag/" + eTag, parameters);
     }
 
     /**
@@ -384,11 +392,12 @@ public final class HttpBinUris {
      *
      * @param baseUri The base URI for the URI.
      * @param delay The delay in (possibly fractional) seconds.
+     * @param parameters Any query parameter to add to the URI.
      * @return A URI relative to the base URI for {@link HttpBinEndpoints#delay()}.
      * @throws NullPointerException If the given base URI is {@code null}.
      */
-    public static URI delay(URI baseUri, double delay) {
-        return addPath(baseUri, "/delay/" + delay);
+    public static URI delay(URI baseUri, double delay, Parameter... parameters) {
+        return addPath(baseUri, "/delay/" + delay, parameters);
     }
 
     /**
@@ -604,11 +613,12 @@ public final class HttpBinUris {
      *
      * @param baseUri The base URI for the URI.
      * @param n The number of JSON responses to return.
+     * @param parameters Any query parameter to add to the URI.
      * @return A URI relative to the base URI for {@link HttpBinEndpoints#stream()}.
      * @throws NullPointerException If the given base URI is {@code null}.
      */
-    public static URI stream(URI baseUri, int n) {
-        return addPath(baseUri, "/stream/" + n);
+    public static URI stream(URI baseUri, int n, Parameter... parameters) {
+        return addPath(baseUri, "/stream/" + n, parameters);
     }
 
     /**
@@ -628,16 +638,12 @@ public final class HttpBinUris {
      * Returns a URI for {@link HttpBinEndpoints#anything()}.
      *
      * @param baseUri The base URI for the URI.
-     * @param parameters Any query parameter to add.
+     * @param parameters Any query parameter to add to the URI.
      * @return A URI relative to the base URI for {@link HttpBinEndpoints#anything()}.
      * @throws NullPointerException If the given base URI is {@code null}.
      */
     public static URI anything(URI baseUri, Parameter... parameters) {
-        StringBuilder uri = new StringBuilder()
-                .append(baseUri)
-                .append("/anything");
-        addParameters(uri, parameters);
-        return URI.create(uri.toString());
+        return addPath(baseUri, "/anything", parameters);
     }
 
     /**
@@ -645,18 +651,13 @@ public final class HttpBinUris {
      *
      * @param baseUri The base URI for the URI.
      * @param anything The suffix for the URI path.
-     * @param parameters Any query parameter to add.
+     * @param parameters Any query parameter to add to the URI.
      * @return A URI relative to the base URI for {@link HttpBinEndpoints#anything()}.
      * @throws NullPointerException If the given base URI or path suffix is {@code null}.
      */
     public static URI anything(URI baseUri, String anything, Parameter... parameters) {
         Objects.requireNonNull(anything);
-        StringBuilder uri = new StringBuilder()
-                .append(baseUri)
-                .append("/anything/")
-                .append(anything);
-        addParameters(uri, parameters);
-        return URI.create(uri.toString());
+        return addPath(baseUri, "/anything/" + anything, parameters);
     }
 
     // utility methods
@@ -664,6 +665,15 @@ public final class HttpBinUris {
     private static URI addPath(URI baseUri, String path) {
         Objects.requireNonNull(baseUri);
         return URI.create(baseUri + path);
+    }
+
+    private static URI addPath(URI baseUri, String path, Parameter... parameters) {
+        Objects.requireNonNull(baseUri);
+        StringBuilder uri = new StringBuilder()
+                .append(baseUri)
+                .append(path);
+        addParameters(uri, parameters);
+        return URI.create(uri.toString());
     }
 
     private static void addParameters(StringBuilder uri, Parameter... parameters) {

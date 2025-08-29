@@ -104,7 +104,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             void testDelete() throws IOException {
                 server.addEndpoint(HttpBinEndpoints.delete());
 
-                ClassicHttpRequest request = new HttpDelete(HttpBinUris.delete(server.baseUri()));
+                ClassicHttpRequest request = new HttpDelete(HttpBinUris.delete(server.baseUri(), new Parameter("param", "value")));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -113,7 +113,8 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertKeys(responseJson, Set.of("url", "args", "form", "data", "origin", "headers", "files", "json"));
 
                     assertUrl(responseJson, request);
-                    assertArgs(responseJson, new JSONObject());
+                    assertArgs(responseJson, new JSONObject()
+                            .put("param", "value"));
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, "");
                     assertOrigin(responseJson);
@@ -143,7 +144,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             void testGet() throws IOException {
                 server.addEndpoint(HttpBinEndpoints.get());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.get(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.get(server.baseUri(), new Parameter("param", "value")));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -152,7 +153,8 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertKeys(responseJson, Set.of("url", "args", "origin", "headers"));
 
                     assertUrl(responseJson, request);
-                    assertArgs(responseJson, new JSONObject());
+                    assertArgs(responseJson, new JSONObject()
+                            .put("param", "value"));
                     assertOrigin(responseJson);
                     assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
                 });
