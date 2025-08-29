@@ -22,9 +22,10 @@ import java.io.OutputStream;
 import java.util.Optional;
 import java.util.OptionalLong;
 
-final class ProvidedBody extends AbstractBody implements Response.Body {
+final class ProvidedBody implements Response.Body {
 
     private final ContentProvider contentProvider;
+    private final BodyMetadata metadata;
 
     ProvidedBody(ContentProvider contentProvider,
                  Optional<ContentType> contentType,
@@ -32,12 +33,37 @@ final class ProvidedBody extends AbstractBody implements Response.Body {
                  Optional<String> contentEncoding,
                  Optional<String> transferEncoding) {
 
-        super(contentType, contentLength, contentEncoding, transferEncoding);
         this.contentProvider = contentProvider;
+        this.metadata = new BodyMetadata(contentType, contentLength, contentEncoding, transferEncoding);
+    }
+
+    @Override
+    public Optional<ContentType> contentType() {
+        return metadata.contentType();
+    }
+
+    @Override
+    public OptionalLong contentLength() {
+        return metadata.contentLength();
+    }
+
+    @Override
+    public Optional<String> contentEncoding() {
+        return metadata.contentEncoding();
+    }
+
+    @Override
+    public Optional<String> transferEncoding() {
+        return metadata.transferEncoding();
     }
 
     @Override
     public void writeTo(OutputStream outputStream) throws IOException {
         contentProvider.writeTo(outputStream);
+    }
+
+    @Override
+    public String toString() {
+        return metadata.toString();
     }
 }

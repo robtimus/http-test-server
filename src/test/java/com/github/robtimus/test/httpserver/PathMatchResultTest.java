@@ -177,4 +177,10 @@ class PathMatchResultTest {
             assertEquals(pathMatchResult.group(i), matchResult.group(i));
         }
     }
+
+    @Test
+    void testToString() {
+        assertEquals("com.github.robtimus.test.httpserver.PathMatchResult[pattern=" + pattern + ", match=ABCD-efgh-123-456]",
+                pathMatchResult.toString());
+    }
 }

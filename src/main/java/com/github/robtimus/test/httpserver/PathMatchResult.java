@@ -26,6 +26,7 @@ import java.util.regex.Pattern;
  *
  * @author Rob Spoor
  */
+@SuppressWarnings("nls")
 public final class PathMatchResult {
 
     private final Matcher matcher;
@@ -141,5 +142,10 @@ public final class PathMatchResult {
      */
     public MatchResult asMatchResult() {
         return matcher.toMatchResult();
+    }
+
+    @Override
+    public String toString() {
+        return getClass().getName() + "[pattern=" + pattern() + ", match=" + group(0) + "]";
     }
 }

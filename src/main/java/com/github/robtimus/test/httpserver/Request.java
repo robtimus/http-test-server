@@ -17,21 +17,27 @@
 
 package com.github.robtimus.test.httpserver;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
-import java.nio.charset.Charset;
-import java.util.Base64;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * A representation of an HTTP request.
  *
  * @author Rob Spoor
  */
+@SuppressWarnings("nls")
 public interface Request {
 
     /**
@@ -117,7 +123,7 @@ public interface Request {
      *
      * @author Rob Spoor
      */
-    sealed interface Body permits RawBody, UrlEncodedFormBody {
+    sealed interface Body permits RawBody, UrlEncodedFormBody, MultipartFormDataBody {
 
         /**
          * Returns the content type.
@@ -153,88 +159,53 @@ public interface Request {
      *
      * @author Rob Spoor
      */
-    sealed interface RawBody extends Body permits InMemoryBody {
+    final class RawBody implements Body {
 
-        /**
-         * Returns the content.
-         *
-         * @return An input stream containing the content.
-         * @throws IOException If an I/O error occurs.
-         */
-        InputStream content() throws IOException;
+        private final RawContent content;
+        private final BodyMetadata metadata;
 
-        /**
-         * Returns the content as base64.
-         *
-         * @param encoder The base64 encoder to use.
-         * @return The content as base64.
-         * @throws NullPointerException If the given base64 encoder is {@code null}.
-         * @throws IOException If an I/O error occurs.
-         */
-        String content(Base64.Encoder encoder) throws IOException;
+        RawBody(RawContent content,
+                Optional<ContentType> contentType,
+                OptionalLong contentLength,
+                Optional<String> contentEncoding,
+                Optional<String> transferEncoding) {
 
-        /**
-         * Converts the content and returns the result.
-         *
-         * @implSpec This method calls {@link #content()}, then provides its result to the given {@link ContentConverter}.
-         * @param <R> The type of the conversion result.
-         * @param <X> The type of exception that can be thrown.
-         * @param converter The {@link ContentConverter} to use for converting the content.
-         * @return The converted content.
-         * @throws NullPointerException If the given {@link ContentConverter} is {@code null}.
-         * @throws IOException If an I/O error occurs.
-         * @throws X If the content could not be converted.
-         */
-        default <R, X extends Exception> R content(ContentConverter<? extends R, X> converter) throws IOException, X {
-            try (InputStream content = content()) {
-                return converter.convert(content);
-            }
+            this.content = content;
+            this.metadata = new BodyMetadata(contentType, contentLength, contentEncoding, transferEncoding);
         }
 
         /**
-         * Returns the content as a string. It will use the content type's charset if available, otherwise UTF-8.
+         * Returns the raw, unprocessed content.
          *
-         * @implSpec This method extracts the charset from the {@linkplain #contentType() content type}, defaulting to UTF-8,
-         *           then calls {@link #contentString(Charset)}.
-         * @return The content as a string.
-         * @throws IOException If an I/O error occurs.
+         * @return The raw, unprocessed content.
          */
-        default String contentString() throws IOException {
-            Charset charset = contentType()
-                    .flatMap(ContentType::charset)
-                    .orElse(UTF_8);
-            return contentString(charset);
+        public RawContent content() {
+            return content;
         }
 
-        /**
-         * Returns the content as a string.
-         *
-         * @param charset The charset to use.
-         * @return The content as a string.
-         * @throws NullPointerException If the given charset is {@code null}.
-         * @throws IOException If an I/O error occurs.
-         */
-        String contentString(Charset charset) throws IOException;
+        @Override
+        public Optional<ContentType> contentType() {
+            return metadata.contentType();
+        }
 
-        /**
-         * A converter for the content of a request body.
-         *
-         * @author Rob Spoor
-         * @param <R> The type of the conversion result.
-         * @param <X> The type of exception that can be thrown.
-         */
-        @FunctionalInterface
-        interface ContentConverter<R, X extends Exception> {
+        @Override
+        public OptionalLong contentLength() {
+            return metadata.contentLength();
+        }
 
-            /**
-             * Converts the content of the given {@link InputStream}.
-             *
-             * @param inputStream The {@link InputStream} with the content to convert.
-             * @return The conversion result.
-             * @throws NullPointerException If the given {@link InputStream} is {@code null}.
-             * @throws X If the content could not be converted.
-             */
-            R convert(InputStream inputStream) throws X;
+        @Override
+        public Optional<String> contentEncoding() {
+            return metadata.contentEncoding();
+        }
+
+        @Override
+        public Optional<String> transferEncoding() {
+            return metadata.transferEncoding();
+        }
+
+        @Override
+        public String toString() {
+            return metadata.toString();
         }
     }
 
@@ -243,22 +214,21 @@ public interface Request {
      *
      * @author Rob Spoor
      */
-    final class UrlEncodedFormBody extends AbstractBody implements Body {
+    final class UrlEncodedFormBody implements Body {
 
         private final Parameters parameters;
-        private final InMemoryBody inMemoryBody;
+        private final RawContent rawContent;
+        private final BodyMetadata metadata;
 
-        UrlEncodedFormBody(byte[] content,
+        UrlEncodedFormBody(RawContent rawContent,
                            Optional<ContentType> contentType,
                            OptionalLong contentLength,
                            Optional<String> contentEncoding,
                            Optional<String> transferEncoding) throws IOException {
 
-            super(contentType, contentLength, contentEncoding, transferEncoding);
-
-            this.inMemoryBody = new InMemoryBody(content, contentType, contentLength, contentEncoding, transferEncoding);
-
-            this.parameters = Parameters.parse(inMemoryBody.contentString());
+            this.rawContent = rawContent;
+            this.parameters = Parameters.parse(rawContent.asString());
+            this.metadata = new BodyMetadata(contentType, contentLength, contentEncoding, transferEncoding);
         }
 
         /**
@@ -271,12 +241,275 @@ public interface Request {
         }
 
         /**
-         * Returns this body as a raw body.
+         * Returns this body as raw content.
          *
-         * @return This body as a raw body.
+         * @return This body as raw content.
          */
-        public RawBody asRawBody() {
-            return inMemoryBody;
+        public RawContent asRawContent() {
+            return rawContent;
+        }
+
+        @Override
+        public Optional<ContentType> contentType() {
+            return metadata.contentType();
+        }
+
+        @Override
+        public OptionalLong contentLength() {
+            return metadata.contentLength();
+        }
+
+        @Override
+        public Optional<String> contentEncoding() {
+            return metadata.contentEncoding();
+        }
+
+        @Override
+        public Optional<String> transferEncoding() {
+            return metadata.transferEncoding();
+        }
+
+        @Override
+        public String toString() {
+            return metadata.toString() + ", parameters=" + parameters;
+        }
+    }
+
+    /**
+     * A representation of a {@code multipart/form-data} body.
+     *
+     * @author Rob Spoor
+     */
+    final class MultipartFormDataBody implements Body {
+
+        private final Parts parts;
+        private final BodyMetadata metadata;
+
+        MultipartFormDataBody(List<Part> parts,
+                              Optional<ContentType> contentType,
+                              OptionalLong contentLength,
+                              Optional<String> contentEncoding,
+                              Optional<String> transferEncoding) {
+
+            this.parts = new Parts(parts);
+            this.metadata = new BodyMetadata(contentType, contentLength, contentEncoding, transferEncoding);
+        }
+
+        /**
+         * Returns the parts.
+         *
+         * @return The parts.
+         */
+        public Parts parts() {
+            return parts;
+        }
+
+        @Override
+        public Optional<ContentType> contentType() {
+            return metadata.contentType();
+        }
+
+        @Override
+        public OptionalLong contentLength() {
+            return metadata.contentLength();
+        }
+
+        @Override
+        public Optional<String> contentEncoding() {
+            return metadata.contentEncoding();
+        }
+
+        @Override
+        public Optional<String> transferEncoding() {
+            return metadata.transferEncoding();
+        }
+
+        @Override
+        public String toString() {
+            return metadata.toString() + ", parts=" + parts;
+        }
+
+        /**
+         * A representation of zero or more parts of a {@code multipart/form-data} body.
+         *
+         * @author Rob Spoor
+         */
+        public static final class Parts implements Iterable<Part> {
+
+            private final List<Part> partList;
+            private final Map<String, List<Part>> partMap;
+
+            private Parts(List<Part> parts) {
+                this.partList = parts;
+                this.partMap = parts.stream().collect(Collectors.groupingBy(Part::name, LinkedHashMap::new, Collectors.toList()));
+            }
+
+            /**
+             * Returns the number of parts.
+             *
+             * @return The number of parts.
+             */
+            public int partCount() {
+                return partList.size();
+            }
+
+            /**
+             * Returns all part names.
+             *
+             * @return A possibly empty stream with all part names.
+             */
+            public Stream<String> names() {
+                return partMap.keySet().stream();
+            }
+
+            /**
+             * Returns the first occurrence of a specific part.
+             *
+             * @param name The name of the part to return the first occurrence of.
+             * @return An {@link Optional} describing the first occurrence of the given part,
+             *         or {@link Optional#empty()} if the given part is not present.
+             */
+            public Optional<Part> firstPart(String name) {
+                List<Part> parts = partMap.get(name);
+                return parts == null ? Optional.empty() : Optional.of(parts.get(0));
+            }
+
+            /*
+             * For headers, lastValue makes sense in case of chained headers like X-Forwarded-For.
+             * For parts, usually only the first or all occurrences are needed, not the last one.
+             * Therefore, this interface will not get a lastOccurrence method.
+             */
+
+            /**
+             * Returns all occurrences of a specific part.
+             *
+             * @param name The name of the part to return all occurrences of.
+             * @return A possibly empty stream with all occurrences of the given part.
+             */
+            public Stream<Part> parts(String name) {
+                return partMap.getOrDefault(name, List.of())
+                        .stream();
+            }
+
+            /**
+             * Returns an iterator over all parts. This iterator does not support {@link Iterator#remove()}.
+             *
+             * @return An iterator over all parts.
+             */
+            @Override
+            public Iterator<Part> iterator() {
+                return new Iterator<>() {
+                    private final Iterator<Part> iterator = partList.iterator();
+
+                    @Override
+                    public boolean hasNext() {
+                        return iterator.hasNext();
+                    }
+
+                    @Override
+                    public Part next() {
+                        return iterator.next();
+                    }
+                };
+            }
+
+            /**
+             * Returns all parts.
+             *
+             * @return A possibly empty stream with all parts.
+             */
+            public Stream<Part> stream() {
+                return partList.stream();
+            }
+
+            @Override
+            public void forEach(Consumer<? super Part> action) {
+                Objects.requireNonNull(action);
+                partList.forEach(action);
+            }
+
+            @Override
+            public String toString() {
+                return partList.toString();
+            }
+        }
+
+        /**
+         * A representation of a single part of a {@code multipart/form-data} body.
+         *
+         * @author Rob Spoor
+         */
+        public static final class Part {
+
+            private final String name;
+            private final RawContent content;
+            private final Optional<String> fileName;
+            private final Optional<ContentType> contentType;
+            private final Headers headers;
+
+            Part(String name, RawContent content, Optional<String> fileName, Optional<ContentType> contentType, Headers headers) {
+                this.name = name;
+                this.content = content;
+                this.fileName = fileName;
+                this.contentType = contentType;
+                this.headers = headers;
+            }
+
+            /**
+             * Returns the part's name.
+             *
+             * @return The part's name.
+             */
+            public String name() {
+                return name;
+            }
+
+            /**
+             * Returns the part's raw, unprocessed content.
+             *
+             * @return The part's raw, unprocessed content.
+             */
+            public RawContent content() {
+                return content;
+            }
+
+            /**
+             * Returns the part's file name.
+             *
+             * @return An {@link Optional} describing the part's file name, or {@link Optional#empty()} if no file name is available.
+             */
+            public Optional<String> fileName() {
+                return fileName;
+            }
+
+            /**
+             * Returns the part's content type.
+             *
+             * @return An {@link Optional} describing the part's content type, or {@link Optional#empty()} if no content type is available.
+             */
+            public Optional<ContentType> contentType() {
+                return contentType;
+            }
+
+            /**
+             * Returns the part's headers.
+             *
+             * @return The part's headers.
+             */
+            public Headers headers() {
+                return headers;
+            }
+
+            @Override
+            public String toString() {
+                return Stream.of(
+                        fileName.map("fileName=%s"::formatted)
+                                .stream(),
+                        contentType.map("contentType=%s"::formatted)
+                                .stream())
+                        .flatMap(Function.identity())
+                        .collect(Collectors.joining(", ", name + '[', "]"));
+            }
         }
     }
 }

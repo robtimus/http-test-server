@@ -90,6 +90,8 @@ class ParametersTest {
 
             assertNoParameters(parameters, "param1");
             assertNoParameters(parameters, "test");
+
+            assertEquals("[]", parameters.toString());
         }
 
         @Test
@@ -116,6 +118,9 @@ class ParametersTest {
             assertParameters(parameters, "PARAM1", List.of("VALUE1"));
             assertParameters(parameters, "name with spaces", List.of("value with spaces"));
             assertNoParameters(parameters, "test");
+
+            assertEquals("[param1=value1, param2=value2, param3=, param4, param2=value2a, PARAM1=VALUE1, name with spaces=value with spaces]",
+                    parameters.toString());
         }
 
         private void assertNoParameters(Parameters queryParameters, String name) {

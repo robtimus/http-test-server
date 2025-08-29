@@ -24,6 +24,7 @@ import java.util.Set;
 import org.json.JSONException;
 import org.json.JSONObject;
 import com.github.robtimus.test.httpserver.ContentType;
+import com.github.robtimus.test.httpserver.RawContent;
 import com.github.robtimus.test.httpserver.Request;
 
 @SuppressWarnings("nls")
@@ -65,18 +66,25 @@ enum RequestField {
         request.queryParameters().forEach((name, value) -> args.accumulate(name, value.orElse("")));
     }
 
-    private static void addForm(JSONObject responseJson, Request request) {
+    private static void addForm(JSONObject responseJson, Request request) throws IOException {
         JSONObject form = new JSONObject();
         responseJson.put("form", form);
 
         Request.Body body = request.body().orElse(null);
 
-        // TODO: support multipart/form-data
         if (body instanceof Request.UrlEncodedFormBody formBody) {
             formBody.parameters()
                     .forEach((name, value) -> form.accumulate(name, value.orElse("")));
+            return;
         }
-        // else (Request.RawBody) keep it empty
+        if (body instanceof Request.MultipartFormDataBody multipartBody) {
+            for (Request.MultipartFormDataBody.Part part : multipartBody.parts()) {
+                if (part.fileName().isEmpty()) {
+                    form.accumulate(part.name(), part.content().asString());
+                }
+            }
+        }
+        // else Request.RawBody, keep it empty
     }
 
     private static void addData(JSONObject responseJson, Request request) throws IOException {
@@ -85,21 +93,10 @@ enum RequestField {
         Request.Body body = request.body().orElse(null);
 
         if (body instanceof Request.RawBody rawBody) {
-            // TODO: remove this once a separate Request.Body implementation exists for multipart/form-data
-            if (body.contentType().filter(contentType -> contentType.matches(ContentType.MULTIPART_FORM_DATA)).isPresent()) {
-                return;
-            }
-
-            String data = rawBody.contentString();
-            if (data.codePoints().anyMatch(c -> Character.isISOControl(c) && c != '\t' && c != '\r' && c != '\n')) {
-                String mimeType = body.contentType()
-                        .map(ContentType::mimeType)
-                        .orElse("application/octet-stream");
-                data = "data:" + mimeType + ";base64," + rawBody.content(Base64.getEncoder());
-            }
+            String data = toString(rawBody.content(), body.contentType());
             responseJson.put("data", data);
         }
-        // else (Request.UrlEncodedFormBody) keep it empty
+        // else Request.UrlEncodedFormBody or Request.MultipartFormDataBody, keep it empty
     }
 
     private static void addOrigin(JSONObject responseJson, Request request) {
@@ -120,11 +117,20 @@ enum RequestField {
                 .orElse(value)));
     }
 
-    private static void addFiles(JSONObject responseJson, @SuppressWarnings("unused") Request request) {
+    private static void addFiles(JSONObject responseJson, Request request) throws IOException {
         JSONObject files = new JSONObject();
-        // TODO: support multipart/form-data
-        // Keep it empty for now
         responseJson.put("files", files);
+
+        Request.Body body = request.body().orElse(null);
+
+        if (body instanceof Request.MultipartFormDataBody multipartBody) {
+            for (Request.MultipartFormDataBody.Part part : multipartBody.parts()) {
+                if (part.fileName().isPresent()) {
+                    files.accumulate(part.name(), toString(part.content(), part.contentType()));
+                }
+            }
+        }
+        // else Request.RawBody or Request.UrlEncodedFormBody, keep it empty for now
     }
 
     private static void addJson(JSONObject responseJson, Request request) throws IOException {
@@ -134,12 +140,7 @@ enum RequestField {
         Request.Body body = request.body().orElse(null);
 
         if (body instanceof Request.RawBody rawBody) {
-            // TODO: remove this once a separate Request.Body implementation exists for multipart/form-data
-            if (body.contentType().filter(contentType -> contentType.matches(ContentType.MULTIPART_FORM_DATA)).isPresent()) {
-                return;
-            }
-
-            String contentString = rawBody.contentString();
+            String contentString = rawBody.content().asString();
             if (!contentString.isBlank()) {
                 try {
                     responseJson.put("json", new JSONObject(contentString));
@@ -148,11 +149,22 @@ enum RequestField {
                 }
             }
         }
-        // else (Request.UrlEncodedFormBody) keep it empty
+        // else Request.UrlEncodedFormBody or Request.MultipartFormDataBody, keep it empty
     }
 
     private static void addMethod(JSONObject responseJson, Request request) {
         responseJson.put("method", request.method());
+    }
+
+    private static String toString(RawContent content, Optional<ContentType> contentType) throws IOException {
+        String data = content.asString();
+        if (data.codePoints().anyMatch(c -> Character.isISOControl(c) && c != '\t' && c != '\r' && c != '\n')) {
+            String mimeType = contentType
+                    .map(ContentType::mimeType)
+                    .orElse("application/octet-stream");
+            data = "data:" + mimeType + ";base64," + content.asBase64(Base64.getEncoder());
+        }
+        return data;
     }
 
     private interface Processor {

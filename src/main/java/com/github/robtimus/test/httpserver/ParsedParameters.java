@@ -148,4 +148,9 @@ final class ParsedParameters implements Parameters {
     public Stream<Parameter> stream() {
         return parameterList.stream();
     }
+
+    @Override
+    public String toString() {
+        return parameterList.toString();
+    }
 }

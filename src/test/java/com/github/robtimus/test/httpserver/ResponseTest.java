@@ -147,9 +147,11 @@ class ResponseTest {
                 assertEquals(Optional.empty(), body.contentEncoding());
                 assertEquals(Optional.empty(), body.transferEncoding());
 
-                ByteArrayOutputStream os = new ByteArrayOutputStream();
-                body.writeTo(os);
-                assertEquals(content, os.toString(charset));
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                body.writeTo(outputStream);
+                assertEquals(content, outputStream.toString(charset));
+
+                assertEquals("contentType=" + contentType + ", contentLength=" + content.length(), body.toString());
             }
 
             @Test
@@ -165,9 +167,11 @@ class ResponseTest {
                 assertEquals(Optional.empty(), body.contentEncoding());
                 assertEquals(Optional.empty(), body.transferEncoding());
 
-                ByteArrayOutputStream os = new ByteArrayOutputStream();
-                body.writeTo(os);
-                assertEquals(content, os.toString(UTF_8));
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                body.writeTo(outputStream);
+                assertEquals(content, outputStream.toString(UTF_8));
+
+                assertEquals("contentType=" + contentType + ", contentLength=" + content.length(), body.toString());
             }
 
             @Test
@@ -182,9 +186,11 @@ class ResponseTest {
                 assertEquals(Optional.empty(), body.contentEncoding());
                 assertEquals(Optional.empty(), body.transferEncoding());
 
-                ByteArrayOutputStream os = new ByteArrayOutputStream();
-                body.writeTo(os);
-                assertEquals("", os.toString(UTF_8));
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                body.writeTo(outputStream);
+                assertEquals("", outputStream.toString(UTF_8));
+
+                assertEquals("contentType=" + contentType + ", contentLength=0", body.toString());
             }
         }
 
@@ -217,9 +223,11 @@ class ResponseTest {
                 assertEquals(Optional.empty(), body.contentEncoding());
                 assertEquals(Optional.empty(), body.transferEncoding());
 
-                ByteArrayOutputStream os = new ByteArrayOutputStream();
-                body.writeTo(os);
-                assertArrayEquals(expected, os.toByteArray());
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                body.writeTo(outputStream);
+                assertArrayEquals(expected, outputStream.toByteArray());
+
+                assertEquals("contentType=" + contentType + ", contentLength=" + content.length, body.toString());
             }
 
             @Test
@@ -234,9 +242,11 @@ class ResponseTest {
                 assertEquals(Optional.empty(), body.contentEncoding());
                 assertEquals(Optional.empty(), body.transferEncoding());
 
-                ByteArrayOutputStream os = new ByteArrayOutputStream();
-                body.writeTo(os);
-                assertArrayEquals(new byte[0], os.toByteArray());
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                body.writeTo(outputStream);
+                assertArrayEquals(new byte[0], outputStream.toByteArray());
+
+                assertEquals("contentType=" + contentType + ", contentLength=0", body.toString());
             }
         }
 
@@ -285,9 +295,11 @@ class ResponseTest {
                 assertEquals(Optional.empty(), body.contentEncoding());
                 assertEquals(Optional.empty(), body.transferEncoding());
 
-                ByteArrayOutputStream os = new ByteArrayOutputStream();
-                body.writeTo(os);
-                assertArrayEquals(expected, os.toByteArray());
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                body.writeTo(outputStream);
+                assertArrayEquals(expected, outputStream.toByteArray());
+
+                assertEquals("contentType=" + contentType + ", contentLength=" + expected.length, body.toString());
             }
         }
 
@@ -323,9 +335,11 @@ class ResponseTest {
                 assertEquals(Optional.empty(), body.contentEncoding());
                 assertEquals(Optional.empty(), body.transferEncoding());
 
-                ByteArrayOutputStream os = new ByteArrayOutputStream();
-                body.writeTo(os);
-                assertArrayEquals(data, os.toByteArray());
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                body.writeTo(outputStream);
+                assertArrayEquals(data, outputStream.toByteArray());
+
+                assertEquals("contentType=" + contentType + ", contentLength=<unknown>", body.toString());
             }
 
             @Test
@@ -342,9 +356,11 @@ class ResponseTest {
                 assertEquals(Optional.empty(), body.contentEncoding());
                 assertEquals(Optional.empty(), body.transferEncoding());
 
-                ByteArrayOutputStream os = new ByteArrayOutputStream();
-                body.writeTo(os);
-                assertArrayEquals(data, os.toByteArray());
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                body.writeTo(outputStream);
+                assertArrayEquals(data, outputStream.toByteArray());
+
+                assertEquals("contentType=" + contentType + ", contentLength=<unknown>", body.toString());
             }
         }
 
@@ -357,19 +373,54 @@ class ResponseTest {
             }
 
             @Test
-            void testNonNullRequestBody(@TestResource("lorum.txt") @EOL(EOL.LF) String content) {
+            void testNonNullRequestBody(@TestResource("lorum.txt") @EOL(EOL.LF) String content) throws IOException {
                 ContentType contentType = ContentType.TEXT_PLAIN;
                 Charset charset = contentType.charset().orElseThrow();
 
-                Request.RawBody requestBody = new InMemoryBody(content.getBytes(charset),
-                                                               Optional.of(contentType),
-                                                               OptionalLong.of(content.length()),
-                                                               Optional.empty(),
-                                                               Optional.empty());
+                RawContent rawContent = RawContent.fromString(content, charset);
+
+                Request.RawBody requestBody = new Request.RawBody(rawContent,
+                                                                  Optional.of(contentType),
+                                                                  OptionalLong.of(content.length()),
+                                                                  Optional.empty(),
+                                                                  Optional.empty());
 
                 Response.Body responseBody = Response.Body.fromRawRequestBody(requestBody);
 
-                assertSame(requestBody, responseBody);
+                assertSame(requestBody.contentType(), responseBody.contentType());
+                assertSame(requestBody.contentLength(), responseBody.contentLength());
+                assertSame(requestBody.contentEncoding(), responseBody.contentEncoding());
+                assertSame(requestBody.transferEncoding(), responseBody.transferEncoding());
+
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                responseBody.writeTo(outputStream);
+                assertEquals(content, outputStream.toString(charset));
+
+                assertEquals("contentType=" + contentType + ", contentLength=" + content.length(), responseBody.toString());
+            }
+
+            @Test
+            void testNoContentType(@TestResource("lorum.txt") @EOL(EOL.LF) String content) throws IOException {
+                RawContent rawContent = RawContent.fromString(content, UTF_8);
+
+                Request.RawBody requestBody = new Request.RawBody(rawContent,
+                                                                  Optional.empty(),
+                                                                  OptionalLong.of(content.length()),
+                                                                  Optional.empty(),
+                                                                  Optional.empty());
+
+                Response.Body responseBody = Response.Body.fromRawRequestBody(requestBody);
+
+                assertSame(requestBody.contentType(), responseBody.contentType());
+                assertSame(requestBody.contentLength(), responseBody.contentLength());
+                assertSame(requestBody.contentEncoding(), responseBody.contentEncoding());
+                assertSame(requestBody.transferEncoding(), responseBody.transferEncoding());
+
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                responseBody.writeTo(outputStream);
+                assertEquals(content, outputStream.toString(UTF_8));
+
+                assertEquals("contentType=<unknown>, contentLength=" + content.length(), responseBody.toString());
             }
         }
 
@@ -390,9 +441,11 @@ class ResponseTest {
                 assertEquals(Optional.empty(), body.contentEncoding());
                 assertEquals(Optional.empty(), body.transferEncoding());
 
-                ByteArrayOutputStream os = new ByteArrayOutputStream();
-                body.writeTo(os);
-                assertEquals(expected, os.toString(US_ASCII));
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                body.writeTo(outputStream);
+                assertEquals(expected, outputStream.toString(US_ASCII));
+
+                assertEquals("contentType=" + ContentType.TEXT_PLAIN + ", contentLength=" + expected.length(), body.toString());
             }
 
             @ParameterizedTest
@@ -433,6 +486,8 @@ class ResponseTest {
                     assertEquals(OptionalLong.of(contentLength), body.contentLength());
                     assertEquals(Optional.empty(), body.contentEncoding());
                     assertEquals(Optional.empty(), body.transferEncoding());
+
+                    assertEquals("contentType=" + contentType + ", contentLength=" + contentLength, body.toString());
                 }
             }
 
@@ -449,6 +504,8 @@ class ResponseTest {
                 assertEquals(OptionalLong.empty(), body.contentLength());
                 assertEquals(Optional.empty(), body.contentEncoding());
                 assertEquals(Optional.empty(), body.transferEncoding());
+
+                assertEquals("contentType=" + contentType + ", contentLength=<unknown>", body.toString());
             }
 
             @Nested
@@ -478,6 +535,8 @@ class ResponseTest {
                     assertEquals(OptionalLong.of(content.length), body.contentLength());
                     assertEquals(Optional.of("gzip"), body.contentEncoding());
                     assertEquals(Optional.empty(), body.transferEncoding());
+
+                    assertEquals("contentType=" + contentType + ", contentLength=" + content.length, body.toString());
                 }
             }
 
@@ -495,6 +554,8 @@ class ResponseTest {
                 assertEquals(OptionalLong.of(content.length), body.contentLength());
                 assertEquals(Optional.empty(), body.contentEncoding());
                 assertEquals(Optional.empty(), body.transferEncoding());
+
+                assertEquals("contentType=" + contentType + ", contentLength=" + content.length, body.toString());
             }
 
             @Nested
@@ -524,6 +585,8 @@ class ResponseTest {
                     assertEquals(OptionalLong.of(content.length), body.contentLength());
                     assertEquals(Optional.empty(), body.contentEncoding());
                     assertEquals(Optional.of("gzip"), body.transferEncoding());
+
+                    assertEquals("contentType=" + contentType + ", contentLength=" + content.length, body.toString());
                 }
             }
 
@@ -541,6 +604,8 @@ class ResponseTest {
                 assertEquals(OptionalLong.of(content.length), body.contentLength());
                 assertEquals(Optional.empty(), body.contentEncoding());
                 assertEquals(Optional.empty(), body.transferEncoding());
+
+                assertEquals("contentType=" + contentType + ", contentLength=" + content.length, body.toString());
             }
 
             @Test
@@ -556,6 +621,8 @@ class ResponseTest {
                 assertEquals(OptionalLong.of(content.length), body.contentLength());
                 assertEquals(Optional.empty(), body.contentEncoding());
                 assertEquals(Optional.of("chunked"), body.transferEncoding());
+
+                assertEquals("contentType=" + contentType + ", contentLength=" + content.length, body.toString());
             }
         }
 

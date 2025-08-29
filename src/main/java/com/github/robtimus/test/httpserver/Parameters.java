@@ -27,7 +27,7 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 /**
- * A representation of zero or more HTTP query or form parameterss.
+ * A representation of zero or more HTTP query or form parameters.
  *
  * @author Rob Spoor
  */

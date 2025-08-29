@@ -17,7 +17,9 @@
 
 package com.github.robtimus.test.httpserver.httpbin;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.Base64;
@@ -25,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.UUID;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
 import org.apache.hc.client5.http.entity.mime.MultipartEntityBuilder;
@@ -37,7 +40,6 @@ import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.apache.hc.core5.http.message.BasicNameValuePair;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -83,100 +85,164 @@ class RequestFieldTest extends HttpBinTestBase {
     @Nested
     class ContentTest {
 
-        @Test
-        @Disabled("multipart isn't implemented yet")
-        void testMultipart() throws IOException {
-            server.addEndpoint(HttpBinEndpoints.post());
+        @Nested
+        class MultipartTest {
 
-            byte[] file1 = new byte[1024];
-            byte[] file2 = new byte[1024];
-            byte[] file1a = new byte[1024];
-            Random random = new SecureRandom();
-            random.nextBytes(file1);
-            random.nextBytes(file2);
-            random.nextBytes(file1a);
+            @Test
+            void testWithAllContentTypes() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.post());
 
-            ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
-            try (HttpEntity entity = MultipartEntityBuilder.create()
-                    .addTextBody("param1", "value1")
-                    .addTextBody("param2", "value2")
-                    .addTextBody("param3", "")
-                    .addTextBody("param2", "value2a")
-                    .addTextBody("PARAM1", "VALUE1")
-                    .addBinaryBody("file1", file1, ContentType.APPLICATION_PDF, "file1.pdf")
-                    .addBinaryBody("file2", file1)
-                    .addBinaryBody("file1", file1a)
-                    .build()) {
+                byte[] file1 = new byte[1024];
+                byte[] file2 = new byte[1024];
+                byte[] file1a = new byte[1024];
+                Random random = new SecureRandom();
+                random.nextBytes(file1);
+                random.nextBytes(file2);
+                random.nextBytes(file1a);
 
-                request.setEntity(entity);
-                sendRequest(request, response -> {
-                    assertEquals(200, response.getCode());
+                ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
+                try (HttpEntity entity = MultipartEntityBuilder.create()
+                        .addTextBody("param1", "value1")
+                        .addTextBody("param2", "value2")
+                        .addTextBody("param3", "")
+                        .addTextBody("param2", "value2a")
+                        .addTextBody("PARAM1", "VALUE1")
+                        .addBinaryBody("file1", file1, ContentType.APPLICATION_PDF, "file1.pdf")
+                        .addBinaryBody("file2", file2, ContentType.APPLICATION_OCTET_STREAM, "file2.pdf")
+                        .addBinaryBody("file1", file1a, ContentType.APPLICATION_OCTET_STREAM, "file1a.pdf")
+                        .build()) {
 
-                    JSONObject responseJson = assertJsonEntity(response);
+                    request.setEntity(entity);
+                    sendRequest(request, response -> {
+                        assertEquals(200, response.getCode());
 
-                    assertKeys(responseJson, Set.of("url", "args", "form", "data", "origin", "headers", "files", "json"));
+                        JSONObject responseJson = assertJsonEntity(response);
 
-                    assertForm(responseJson, new JSONObject()
-                            .put("param1", "value1")
-                            .put("param2", new JSONArray()
-                                    .put("value2")
-                                    .put("value2a"))
-                            .put("param3", "")
-                            .put("PARAM1", "VALUE1"));
-                    assertData(responseJson, "");
-                    assertHeaders(responseJson, Map.of(
-                            "Content-Type", entity.getContentType(),
-                            "Content-Length", Long.toString(entity.getContentLength())));
-                    assertFiles(responseJson, new JSONObject()
-                            .put("file1", new JSONArray()
-                                    .put("data:application/octet-stream;base64," + Base64.getEncoder().encodeToString(file1))
-                                    .put("data:application/pdf;base64," + Base64.getEncoder().encodeToString(file1a)))
-                            .put("file2", "data:application/octet-stream;base64," + Base64.getEncoder().encodeToString(file2)));
-                    assertJson(responseJson, null);
-                });
+                        assertKeys(responseJson, Set.of("url", "args", "form", "data", "origin", "headers", "files", "json"));
+
+                        assertForm(responseJson, new JSONObject()
+                                .put("param1", "value1")
+                                .put("param2", new JSONArray()
+                                        .put("value2")
+                                        .put("value2a"))
+                                .put("param3", "")
+                                .put("PARAM1", "VALUE1"));
+                        assertData(responseJson, "");
+                        assertHeaders(responseJson, Map.of(
+                                "Content-Type", entity.getContentType(),
+                                "Content-Length", Long.toString(entity.getContentLength())));
+                        assertFiles(responseJson, new JSONObject()
+                                .put("file1", new JSONArray()
+                                        .put("data:application/pdf;base64," + Base64.getEncoder().encodeToString(file1))
+                                        .put("data:application/octet-stream;base64," + Base64.getEncoder().encodeToString(file1a)))
+                                .put("file2", "data:application/octet-stream;base64," + Base64.getEncoder().encodeToString(file2)));
+                        assertJson(responseJson, null);
+                    });
+                }
             }
-        }
 
-        @Test
-        void testMultipartWorkaround() throws IOException {
-            server.addEndpoint(HttpBinEndpoints.post());
+            @Test
+            void testWithAllMinimalContentTypes() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.post());
 
-            byte[] file1 = new byte[1024];
-            byte[] file2 = new byte[1024];
-            byte[] file1a = new byte[1024];
-            Random random = new SecureRandom();
-            random.nextBytes(file1);
-            random.nextBytes(file2);
-            random.nextBytes(file1a);
+                byte[] file1 = new byte[1024];
+                byte[] file2 = new byte[1024];
+                byte[] file1a = new byte[1024];
+                Random random = new SecureRandom();
+                random.nextBytes(file1);
+                random.nextBytes(file2);
+                random.nextBytes(file1a);
 
-            ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
-            try (HttpEntity entity = MultipartEntityBuilder.create()
-                    .addTextBody("param1", "value1")
-                    .addTextBody("param2", "value2")
-                    .addTextBody("param3", "")
-                    .addTextBody("param2", "value2a")
-                    .addTextBody("PARAM1", "VALUE1")
-                    .addBinaryBody("file1", file1, ContentType.APPLICATION_PDF, "file1.pdf")
-                    .addBinaryBody("file2", file1)
-                    .addBinaryBody("file1", file1a)
-                    .build()) {
+                ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
+                // Don't use MultipartEntityBuilder, that adds a content type to every part
 
-                request.setEntity(entity);
-                sendRequest(request, response -> {
-                    assertEquals(200, response.getCode());
+                String boundary = UUID.randomUUID().toString();
+                byte[] boundaryBytes = boundary.getBytes(UTF_8);
+                byte[] doubleDash = { '-', '-' };
+                byte[] eol = { '\r', '\n' };
+                ByteArrayOutputStream entityContent = new ByteArrayOutputStream();
+                entityContent.write(doubleDash);
+                entityContent.write(boundaryBytes);
+                entityContent.write(eol);
+                entityContent.write("Content-Disposition: name=\"param1\"\r\n\r\nvalue1\r\n".getBytes(UTF_8));
 
-                    JSONObject responseJson = assertJsonEntity(response);
+                entityContent.write(doubleDash);
+                entityContent.write(boundaryBytes);
+                entityContent.write(eol);
+                entityContent.write("Content-Disposition: name=\"param2\"\r\n\r\nvalue2\r\n".getBytes(UTF_8));
 
-                    assertKeys(responseJson, Set.of("url", "args", "form", "data", "origin", "headers", "files", "json"));
+                entityContent.write(doubleDash);
+                entityContent.write(boundaryBytes);
+                entityContent.write(eol);
+                entityContent.write("Content-Disposition: name=\"param3\"\r\n\r\n\r\n".getBytes(UTF_8));
 
-                    assertForm(responseJson, new JSONObject());
-                    assertData(responseJson, "");
-                    assertHeaders(responseJson, Map.of(
-                            "Content-Type", entity.getContentType(),
-                            "Content-Length", Long.toString(entity.getContentLength())));
-                    assertFiles(responseJson, new JSONObject());
-                    assertJson(responseJson, null);
-                });
+                entityContent.write(doubleDash);
+                entityContent.write(boundaryBytes);
+                entityContent.write(eol);
+                entityContent.write("Content-Disposition: name=\"param2\"\r\n\r\nvalue2a\r\n".getBytes(UTF_8));
+
+                entityContent.write(doubleDash);
+                entityContent.write(boundaryBytes);
+                entityContent.write(eol);
+                entityContent.write("Content-Disposition: name=\"PARAM1\"\r\n\r\nVALUE1\r\n".getBytes(UTF_8));
+
+                entityContent.write(doubleDash);
+                entityContent.write(boundaryBytes);
+                entityContent.write(eol);
+                entityContent.write("Content-Disposition: name=\"file1\"; filename=\"file1.pdf\"\r\n".getBytes(UTF_8));
+                entityContent.write("Content-Type: application/pdf\r\n\r\n".getBytes(UTF_8));
+                entityContent.write(file1);
+                entityContent.write(eol);
+
+                entityContent.write(doubleDash);
+                entityContent.write(boundaryBytes);
+                entityContent.write(eol);
+                entityContent.write("Content-Disposition: name=\"file2\"; filename=\"file2.pdf\"\r\n\r\n".getBytes(UTF_8));
+                entityContent.write(file2);
+                entityContent.write(eol);
+
+                entityContent.write(doubleDash);
+                entityContent.write(boundaryBytes);
+                entityContent.write(eol);
+                entityContent.write("Content-Disposition: name=\"file1\"; filename=\"file1a.pdf\"\r\n\r\n".getBytes(UTF_8));
+                entityContent.write(file1a);
+                entityContent.write(eol);
+
+                entityContent.write(doubleDash);
+                entityContent.write(boundaryBytes);
+                entityContent.write(doubleDash);
+                entityContent.write(eol);
+
+                ContentType contentType = ContentType.MULTIPART_FORM_DATA.withParameters(new BasicNameValuePair("boundary", boundary));
+
+                try (HttpEntity entity = new ByteArrayEntity(entityContent.toByteArray(), contentType)) {
+                    request.setEntity(entity);
+                    sendRequest(request, response -> {
+                        assertEquals(200, response.getCode());
+
+                        JSONObject responseJson = assertJsonEntity(response);
+
+                        assertKeys(responseJson, Set.of("url", "args", "form", "data", "origin", "headers", "files", "json"));
+
+                        assertForm(responseJson, new JSONObject()
+                                .put("param1", "value1")
+                                .put("param2", new JSONArray()
+                                        .put("value2")
+                                        .put("value2a"))
+                                .put("param3", "")
+                                .put("PARAM1", "VALUE1"));
+                        assertData(responseJson, "");
+                        assertHeaders(responseJson, Map.of(
+                                "Content-Type", entity.getContentType(),
+                                "Content-Length", Long.toString(entity.getContentLength())));
+                        assertFiles(responseJson, new JSONObject()
+                                .put("file1", new JSONArray()
+                                        .put("data:application/pdf;base64," + Base64.getEncoder().encodeToString(file1))
+                                        .put("data:application/octet-stream;base64," + Base64.getEncoder().encodeToString(file1a)))
+                                .put("file2", "data:application/octet-stream;base64," + Base64.getEncoder().encodeToString(file2)));
+                        assertJson(responseJson, null);
+                    });
+                }
             }
         }
 

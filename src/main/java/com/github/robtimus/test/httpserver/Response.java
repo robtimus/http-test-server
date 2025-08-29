@@ -221,7 +221,7 @@ public interface Response {
      *
      * @author Rob Spoor
      */
-    sealed interface Body permits InMemoryBody, ProvidedBody {
+    sealed interface Body permits RawContentBody, ProvidedBody {
 
         /**
          * Returns the content type.
@@ -328,11 +328,16 @@ public interface Response {
         }
 
         private static Builder fromSharedBytes(byte[] content, Optional<ContentType> contentType) {
-            return new Builder((contentLength, contentEncoding, transferEncoding) -> new InMemoryBody(content,
-                                                                                                      contentType,
-                                                                                                      contentLength,
-                                                                                                      contentEncoding,
-                                                                                                      transferEncoding))
+            Charset defaultCharset = contentType
+                    .flatMap(ContentType::charset)
+                    .orElse(UTF_8);
+            RawContent rawContent = RawContent.fromBytes(content, defaultCharset);
+
+            return new Builder((contentLength, contentEncoding, transferEncoding) -> new RawContentBody(rawContent,
+                                                                                                        contentType,
+                                                                                                        contentLength,
+                                                                                                        contentEncoding,
+                                                                                                        transferEncoding))
                     .withContentLength(content.length);
         }
 
@@ -364,8 +369,11 @@ public interface Response {
          * @throws NullPointerException If the given raw request body is {@code null}.
          */
         static Body fromRawRequestBody(Request.RawBody rawReqestBody) {
-            // Request.RawBody has only one permitted implementation, InMemoryBody, that also implements Response.Body, so just cast and return
-            return (Body) Objects.requireNonNull(rawReqestBody);
+            return new RawContentBody(rawReqestBody.content(),
+                                      rawReqestBody.contentType(),
+                                      rawReqestBody.contentLength(),
+                                      rawReqestBody.contentEncoding(),
+                                      rawReqestBody.transferEncoding());
         }
 
         /**

@@ -17,12 +17,14 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -41,10 +43,16 @@ import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.eclipse.jetty.http.HttpField;
 import org.eclipse.jetty.http.HttpFields;
 import org.eclipse.jetty.http.HttpHeader;
+import org.eclipse.jetty.http.MultiPart;
+import org.eclipse.jetty.http.MultiPartCompliance;
+import org.eclipse.jetty.http.MultiPartConfig;
+import org.eclipse.jetty.http.MultiPartFormData;
+import org.eclipse.jetty.io.Content;
 import org.eclipse.jetty.server.Handler;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
@@ -356,6 +364,10 @@ public final class HttpTestServer implements AutoCloseable {
 
     static final class JettyRequestWrapper implements Request {
 
+        private static final MultiPartConfig MULTI_PART_CONFIG = new MultiPartConfig.Builder()
+                .complianceMode(MultiPartCompliance.RFC7578)
+                .build();
+
         private final org.eclipse.jetty.server.Request jettyRequest;
         private final PathMatchResult pathMatchResult;
 
@@ -434,34 +446,106 @@ public final class HttpTestServer implements AutoCloseable {
             return Optional.of(org.eclipse.jetty.server.Request.getRemoteAddr(jettyRequest));
         }
 
-        private static Body toBody(org.eclipse.jetty.server.Request jettyRequest) throws IOException {
-            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            try (InputStream inputStream = org.eclipse.jetty.server.Request.asInputStream(jettyRequest)) {
-                inputStream.transferTo(outputStream);
-            }
+        @Override
+        public String toString() {
+            return jettyRequest.getMethod() + " " + jettyRequest.getHttpURI();
+        }
 
-            byte[] content = outputStream.toByteArray();
+        private static Body toBody(org.eclipse.jetty.server.Request jettyRequest) throws IOException {
             Optional<ContentType> contentType = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.CONTENT_TYPE))
                     .map(ContentType::parseLenient);
 
-            if (content.length == 0 && contentType.isEmpty()) {
-                return null;
+            if (contentType.isPresent()) {
+                ContentType contentTypeVale = contentType.get();
+                if (contentTypeVale.matches(ContentType.APPLICATION_FORM_URLENCODED)) {
+                    return toUrlEncodedFormBody(jettyRequest, contentType);
+                }
+                if (contentTypeVale.matches(ContentType.MULTIPART_FORM_DATA)) {
+                    return toMultipartFormDataBody(jettyRequest, contentType);
+                }
             }
+            return toRawBody(jettyRequest, contentType);
+        }
+
+        private static Body toUrlEncodedFormBody(org.eclipse.jetty.server.Request jettyRequest, Optional<ContentType> contentType)
+                throws IOException {
+
+            RawContent content = readRawContent(jettyRequest, contentType);
+            OptionalLong contentLength = getContentLength(jettyRequest);
+            Optional<String> contentEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.CONTENT_ENCODING));
+            Optional<String> transferEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.TRANSFER_ENCODING));
+
+            return new Request.UrlEncodedFormBody(content, contentType, contentLength, contentEncoding, transferEncoding);
+        }
+
+        private static Body toMultipartFormDataBody(org.eclipse.jetty.server.Request jettyRequest, Optional<ContentType> contentType)
+                throws IOException {
 
             OptionalLong contentLength = getContentLength(jettyRequest);
             Optional<String> contentEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.CONTENT_ENCODING));
             Optional<String> transferEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.TRANSFER_ENCODING));
 
-            if (contentType.isPresent() && contentType.get().matches(ContentType.APPLICATION_FORM_URLENCODED)) {
-                return new Request.UrlEncodedFormBody(content, contentType, contentLength, contentEncoding, transferEncoding);
+            return new Request.MultipartFormDataBody(getParts(jettyRequest, contentType.orElseThrow()),
+                    contentType, contentLength, contentEncoding, transferEncoding);
+        }
+
+        private static Body toRawBody(org.eclipse.jetty.server.Request jettyRequest, Optional<ContentType> contentType) throws IOException {
+            byte[] content = readContent(jettyRequest);
+
+            if (content.length == 0 && contentType.isEmpty()) {
+                return null;
             }
 
-            return new InMemoryBody(content, contentType, contentLength, contentEncoding, transferEncoding);
+            RawContent rawContent = toRawContent(content, contentType);
+            OptionalLong contentLength = getContentLength(jettyRequest);
+            Optional<String> contentEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.CONTENT_ENCODING));
+            Optional<String> transferEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.TRANSFER_ENCODING));
+
+            return new Request.RawBody(rawContent, contentType, contentLength, contentEncoding, transferEncoding);
+        }
+
+        private static List<Request.MultipartFormDataBody.Part> getParts(org.eclipse.jetty.server.Request jettyRequest, ContentType contentType)
+                throws IOException {
+
+            try (MultiPartFormData.Parts parts = MultiPartFormData.getParts(jettyRequest, jettyRequest, contentType.toString(), MULTI_PART_CONFIG)) {
+                List<Request.MultipartFormDataBody.Part> result = new ArrayList<>();
+                for (MultiPart.Part part : parts) {
+                    String name = Objects.requireNonNull(part.getName(), "found a part with no name");
+                    Optional<String> fileName = Optional.ofNullable(part.getFileName());
+                    Optional<ContentType> partContentType = Optional.ofNullable(part.getHeaders().get(HttpHeader.CONTENT_TYPE))
+                            .map(ContentType::parseLenient);
+                    RawContent rawContent = readRawContent(part.getContentSource(), partContentType);
+                    Headers headers = new HttpFieldsHeaders(part.getHeaders());
+
+                    result.add(new Request.MultipartFormDataBody.Part(name, rawContent, fileName, partContentType, headers));
+                }
+                return result;
+            }
         }
 
         private static OptionalLong getContentLength(org.eclipse.jetty.server.Request jettyRequest) {
             long contentLength = jettyRequest.getHeaders().getLongField(HttpHeader.CONTENT_LENGTH);
             return contentLength != -1 ? OptionalLong.of(contentLength) : OptionalLong.empty();
+        }
+
+        private static byte[] readContent(Content.Source source) throws IOException {
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            try (InputStream inputStream = Content.Source.asInputStream(source)) {
+                inputStream.transferTo(outputStream);
+            }
+            return outputStream.toByteArray();
+        }
+
+        private static RawContent readRawContent(Content.Source source, Optional<ContentType> contentType) throws IOException {
+            byte[] content = readContent(source);
+            return toRawContent(content, contentType);
+        }
+
+        private static RawContent toRawContent(byte[] content, Optional<ContentType> contentType) {
+            Charset defaultCharset = contentType
+                    .flatMap(ContentType::charset)
+                    .orElse(UTF_8);
+            return RawContent.fromBytes(content, defaultCharset);
         }
     }
 
@@ -526,6 +610,12 @@ public final class HttpTestServer implements AutoCloseable {
         @Override
         public Optional<Body> body() {
             return body;
+        }
+
+        @Override
+        public String toString() {
+            // This uses AbstractBody.toString if a body has been set
+            return jettyResponse.getStatus() + body.map(": %s"::formatted).orElse("");
         }
 
         private void flush(org.eclipse.jetty.server.Request jettyRequest) throws IOException {
@@ -632,6 +722,13 @@ public final class HttpTestServer implements AutoCloseable {
         public Stream<Header> stream() {
             return fields.stream()
                     .map(this::toHeader);
+        }
+
+        @Override
+        public String toString() {
+            return stream()
+                    .map(Header::toString)
+                    .collect(Collectors.joining(", ", "[", "]"));
         }
 
         private Header toHeader(HttpField field) {
