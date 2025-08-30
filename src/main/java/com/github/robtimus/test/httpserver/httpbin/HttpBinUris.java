@@ -634,6 +634,63 @@ public final class HttpBinUris {
         return addPath(baseUri, "/uuid");
     }
 
+    // Images
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#image()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#image()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI image(URI baseUri) {
+        return addPath(baseUri, "/image");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#jpegImage()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#jpegImage()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI jpegImage(URI baseUri) {
+        return addPath(baseUri, "/image/jpeg");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#pngImage()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#pngImage()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI pngImage(URI baseUri) {
+        return addPath(baseUri, "/image/png");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#svgImage()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#svgImage()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI svgImage(URI baseUri) {
+        return addPath(baseUri, "/image/svg");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#webpImage()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#webpImage()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI webpImage(URI baseUri) {
+        return addPath(baseUri, "/image/webp");
+    }
+
     // Redirects
 
     /**

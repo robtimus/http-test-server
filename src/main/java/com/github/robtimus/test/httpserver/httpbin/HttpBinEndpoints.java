@@ -231,14 +231,7 @@ public final class HttpBinEndpoints {
                     response.setBody(Response.Body.fromString("Screw you, pay me!", ContentType.TEXT_PLAIN));
                     response.addHeader("x-more-info", "http://vimeo.com/22053820");
                 }
-                case 406 -> respondJson(response, statusCode, new JSONObject()
-                        .put("message", "Client did not request a supported media type.")
-                        .put("accept", new JSONArray()
-                                .put("image/webp")
-                                .put("image/svg+xml")
-                                .put("image/jpeg")
-                                .put("image/png")
-                                .put("image/*")));
+                case 406 -> respondJson(response, statusCode, notAcceptableBody());
                 case 407 -> response.addHeader("Proxy-Authenticate", "Basic realm=\"Fake Realm\"");
                 case 418 -> {
                     response.addHeader("x-more-info", "http://tools.ietf.org/html/rfc2324");
@@ -249,6 +242,17 @@ public final class HttpBinEndpoints {
                 }
             }
         });
+    }
+
+    private static JSONObject notAcceptableBody() {
+        return new JSONObject()
+                .put("message", "Client did not request a supported media type.")
+                .put("accept", new JSONArray()
+                        .put("image/webp")
+                        .put("image/svg+xml")
+                        .put("image/jpeg")
+                        .put("image/png")
+                        .put("image/*"));
     }
 
     // Request inspection
@@ -865,6 +869,102 @@ public final class HttpBinEndpoints {
         return createEndpoint("/uuid", "GET", (request, response) ->
                 respondJson(response, new JSONObject()
                         .put("uuid", UUID.randomUUID().toString())));
+    }
+
+    // Images
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Images/get_image">GET /image</a>.
+     *
+     * @return An endpoint similar to <code>GET GET /image</code>.
+     */
+    public static Endpoint image() {
+        return createEndpoint("/image", "GET", (request, response) -> {
+            String accept = request.headers()
+                    .firstValue("Accept")
+                    .map(String::toLowerCase)
+                    .orElse(null);
+
+            if (accept == null) {
+                pngImage(response);
+                return;
+            }
+
+            if (accept.contains("image/webp")) {
+                webpImage(response);
+                return;
+            }
+            if (accept.contains("image/svg+xml")) {
+                svgImage(response);
+                return;
+            }
+            if (accept.contains("image/jpeg")) {
+                jpegImage(response);
+                return;
+            }
+            if (accept.contains("image/png") || accept.contains("image/*")) {
+                pngImage(response);
+                return;
+            }
+            respondJson(response, StatusCode.NOT_ACCEPTABLE, notAcceptableBody());
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Images/get_image">GET /image/jpeg</a>.
+     *
+     * @return An endpoint similar to <code>GET GET /image/jpeg</code>.
+     */
+    public static Endpoint jpegImage() {
+        return createEndpoint("/image/jpeg", "GET", (request, response) -> jpegImage(response));
+    }
+
+    private static void jpegImage(Response response) throws IOException {
+        image(response, "images/jackal.jpg", ContentType.IMAGE_JPEG);
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Images/get_image">GET /image/png</a>.
+     *
+     * @return An endpoint similar to <code>GET GET /image/png</code>.
+     */
+    public static Endpoint pngImage() {
+        return createEndpoint("/image/png", "GET", (request, response) -> pngImage(response));
+    }
+
+    private static void pngImage(Response response) throws IOException {
+        image(response, "images/pig_icon.png", ContentType.IMAGE_PNG);
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Images/get_image">GET /image/svg</a>.
+     *
+     * @return An endpoint similar to <code>GET GET /image/svg</code>.
+     */
+    public static Endpoint svgImage() {
+        return createEndpoint("/image/svg", "GET", (request, response) -> svgImage(response));
+    }
+
+    private static void svgImage(Response response) throws IOException {
+        image(response, "images/svg_logo.svg", ContentType.IMAGE_SVG);
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Images/get_image_webp">GET /image/webp</a>.
+     *
+     * @return An endpoint similar to <code>GET GET /image/webp</code>.
+     */
+    public static Endpoint webpImage() {
+        return createEndpoint("/image/webp", "GET", (request, response) -> webpImage(response));
+    }
+
+    private static void webpImage(Response response) throws IOException {
+        image(response, "images/wolf_1.webp", ContentType.IMAGE_WEBP);
+    }
+
+    private static void image(Response response, String resource, ContentType contentType) throws IOException {
+        response.setStatusCode(200);
+        response.setBody(Response.Body.fromResource(HttpBinEndpoints.class, resource, contentType));
     }
 
     // Redirects

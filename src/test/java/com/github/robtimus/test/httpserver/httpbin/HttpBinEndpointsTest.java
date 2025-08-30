@@ -2211,6 +2211,271 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
     }
 
     @Nested
+    class ImagesTest {
+
+        @Nested
+        class ImageTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.image());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.image(server.baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testNoAccept() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.image());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(server.baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] content = assertBinaryEntity(response, ContentType.IMAGE_PNG);
+                    assertArrayEquals(readPngImageResource(), content);
+                });
+            }
+
+            @Test
+            void testAcceptWebp() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.image());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(server.baseUri()));
+                request.addHeader("Accept", "image/webp");
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] content = assertBinaryEntity(response, ContentType.IMAGE_WEBP);
+                    assertArrayEquals(readWebpImageResource(), content);
+                });
+            }
+
+            @Test
+            void testAcceptSvg() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.image());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(server.baseUri()));
+                request.addHeader("Accept", "image/svg+xml");
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] content = assertBinaryEntity(response, ContentType.IMAGE_SVG);
+                    assertArrayEquals(readSvgImageResource(), content);
+                });
+            }
+
+            @Test
+            void testAcceptJpeg() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.image());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(server.baseUri()));
+                request.addHeader("Accept", "image/jpeg");
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] content = assertBinaryEntity(response, ContentType.IMAGE_JPEG);
+                    assertArrayEquals(readJpegImageResource(), content);
+                });
+            }
+
+            @Test
+            void testAcceptPng() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.image());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(server.baseUri()));
+                request.addHeader("Accept", "image/png");
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] content = assertBinaryEntity(response, ContentType.IMAGE_PNG);
+                    assertArrayEquals(readPngImageResource(), content);
+                });
+            }
+
+            @Test
+            void testAcceptAllImages() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.image());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(server.baseUri()));
+                request.addHeader("Accept", "image/*");
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] content = assertBinaryEntity(response, ContentType.IMAGE_PNG);
+                    assertArrayEquals(readPngImageResource(), content);
+                });
+            }
+
+            @Test
+            void testNotAcceptable() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.image());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(server.baseUri()));
+                request.addHeader("Accept", "image/bmp");
+                sendRequest(request, response -> {
+                    assertEquals(406, response.getCode());
+
+                    JSONObject responseJson = assertJsonEntity(response);
+                    assertThat(responseJson, jsonMatcher(new JSONObject()
+                            .put("message", "Client did not request a supported media type.")
+                            .put("accept", new JSONArray()
+                                    .put("image/webp")
+                                    .put("image/svg+xml")
+                                    .put("image/jpeg")
+                                    .put("image/png")
+                                    .put("image/*"))));
+                });
+            }
+        }
+
+        @Nested
+        class JpegImageTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.jpegImage());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.jpegImage(server.baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testJpegImage() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.jpegImage());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.jpegImage(server.baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] content = assertBinaryEntity(response, ContentType.IMAGE_JPEG);
+                    assertArrayEquals(readJpegImageResource(), content);
+                });
+            }
+        }
+
+        @Nested
+        class PngImageTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.pngImage());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.pngImage(server.baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testPngImage() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.pngImage());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.pngImage(server.baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] content = assertBinaryEntity(response, ContentType.IMAGE_PNG);
+                    assertArrayEquals(readPngImageResource(), content);
+                });
+            }
+        }
+
+        @Nested
+        class SvgImageTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.svgImage());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.svgImage(server.baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testSvgImage() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.svgImage());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.svgImage(server.baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] content = assertBinaryEntity(response, ContentType.IMAGE_SVG);
+                    assertArrayEquals(readSvgImageResource(), content);
+                });
+            }
+        }
+
+        @Nested
+        class WebpImageTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                server.addEndpoint(HttpBinEndpoints.webpImage());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.webpImage(server.baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testWebpImage() throws IOException {
+                server.addEndpoint(HttpBinEndpoints.webpImage());
+
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.webpImage(server.baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(200, response.getCode());
+
+                    byte[] content = assertBinaryEntity(response, ContentType.IMAGE_WEBP);
+                    assertArrayEquals(readWebpImageResource(), content);
+                });
+            }
+        }
+
+        private byte[] readJpegImageResource() throws IOException {
+            return readResource("images/jackal.jpg");
+        }
+
+        private byte[] readPngImageResource() throws IOException {
+            return readResource("images/pig_icon.png");
+        }
+
+        private byte[] readSvgImageResource() throws IOException {
+            return readResource("images/svg_logo.svg");
+        }
+
+        private byte[] readWebpImageResource() throws IOException {
+            return readResource("images/wolf_1.webp");
+        }
+
+        // @TestResource does not work for images in non-exported "packages"
+        private byte[] readResource(String resource) throws IOException {
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            try (InputStream inputStream = getClass().getResourceAsStream(resource)) {
+                inputStream.transferTo(outputStream);
+            }
+            return outputStream.toByteArray();
+        }
+    }
+
+    @Nested
     class RedirectsTest {
 
         @Nested
