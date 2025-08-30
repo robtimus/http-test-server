@@ -94,9 +94,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "GET", "PATCH", "POST", "PUT" })
             void testNoDelete(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.delete());
+                addEndpoint(HttpBinEndpoints.delete());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.delete(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.delete(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -105,9 +105,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testDelete() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.delete());
+                addEndpoint(HttpBinEndpoints.delete());
 
-                ClassicHttpRequest request = new HttpDelete(HttpBinUris.delete(server.baseUri(), new Parameter("param", "value")));
+                ClassicHttpRequest request = new HttpDelete(HttpBinUris.delete(baseUri(), new Parameter("param", "value")));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -121,7 +121,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, "");
                     assertOrigin(responseJson);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                     assertFiles(responseJson, new JSONObject());
                     assertJson(responseJson, null);
                 });
@@ -134,9 +134,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.get());
+                addEndpoint(HttpBinEndpoints.get());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.get(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.get(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -145,9 +145,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testGet() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.get());
+                addEndpoint(HttpBinEndpoints.get());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.get(server.baseUri(), new Parameter("param", "value")));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.get(baseUri(), new Parameter("param", "value")));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -159,7 +159,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertArgs(responseJson, new JSONObject()
                             .put("param", "value"));
                     assertOrigin(responseJson);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                 });
             }
         }
@@ -170,9 +170,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "GET", "POST", "PUT" })
             void testNoPatch(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.patch());
+                addEndpoint(HttpBinEndpoints.patch());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.patch(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.patch(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -181,9 +181,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testPatch() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.patch());
+                addEndpoint(HttpBinEndpoints.patch());
 
-                ClassicHttpRequest request = new HttpPatch(HttpBinUris.patch(server.baseUri()));
+                ClassicHttpRequest request = new HttpPatch(HttpBinUris.patch(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -196,7 +196,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, "");
                     assertOrigin(responseJson);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                     assertFiles(responseJson, new JSONObject());
                     assertJson(responseJson, null);
                 });
@@ -209,9 +209,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "GET", "PATCH", "PUT" })
             void testNoPost(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.post());
+                addEndpoint(HttpBinEndpoints.post());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.post(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.post(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -220,9 +220,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testPost() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.post());
+                addEndpoint(HttpBinEndpoints.post());
 
-                ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
+                ClassicHttpRequest request = new HttpPost(HttpBinUris.post(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -235,7 +235,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, "");
                     assertOrigin(responseJson);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                     assertFiles(responseJson, new JSONObject());
                     assertJson(responseJson, null);
                 });
@@ -248,9 +248,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "GET", "PATCH", "POST" })
             void testNoPut(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.put());
+                addEndpoint(HttpBinEndpoints.put());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.put(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.put(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -259,9 +259,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testPut() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.put());
+                addEndpoint(HttpBinEndpoints.put());
 
-                ClassicHttpRequest request = new HttpPut(HttpBinUris.put(server.baseUri()));
+                ClassicHttpRequest request = new HttpPut(HttpBinUris.put(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -274,7 +274,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, "");
                     assertOrigin(responseJson);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                     assertFiles(responseJson, new JSONObject());
                     assertJson(responseJson, null);
                 });
@@ -291,9 +291,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.basicAuth());
+                addEndpoint(HttpBinEndpoints.basicAuth());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.basicAuth(server.baseUri(), "test-user", "test-pass"));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.basicAuth(baseUri(), "test-user", "test-pass"));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -302,9 +302,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testValidCredentials() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.basicAuth());
+                addEndpoint(HttpBinEndpoints.basicAuth());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.basicAuth(server.baseUri(), "test-user", "test-pass"));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.basicAuth(baseUri(), "test-user", "test-pass"));
                 request.addHeader("Authorization",
                                   "Basic " + Base64.getEncoder().encodeToString("test-user:test-pass".getBytes(UTF_8)));
                 sendRequest(request, response -> {
@@ -321,9 +321,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testMissingCredentials() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.basicAuth());
+                addEndpoint(HttpBinEndpoints.basicAuth());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.basicAuth(server.baseUri(), "test-user", "test-pass"));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.basicAuth(baseUri(), "test-user", "test-pass"));
                 sendRequest(request, response -> {
                     assertEquals(401, response.getCode());
                     assertNoEntity(response);
@@ -332,9 +332,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testInvalidCredentials() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.basicAuth());
+                addEndpoint(HttpBinEndpoints.basicAuth());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.basicAuth(server.baseUri(), "test-user", "test-pass"));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.basicAuth(baseUri(), "test-user", "test-pass"));
                 request.addHeader("Authorization",
                                   "Basic " + Base64.getEncoder().encodeToString("test-user:test-passx".getBytes(UTF_8)));
                 sendRequest(request, response -> {
@@ -345,9 +345,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testNonBasicAuthorization() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.basicAuth());
+                addEndpoint(HttpBinEndpoints.basicAuth());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.basicAuth(server.baseUri(), "test-user", "test-pass"));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.basicAuth(baseUri(), "test-user", "test-pass"));
                 request.addHeader("Authorization", "Bearer abcdefg");
                 sendRequest(request, response -> {
                     assertEquals(401, response.getCode());
@@ -362,9 +362,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.bearer());
+                addEndpoint(HttpBinEndpoints.bearer());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.bearer(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.bearer(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -373,9 +373,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testWithBearerToken() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.bearer());
+                addEndpoint(HttpBinEndpoints.bearer());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.bearer(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.bearer(baseUri()));
                 request.addHeader("Authorization", "Bearer abcdefg");
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -391,9 +391,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testMissingAuthorization() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.bearer());
+                addEndpoint(HttpBinEndpoints.bearer());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.bearer(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.bearer(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(401, response.getCode());
                     assertHeader(response, "WWW-Authenticate", "Bearer");
@@ -403,9 +403,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testNonBearerAuthorization() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.bearer());
+                addEndpoint(HttpBinEndpoints.bearer());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.bearer(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.bearer(baseUri()));
                 request.addHeader("Authorization",
                                   "Basic " + Base64.getEncoder().encodeToString("test-user:test-pass".getBytes(UTF_8)));
                 sendRequest(request, response -> {
@@ -422,9 +422,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.hiddenBasicAuth());
+                addEndpoint(HttpBinEndpoints.hiddenBasicAuth());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.hiddenBasicAuth(server.baseUri(), "test-user", "test-pass"));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.hiddenBasicAuth(baseUri(), "test-user", "test-pass"));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -433,9 +433,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testValidCredentials() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.hiddenBasicAuth());
+                addEndpoint(HttpBinEndpoints.hiddenBasicAuth());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.hiddenBasicAuth(server.baseUri(), "test-user", "test-pass"));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.hiddenBasicAuth(baseUri(), "test-user", "test-pass"));
                 request.addHeader("Authorization",
                                   "Basic " + Base64.getEncoder().encodeToString("test-user:test-pass".getBytes(UTF_8)));
                 sendRequest(request, response -> {
@@ -452,9 +452,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testMissingCredentials() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.hiddenBasicAuth());
+                addEndpoint(HttpBinEndpoints.hiddenBasicAuth());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.hiddenBasicAuth(server.baseUri(), "test-user", "test-pass"));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.hiddenBasicAuth(baseUri(), "test-user", "test-pass"));
                 sendRequest(request, response -> {
                     assertEquals(404, response.getCode());
                     assertNoEntity(response);
@@ -463,9 +463,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testInvalidCredentials() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.hiddenBasicAuth());
+                addEndpoint(HttpBinEndpoints.hiddenBasicAuth());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.hiddenBasicAuth(server.baseUri(), "test-user", "test-pass"));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.hiddenBasicAuth(baseUri(), "test-user", "test-pass"));
                 request.addHeader("Authorization",
                                   "Basic " + Base64.getEncoder().encodeToString("test-user:test-passx".getBytes(UTF_8)));
                 sendRequest(request, response -> {
@@ -476,9 +476,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testNonBasicAuthorization() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.hiddenBasicAuth());
+                addEndpoint(HttpBinEndpoints.hiddenBasicAuth());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.hiddenBasicAuth(server.baseUri(), "test-user", "test-pass"));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.hiddenBasicAuth(baseUri(), "test-user", "test-pass"));
                 request.addHeader("Authorization", "Bearer abcdefg");
                 sendRequest(request, response -> {
                     assertEquals(404, response.getCode());
@@ -493,9 +493,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
         @Test
         void testUnsupportedMethod() throws IOException {
-            server.addEndpoint(HttpBinEndpoints.status());
+            addEndpoint(HttpBinEndpoints.status());
 
-            ClassicHttpRequest request = new HttpOptions(HttpBinUris.status(server.baseUri(), 200));
+            ClassicHttpRequest request = new HttpOptions(HttpBinUris.status(baseUri(), 200));
             sendRequest(request, response -> {
                 assertEquals(405, response.getCode());
                 assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -509,9 +509,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                            @CartesianTest.Values(ints = { 200, 300, 304, 400, 500 }) int code)
                                    throws IOException {
 
-            server.addEndpoint(HttpBinEndpoints.status());
+            addEndpoint(HttpBinEndpoints.status());
 
-            ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.status(server.baseUri(), code));
+            ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.status(baseUri(), code));
             sendRequest(request, response -> {
                 assertEquals(code, response.getCode());
                 assertNoHeader(response, "Location");
@@ -522,9 +522,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
         @ParameterizedTest
         @ValueSource(ints = { 301, 302, 303, 305, 307 })
         void testRedirect(int code) throws IOException {
-            server.addEndpoint(HttpBinEndpoints.status());
+            addEndpoint(HttpBinEndpoints.status());
 
-            ClassicHttpRequest request = new HttpGet(HttpBinUris.status(server.baseUri(), code));
+            ClassicHttpRequest request = new HttpGet(HttpBinUris.status(baseUri(), code));
             sendRequest(request, response -> {
                 assertEquals(code, response.getCode());
                 assertHeader(response, "Location", "/redirect/1");
@@ -534,9 +534,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
         @Test
         void testUnauthorized() throws IOException {
-            server.addEndpoint(HttpBinEndpoints.status());
+            addEndpoint(HttpBinEndpoints.status());
 
-            ClassicHttpRequest request = new HttpGet(HttpBinUris.status(server.baseUri(), StatusCode.UNAUTHORIZED));
+            ClassicHttpRequest request = new HttpGet(HttpBinUris.status(baseUri(), StatusCode.UNAUTHORIZED));
             sendRequest(request, response -> {
                 assertEquals(401, response.getCode());
                 assertHeader(response, "WWW-Authenticate", "Basic realm=\"Fake Realm\"");
@@ -546,9 +546,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
         @Test
         void testPaymentRequired() throws IOException {
-            server.addEndpoint(HttpBinEndpoints.status());
+            addEndpoint(HttpBinEndpoints.status());
 
-            ClassicHttpRequest request = new HttpGet(HttpBinUris.status(server.baseUri(), StatusCode.PAYMENT_REQUIRED));
+            ClassicHttpRequest request = new HttpGet(HttpBinUris.status(baseUri(), StatusCode.PAYMENT_REQUIRED));
             sendRequest(request, response -> {
                 assertEquals(402, response.getCode());
                 assertHeader(response, "x-more-info", "http://vimeo.com/22053820");
@@ -558,9 +558,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
         @Test
         void testNotAcceptable() throws IOException {
-            server.addEndpoint(HttpBinEndpoints.status());
+            addEndpoint(HttpBinEndpoints.status());
 
-            ClassicHttpRequest request = new HttpGet(HttpBinUris.status(server.baseUri(), StatusCode.NOT_ACCEPTABLE));
+            ClassicHttpRequest request = new HttpGet(HttpBinUris.status(baseUri(), StatusCode.NOT_ACCEPTABLE));
             sendRequest(request, response -> {
                 assertEquals(406, response.getCode());
 
@@ -576,9 +576,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
         @Test
         void testProxyAuthenticationRequired() throws IOException {
-            server.addEndpoint(HttpBinEndpoints.status());
+            addEndpoint(HttpBinEndpoints.status());
 
-            ClassicHttpRequest request = new HttpGet(HttpBinUris.status(server.baseUri(), StatusCode.PROXY_AUTHENTICATION_REQUIRED));
+            ClassicHttpRequest request = new HttpGet(HttpBinUris.status(baseUri(), StatusCode.PROXY_AUTHENTICATION_REQUIRED));
             sendRequest(request, response -> {
                 assertEquals(407, response.getCode());
                 assertHeader(response, "Proxy-Authenticate", "Basic realm=\"Fake Realm\"");
@@ -588,9 +588,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
         @Test
         void testImATeapot(@TestResource("teapot.txt") String teapot) throws IOException {
-            server.addEndpoint(HttpBinEndpoints.status());
+            addEndpoint(HttpBinEndpoints.status());
 
-            ClassicHttpRequest request = new HttpGet(HttpBinUris.status(server.baseUri(), 418));
+            ClassicHttpRequest request = new HttpGet(HttpBinUris.status(baseUri(), 418));
             sendRequest(request, response -> {
                 assertEquals(418, response.getCode());
                 assertEntity(response, ContentType.TEXT_PLAIN, teapot);
@@ -601,9 +601,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
         @ValueSource(ints = { 0, 99, 600 })
         void testInvalidCode(int code) throws IOException {
 
-            server.addEndpoint(HttpBinEndpoints.status());
+            addEndpoint(HttpBinEndpoints.status());
 
-            ClassicHttpRequest request = new HttpGet(HttpBinUris.status(server.baseUri(), code));
+            ClassicHttpRequest request = new HttpGet(HttpBinUris.status(baseUri(), code));
             sendRequest(request, response -> {
                 assertEquals(501, response.getCode());
                 assertNoEntity(response);
@@ -620,9 +620,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.headers());
+                addEndpoint(HttpBinEndpoints.headers());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.headers(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.headers(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -631,9 +631,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testHeaders() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.headers());
+                addEndpoint(HttpBinEndpoints.headers());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.headers(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.headers(baseUri()));
                 request.addHeader("x-test", "1");
                 request.addHeader("x-test", "2");
                 sendRequest(request, response -> {
@@ -644,7 +644,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertKeys(responseJson, Set.of("headers"));
 
                     assertHeaders(responseJson, Map.of(
-                            "Host", server.baseUri().getAuthority(),
+                            "Host", baseUri().getAuthority(),
                             "x-test", "1,2"));
                 });
             }
@@ -656,9 +656,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.ip());
+                addEndpoint(HttpBinEndpoints.ip());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.ip(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.ip(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -667,9 +667,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testIp() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.ip());
+                addEndpoint(HttpBinEndpoints.ip());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.ip(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.ip(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -688,9 +688,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.userAgent());
+                addEndpoint(HttpBinEndpoints.userAgent());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.userAgent(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.userAgent(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -699,9 +699,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testWithUserAgent() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.userAgent());
+                addEndpoint(HttpBinEndpoints.userAgent());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.userAgent(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.userAgent(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -716,15 +716,15 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testWithoutUserAgent() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.userAgent());
+                addEndpoint(HttpBinEndpoints.userAgent());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.userAgent(server.baseUri()));
-                // Don't use sendRequest because that uses httpClient, which always sends a user agent.
-                try (CloseableHttpClient customHttpClient = HttpClients.custom()
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.userAgent(baseUri()));
+                // The default HTTP client always sends a user agent
+                try (CloseableHttpClient httpClient = HttpClients.custom()
                         .disableDefaultUserAgent()
                         .build()) {
 
-                    sendRequest(customHttpClient, request, response -> {
+                    sendRequest(httpClient, request, response -> {
                         assertEquals(200, response.getCode());
 
                         JSONObject responseJson = assertJsonEntity(response);
@@ -747,9 +747,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.cache());
+                addEndpoint(HttpBinEndpoints.cache());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.cache(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.cache(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -758,9 +758,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testNoCacheHeaders() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.cache());
+                addEndpoint(HttpBinEndpoints.cache());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.cache(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.cache(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -774,16 +774,16 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertOrigin(responseJson);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                 });
             }
 
             @ParameterizedTest
             @ValueSource(strings = { "If-Modified-Since", "If-None-Match" })
             void testEmptyCacheHeader(String headerName) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.cache());
+                addEndpoint(HttpBinEndpoints.cache());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.cache(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.cache(baseUri()));
                 request.addHeader(headerName, "");
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -798,15 +798,15 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertOrigin(responseJson);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                 });
             }
 
             @Test
             void testNonEmptyIfModifiedSince() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.cache());
+                addEndpoint(HttpBinEndpoints.cache());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.cache(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.cache(baseUri()));
                 request.addHeader("If-Modified-Since", "Wed, 21 Oct 2015 07:28:00 GMT");
                 sendRequest(request, response -> {
                     assertEquals(304, response.getCode());
@@ -820,9 +820,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testNonEmptyIfNoneMatch() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.cache());
+                addEndpoint(HttpBinEndpoints.cache());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.cache(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.cache(baseUri()));
                 request.addHeader("If-None-Match", "0f3885cfa2b04a7bbe5981fdb8a5195c");
                 sendRequest(request, response -> {
                     assertEquals(304, response.getCode());
@@ -841,9 +841,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.cacheControl());
+                addEndpoint(HttpBinEndpoints.cacheControl());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.cacheControl(server.baseUri(), 0));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.cacheControl(baseUri(), 0));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -853,9 +853,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(ints = { Integer.MIN_VALUE, -1, 0, 3600, Integer.MAX_VALUE })
             void testCacheControl(int value) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.cacheControl());
+                addEndpoint(HttpBinEndpoints.cacheControl());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.cacheControl(server.baseUri(), value));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.cacheControl(baseUri(), value));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -868,15 +868,15 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertOrigin(responseJson);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                 });
             }
 
             @Test
             void testNonEmptyIfModifiedSince() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.cache());
+                addEndpoint(HttpBinEndpoints.cache());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.cache(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.cache(baseUri()));
                 request.addHeader("If-Modified-Since", "Wed, 21 Oct 2015 07:28:00 GMT");
                 sendRequest(request, response -> {
                     assertEquals(304, response.getCode());
@@ -890,9 +890,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testNonEmptyIfNoneMatch() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.cache());
+                addEndpoint(HttpBinEndpoints.cache());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.cache(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.cache(baseUri()));
                 request.addHeader("If-None-Match", "0f3885cfa2b04a7bbe5981fdb8a5195c");
                 sendRequest(request, response -> {
                     assertEquals(304, response.getCode());
@@ -911,9 +911,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.eTag());
+                addEndpoint(HttpBinEndpoints.eTag());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.eTag(server.baseUri(), UUID.randomUUID().toString()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.eTag(baseUri(), UUID.randomUUID().toString()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -922,11 +922,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testETagInIfNoneMatch() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.eTag());
+                addEndpoint(HttpBinEndpoints.eTag());
 
                 String eTag = UUID.randomUUID().toString();
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.eTag(server.baseUri(), eTag));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.eTag(baseUri(), eTag));
                 request.addHeader("If-None-Match", "1234, " + eTag);
                 sendRequest(request, response -> {
                     assertEquals(304, response.getCode());
@@ -939,11 +939,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testWildcardIfNoneMatch() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.eTag());
+                addEndpoint(HttpBinEndpoints.eTag());
 
                 String eTag = UUID.randomUUID().toString();
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.eTag(server.baseUri(), eTag));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.eTag(baseUri(), eTag));
                 request.addHeader("If-None-Match", "*");
                 sendRequest(request, response -> {
                     assertEquals(304, response.getCode());
@@ -956,11 +956,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testETagNotInIfNoneMatch() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.eTag());
+                addEndpoint(HttpBinEndpoints.eTag());
 
                 String eTag = UUID.randomUUID().toString();
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.eTag(server.baseUri(), eTag));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.eTag(baseUri(), eTag));
                 request.addHeader("If-None-Match", "1234, W/\"\"");
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -974,17 +974,17 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertOrigin(responseJson);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                 });
             }
 
             @Test
             void testETagInIfMatch() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.eTag());
+                addEndpoint(HttpBinEndpoints.eTag());
 
                 String eTag = UUID.randomUUID().toString();
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.eTag(server.baseUri(), eTag));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.eTag(baseUri(), eTag));
                 request.addHeader("If-Match", "1234, " + eTag);
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -998,17 +998,17 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertOrigin(responseJson);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                 });
             }
 
             @Test
             void testWildcardIfMatch() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.eTag());
+                addEndpoint(HttpBinEndpoints.eTag());
 
                 String eTag = UUID.randomUUID().toString();
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.eTag(server.baseUri(), eTag));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.eTag(baseUri(), eTag));
                 request.addHeader("If-Match", "*");
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -1022,17 +1022,17 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertOrigin(responseJson);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                 });
             }
 
             @Test
             void testETagNotInIfMatch() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.eTag());
+                addEndpoint(HttpBinEndpoints.eTag());
 
                 String eTag = UUID.randomUUID().toString();
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.eTag(server.baseUri(), eTag));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.eTag(baseUri(), eTag));
                 request.addHeader("If-Match", "1234, W/\"\"");
                 sendRequest(request, response -> {
                     assertEquals(412, response.getCode());
@@ -1045,11 +1045,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testNoMatchHeaders() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.eTag());
+                addEndpoint(HttpBinEndpoints.eTag());
 
                 String eTag = UUID.randomUUID().toString();
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.eTag(server.baseUri(), eTag));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.eTag(baseUri(), eTag));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -1062,7 +1062,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertUrl(responseJson, request);
                     assertArgs(responseJson, new JSONObject());
                     assertOrigin(responseJson);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                 });
             }
         }
@@ -1073,9 +1073,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "PUT" })
             void testNoGetOrPost(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.responseHeaders());
+                addEndpoint(HttpBinEndpoints.responseHeaders());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.responseHeaders(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.responseHeaders(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -1085,9 +1085,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "GET", "POST" })
             void testResponseHeaders(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.responseHeaders());
+                addEndpoint(HttpBinEndpoints.responseHeaders());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.responseHeaders(server.baseUri(),
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.responseHeaders(baseUri(),
                         new Header("x-test", "1"),
                         new Header("x-test", "2"),
                         new Header("content-type", "text/plain"),
@@ -1122,9 +1122,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.deflate());
+                addEndpoint(HttpBinEndpoints.deflate());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.deflate(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.deflate(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -1133,12 +1133,13 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testAutoDeflate() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.deflate());
+                addEndpoint(HttpBinEndpoints.deflate());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.deflate(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.deflate(baseUri()));
 
-                try (CloseableHttpClient customHttpClient = HttpClients.createDefault()) {
-                    sendRequest(customHttpClient, request, response -> {
+                // The default HTTP client disables automatic content compression
+                try (CloseableHttpClient httpClient = HttpClients.createDefault()) {
+                    sendRequest(httpClient, request, response -> {
                         assertEquals(200, response.getCode());
 
                         JSONObject responseJson = assertJsonEntity(response);
@@ -1146,7 +1147,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                         assertKeys(responseJson, Set.of("origin", "headers", "method", "deflated"));
 
                         assertOrigin(responseJson);
-                        assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                        assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                         assertMethod(responseJson, "GET");
                         assertEquals(true, responseJson.get("deflated"));
                     });
@@ -1156,9 +1157,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @Test
             @SuppressWarnings("resource")
             void testManualDeflate() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.deflate());
+                addEndpoint(HttpBinEndpoints.deflate());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.deflate(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.deflate(baseUri()));
 
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -1184,7 +1185,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertKeys(responseJson, Set.of("origin", "headers", "method", "deflated"));
 
                     assertOrigin(responseJson);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                     assertMethod(responseJson, "GET");
                     assertEquals(true, responseJson.get("deflated"));
                 });
@@ -1197,9 +1198,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.deny());
+                addEndpoint(HttpBinEndpoints.deny());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.deny(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.deny(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -1208,9 +1209,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testDeny(@TestResource("deny.txt") String deny) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.deny());
+                addEndpoint(HttpBinEndpoints.deny());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.deny(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.deny(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, deny);
@@ -1224,9 +1225,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.utf8Encoding());
+                addEndpoint(HttpBinEndpoints.utf8Encoding());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.utf8Encoding(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.utf8Encoding(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -1235,9 +1236,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testDeny(@TestResource("UTF-8-demo.txt") @Encoding("UTF-8") String utf8Demo) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.utf8Encoding());
+                addEndpoint(HttpBinEndpoints.utf8Encoding());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.utf8Encoding(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.utf8Encoding(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
                     assertEntity(response, ContentType.TEXT_HTML, utf8Demo);
@@ -1251,9 +1252,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.gzip());
+                addEndpoint(HttpBinEndpoints.gzip());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.gzip(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.gzip(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -1262,12 +1263,13 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testAutoDecompress() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.gzip());
+                addEndpoint(HttpBinEndpoints.gzip());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.gzip(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.gzip(baseUri()));
 
-                try (CloseableHttpClient customHttpClient = HttpClients.createDefault()) {
-                    sendRequest(customHttpClient, request, response -> {
+                // The default HTTP client disables automatic content compression
+                try (CloseableHttpClient httpClient = HttpClients.createDefault()) {
+                    sendRequest(httpClient, request, response -> {
                         assertEquals(200, response.getCode());
 
                         JSONObject responseJson = assertJsonEntity(response);
@@ -1275,7 +1277,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                         assertKeys(responseJson, Set.of("origin", "headers", "method", "gzipped"));
 
                         assertOrigin(responseJson);
-                        assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                        assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                         assertMethod(responseJson, "GET");
                         assertEquals(true, responseJson.get("gzipped"));
                     });
@@ -1285,9 +1287,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @Test
             @SuppressWarnings("resource")
             void testManualDecompress() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.gzip());
+                addEndpoint(HttpBinEndpoints.gzip());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.gzip(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.gzip(baseUri()));
 
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -1313,7 +1315,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertKeys(responseJson, Set.of("origin", "headers", "method", "gzipped"));
 
                     assertOrigin(responseJson);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                     assertMethod(responseJson, "GET");
                     assertEquals(true, responseJson.get("gzipped"));
                 });
@@ -1326,9 +1328,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.html());
+                addEndpoint(HttpBinEndpoints.html());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.html(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.html(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -1337,9 +1339,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testHtml(@TestResource("moby.html") String html) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.html());
+                addEndpoint(HttpBinEndpoints.html());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.html(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.html(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
                     assertEntity(response, ContentType.TEXT_HTML, html);
@@ -1353,9 +1355,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.json());
+                addEndpoint(HttpBinEndpoints.json());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.json(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.json(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -1364,9 +1366,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testHtml(@TestResource("sample.json") String sampleJson) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.json());
+                addEndpoint(HttpBinEndpoints.json());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.json(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.json(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -1385,9 +1387,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.robotsTxt());
+                addEndpoint(HttpBinEndpoints.robotsTxt());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.robotsTxt(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.robotsTxt(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -1396,9 +1398,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testDeny(@TestResource("robots.txt") String robotsTxt) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.robotsTxt());
+                addEndpoint(HttpBinEndpoints.robotsTxt());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.robotsTxt(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.robotsTxt(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, robotsTxt);
@@ -1412,9 +1414,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.xml());
+                addEndpoint(HttpBinEndpoints.xml());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.xml(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.xml(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -1423,9 +1425,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testDeny(@TestResource("sample.xml") String sampleXml) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.xml());
+                addEndpoint(HttpBinEndpoints.xml());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.xml(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.xml(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
                     assertEntity(response, ContentType.APPLICATION_XML, sampleXml);
@@ -1443,9 +1445,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.base64());
+                addEndpoint(HttpBinEndpoints.base64());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.base64(server.baseUri(), "SFRUUEJJTiBpcyBhd2Vzb21l"));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.base64(baseUri(), "SFRUUEJJTiBpcyBhd2Vzb21l"));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -1454,9 +1456,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testExampleBase64() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.base64());
+                addEndpoint(HttpBinEndpoints.base64());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.base64(server.baseUri(), "SFRUUEJJTiBpcyBhd2Vzb21l"));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.base64(baseUri(), "SFRUUEJJTiBpcyBhd2Vzb21l"));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -1466,13 +1468,13 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testBase64EncodedBinary() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.base64());
+                addEndpoint(HttpBinEndpoints.base64());
 
                 byte[] data = new byte[100];
                 new SecureRandom().nextBytes(data);
                 String base64 = Base64.getUrlEncoder().encodeToString(data);
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.base64(server.baseUri(), base64));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.base64(baseUri(), base64));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -1483,9 +1485,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testInvalidBase64() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.base64());
+                addEndpoint(HttpBinEndpoints.base64());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.base64(server.baseUri(), "ABCDEFG,"));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.base64(baseUri(), "ABCDEFG,"));
                 sendRequest(request, response -> {
                     assertEquals(400, response.getCode());
 
@@ -1500,9 +1502,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.bytes());
+                addEndpoint(HttpBinEndpoints.bytes());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.bytes(server.baseUri(), 1));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.bytes(baseUri(), 1));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -1512,9 +1514,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(ints = { 0, 10, 102400 })
             void testDefaultSeed(int n) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.bytes());
+                addEndpoint(HttpBinEndpoints.bytes());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.bytes(server.baseUri(), n));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.bytes(baseUri(), n));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -1525,9 +1527,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testLimit() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.bytes());
+                addEndpoint(HttpBinEndpoints.bytes());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.bytes(server.baseUri(), 102401));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.bytes(baseUri(), 102401));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -1539,9 +1541,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(ints = { 0, 10, 102400 })
             void testCustomSeed(int n) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.bytes());
+                addEndpoint(HttpBinEndpoints.bytes());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.bytes(server.baseUri(), n, 0));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.bytes(baseUri(), n, 0));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -1556,9 +1558,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testUnsupportedMethod() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.delay());
+                addEndpoint(HttpBinEndpoints.delay());
 
-                ClassicHttpRequest request = new HttpOptions(HttpBinUris.delay(server.baseUri(), 1));
+                ClassicHttpRequest request = new HttpOptions(HttpBinUris.delay(baseUri(), 1));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -1568,11 +1570,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(longs = { 0, 100, 200, 300 })
             void testDelay(long delayInMillis) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.delay());
+                addEndpoint(HttpBinEndpoints.delay());
 
                 double delay = delayInMillis / 1000.0;
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.delay(server.baseUri(), delay));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.delay(baseUri(), delay));
                 long start = System.nanoTime();
                 sendRequest(request, response -> {
                     long end = System.nanoTime();
@@ -1587,7 +1589,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertForm(responseJson, new JSONObject());
                     assertData(responseJson, "");
                     assertOrigin(responseJson);
-                    assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                    assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                     assertFiles(responseJson, new JSONObject());
 
                     assertThat(TimeUnit.NANOSECONDS.toMillis(end - start), greaterThanOrEqualTo(delayInMillis));
@@ -1615,9 +1617,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.drip());
+                addEndpoint(HttpBinEndpoints.drip());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.drip(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.drip(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -1626,9 +1628,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testInvalidNumBytes() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.drip());
+                addEndpoint(HttpBinEndpoints.drip());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(server.baseUri(), new DripOptions().withNumBytes(0)));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(baseUri(), new DripOptions().withNumBytes(0)));
                 sendRequest(request, response -> {
                     assertEquals(400, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "number of bytes must be positive");
@@ -1637,9 +1639,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testDefaultOptions() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.drip());
+                addEndpoint(HttpBinEndpoints.drip());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(baseUri()));
                 long start = System.nanoTime();
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -1655,9 +1657,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testCustomDelay() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.drip());
+                addEndpoint(HttpBinEndpoints.drip());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(server.baseUri(), new DripOptions().withDelay(0.5)));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(baseUri(), new DripOptions().withDelay(0.5)));
                 long start = System.nanoTime();
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -1673,9 +1675,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testCustomNumBytes() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.drip());
+                addEndpoint(HttpBinEndpoints.drip());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(server.baseUri(), new DripOptions().withNumBytes(1)));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(baseUri(), new DripOptions().withNumBytes(1)));
                 long start = System.nanoTime();
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -1690,9 +1692,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testCustomCode() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.drip());
+                addEndpoint(HttpBinEndpoints.drip());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(server.baseUri(), new DripOptions().withCode(400)));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(baseUri(), new DripOptions().withCode(400)));
                 long start = System.nanoTime();
                 sendRequest(request, response -> {
                     assertEquals(400, response.getCode());
@@ -1708,9 +1710,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testCustomDuration() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.drip());
+                addEndpoint(HttpBinEndpoints.drip());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(server.baseUri(), new DripOptions().withDuration(1)));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.drip(baseUri(), new DripOptions().withDuration(1)));
                 long start = System.nanoTime();
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -1762,9 +1764,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.links());
+                addEndpoint(HttpBinEndpoints.links());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.links(server.baseUri(), 3, 1));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.links(baseUri(), 3, 1));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -1773,9 +1775,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testLinksWithOffsetInRange() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.links());
+                addEndpoint(HttpBinEndpoints.links());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.links(server.baseUri(), 3, 1));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.links(baseUri(), 3, 1));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -1788,9 +1790,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testLinksWithOffsetNotInRange() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.links());
+                addEndpoint(HttpBinEndpoints.links());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.links(server.baseUri(), 2, 2));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.links(baseUri(), 2, 2));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -1808,9 +1810,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.range());
+                addEndpoint(HttpBinEndpoints.range());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.range(server.baseUri(), 1));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.range(baseUri(), 1));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -1820,9 +1822,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(ints = { 0, 102401 })
             void testInvalidNumBytes(int numBytes) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.range());
+                addEndpoint(HttpBinEndpoints.range());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.range(baseUri(), numBytes));
                 sendRequest(request, response -> {
                     assertEquals(404, response.getCode());
 
@@ -1839,9 +1841,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                 @ParameterizedTest
                 @ValueSource(ints = { 1, 10, 102400 })
                 void testNoRequestedRange(int numBytes) throws IOException {
-                    server.addEndpoint(HttpBinEndpoints.range());
+                    addEndpoint(HttpBinEndpoints.range());
 
-                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(baseUri(), numBytes));
                     sendRequest(request, response -> {
                         assertEquals(200, response.getCode());
 
@@ -1856,11 +1858,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                 @ParameterizedTest
                 @ValueSource(strings = { "0-100", "bytes=100-99", "bytes=100-", "bytes=100-101", "bytes=0-100" })
                 void testInvalidRange(String range) throws IOException {
-                    server.addEndpoint(HttpBinEndpoints.range());
+                    addEndpoint(HttpBinEndpoints.range());
 
                     int numBytes = 100;
 
-                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(baseUri(), numBytes));
                     request.addHeader("Range", range);
                     sendRequest(request, response -> {
                         assertEquals(416, response.getCode());
@@ -1876,9 +1878,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                 @ParameterizedTest
                 @ValueSource(ints = { 1, 10, 102400 })
                 void testFullRange(int numBytes) throws IOException {
-                    server.addEndpoint(HttpBinEndpoints.range());
+                    addEndpoint(HttpBinEndpoints.range());
 
-                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(baseUri(), numBytes));
                     request.addHeader("Range", "bytes=0-%d".formatted(numBytes - 1));
                     sendRequest(request, response -> {
                         assertEquals(200, response.getCode());
@@ -1893,11 +1895,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                 @Test
                 void testSubRange() throws IOException {
-                    server.addEndpoint(HttpBinEndpoints.range());
+                    addEndpoint(HttpBinEndpoints.range());
 
                     int numBytes = 100;
 
-                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(baseUri(), numBytes));
                     request.addHeader("Range", "bytes=%d-%d".formatted(10, numBytes - 11));
                     sendRequest(request, response -> {
                         assertEquals(206, response.getCode());
@@ -1912,11 +1914,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                 @Test
                 void testFirstTen() throws IOException {
-                    server.addEndpoint(HttpBinEndpoints.range());
+                    addEndpoint(HttpBinEndpoints.range());
 
                     int numBytes = 100;
 
-                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(baseUri(), numBytes));
                     request.addHeader("Range", "bytes=0-9");
                     sendRequest(request, response -> {
                         assertEquals(206, response.getCode());
@@ -1931,11 +1933,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                 @Test
                 void testAllButFirstTen() throws IOException {
-                    server.addEndpoint(HttpBinEndpoints.range());
+                    addEndpoint(HttpBinEndpoints.range());
 
                     int numBytes = 100;
 
-                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(baseUri(), numBytes));
                     request.addHeader("Range", "bytes=10-%d".formatted(numBytes - 1));
                     sendRequest(request, response -> {
                         assertEquals(206, response.getCode());
@@ -1950,11 +1952,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                 @Test
                 void testLastTen() throws IOException {
-                    server.addEndpoint(HttpBinEndpoints.range());
+                    addEndpoint(HttpBinEndpoints.range());
 
                     int numBytes = 100;
 
-                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(baseUri(), numBytes));
                     request.addHeader("Range", "bytes=-10");
                     sendRequest(request, response -> {
                         assertEquals(206, response.getCode());
@@ -1969,11 +1971,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                 @Test
                 void testFinalMoreThanNumBytes() throws IOException {
-                    server.addEndpoint(HttpBinEndpoints.range());
+                    addEndpoint(HttpBinEndpoints.range());
 
                     int numBytes = 100;
 
-                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes));
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.range(baseUri(), numBytes));
                     request.addHeader("Range", "bytes=-%d".formatted(numBytes + 10));
                     sendRequest(request, response -> {
                         assertEquals(200, response.getCode());
@@ -1990,9 +1992,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(ints = { 1, 10, 102400 })
             void testCustomChunkSize(int numBytes) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.range());
+                addEndpoint(HttpBinEndpoints.range());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.range(server.baseUri(), numBytes, 10));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.range(baseUri(), numBytes, 10));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -2021,9 +2023,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.streamBytes());
+                addEndpoint(HttpBinEndpoints.streamBytes());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.streamBytes(server.baseUri(), 1));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.streamBytes(baseUri(), 1));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -2033,9 +2035,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(ints = { 0, 10, 102400 })
             void testDefaultOptions(int n) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.streamBytes());
+                addEndpoint(HttpBinEndpoints.streamBytes());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.streamBytes(server.baseUri(), n));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.streamBytes(baseUri(), n));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -2048,9 +2050,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testLimit() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.streamBytes());
+                addEndpoint(HttpBinEndpoints.streamBytes());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.streamBytes(server.baseUri(), 102401));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.streamBytes(baseUri(), 102401));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -2063,9 +2065,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(ints = { 0, 10, 102400 })
             void testCustomSeed(int n) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.streamBytes());
+                addEndpoint(HttpBinEndpoints.streamBytes());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.streamBytes(server.baseUri(), n, new StreamBytesOptions().withSeed(0)));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.streamBytes(baseUri(), n, new StreamBytesOptions().withSeed(0)));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -2078,9 +2080,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(ints = { 0, 10, 102400 })
             void testCustomChunkSize(int n) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.streamBytes());
+                addEndpoint(HttpBinEndpoints.streamBytes());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.streamBytes(server.baseUri(), n, new StreamBytesOptions().withChunkSize(10)));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.streamBytes(baseUri(), n, new StreamBytesOptions().withChunkSize(10)));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -2097,9 +2099,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.stream());
+                addEndpoint(HttpBinEndpoints.stream());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.stream(server.baseUri(), 3));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.stream(baseUri(), 3));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -2108,9 +2110,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testStream() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.stream());
+                addEndpoint(HttpBinEndpoints.stream());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.stream(server.baseUri(), 3));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.stream(baseUri(), 3));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -2128,7 +2130,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                         assertUrl(responseJson, request);
                         assertArgs(responseJson, new JSONObject());
                         assertOrigin(responseJson);
-                        assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                        assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                         assertEquals(i, responseJson.get("id"));
                     }
                 });
@@ -2141,9 +2143,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.uuid());
+                addEndpoint(HttpBinEndpoints.uuid());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.uuid(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.uuid(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -2152,9 +2154,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testUuid() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.uuid());
+                addEndpoint(HttpBinEndpoints.uuid());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.uuid(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.uuid(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -2164,48 +2166,6 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                     assertDoesNotThrow(() -> UUID.fromString(responseJson.getString("uuid")));
                 });
-            }
-
-            @Test
-            @SuppressWarnings("resource")
-            void testManualDeflate() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.deflate());
-
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.deflate(server.baseUri()));
-
-                try (CloseableHttpClient customHttpClient = HttpClients.custom()
-                        .disableContentCompression()
-                        .build()) {
-
-                    sendRequest(customHttpClient, request, response -> {
-                        assertEquals(200, response.getCode());
-
-                        HttpEntity responseEntity = response.getEntity();
-                        assertNotNull(responseEntity);
-
-                        String contentType = responseEntity.getContentType();
-                        assertNotNull(contentType);
-                        assertEquals("application/json", ContentType.parse(contentType).getMimeType());
-
-                        assertEquals("deflate", responseEntity.getContentEncoding());
-
-                        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-                        try (InputStream inputStream = responseEntity.getContent();
-                                InputStream deflaterInputStream = new InflaterInputStream(inputStream)) {
-
-                            deflaterInputStream.transferTo(outputStream);
-                        }
-                        String json = outputStream.toString(UTF_8);
-                        JSONObject responseJson = new JSONObject(json);
-
-                        assertKeys(responseJson, Set.of("origin", "headers", "method", "deflated"));
-
-                        assertOrigin(responseJson);
-                        assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
-                        assertMethod(responseJson, "GET");
-                        assertEquals(true, responseJson.get("deflated"));
-                    });
-                }
             }
         }
     }
@@ -2219,9 +2179,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.image());
+                addEndpoint(HttpBinEndpoints.image());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.image(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.image(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -2230,9 +2190,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testNoAccept() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.image());
+                addEndpoint(HttpBinEndpoints.image());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -2243,9 +2203,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testAcceptWebp() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.image());
+                addEndpoint(HttpBinEndpoints.image());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(baseUri()));
                 request.addHeader("Accept", "image/webp");
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -2257,9 +2217,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testAcceptSvg() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.image());
+                addEndpoint(HttpBinEndpoints.image());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(baseUri()));
                 request.addHeader("Accept", "image/svg+xml");
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -2271,9 +2231,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testAcceptJpeg() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.image());
+                addEndpoint(HttpBinEndpoints.image());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(baseUri()));
                 request.addHeader("Accept", "image/jpeg");
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -2285,9 +2245,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testAcceptPng() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.image());
+                addEndpoint(HttpBinEndpoints.image());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(baseUri()));
                 request.addHeader("Accept", "image/png");
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -2299,9 +2259,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testAcceptAllImages() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.image());
+                addEndpoint(HttpBinEndpoints.image());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(baseUri()));
                 request.addHeader("Accept", "image/*");
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
@@ -2313,9 +2273,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testNotAcceptable() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.image());
+                addEndpoint(HttpBinEndpoints.image());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.image(baseUri()));
                 request.addHeader("Accept", "image/bmp");
                 sendRequest(request, response -> {
                     assertEquals(406, response.getCode());
@@ -2339,9 +2299,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.jpegImage());
+                addEndpoint(HttpBinEndpoints.jpegImage());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.jpegImage(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.jpegImage(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -2350,9 +2310,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testJpegImage() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.jpegImage());
+                addEndpoint(HttpBinEndpoints.jpegImage());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.jpegImage(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.jpegImage(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -2368,9 +2328,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.pngImage());
+                addEndpoint(HttpBinEndpoints.pngImage());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.pngImage(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.pngImage(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -2379,9 +2339,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testPngImage() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.pngImage());
+                addEndpoint(HttpBinEndpoints.pngImage());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.pngImage(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.pngImage(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -2397,9 +2357,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.svgImage());
+                addEndpoint(HttpBinEndpoints.svgImage());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.svgImage(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.svgImage(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -2408,9 +2368,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testSvgImage() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.svgImage());
+                addEndpoint(HttpBinEndpoints.svgImage());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.svgImage(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.svgImage(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -2426,9 +2386,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.webpImage());
+                addEndpoint(HttpBinEndpoints.webpImage());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.webpImage(server.baseUri()));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.webpImage(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -2437,9 +2397,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testWebpImage() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.webpImage());
+                addEndpoint(HttpBinEndpoints.webpImage());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.webpImage(server.baseUri()));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.webpImage(baseUri()));
                 sendRequest(request, response -> {
                     assertEquals(200, response.getCode());
 
@@ -2484,9 +2444,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.absoluteRedirect());
+                addEndpoint(HttpBinEndpoints.absoluteRedirect());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.absoluteRedirect(server.baseUri(), 1));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.absoluteRedirect(baseUri(), 1));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -2495,13 +2455,13 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testSingleRedirect() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.absoluteRedirect());
+                addEndpoint(HttpBinEndpoints.absoluteRedirect());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.absoluteRedirect(server.baseUri(), 1));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.absoluteRedirect(baseUri(), 1));
                 sendRequest(request, response -> {
                     assertEquals(302, response.getCode());
 
-                    assertHeader(response, "Location", server.baseUri() + "/get");
+                    assertHeader(response, "Location", baseUri() + "/get");
 
                     assertNoEntity(response);
                 });
@@ -2510,13 +2470,13 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(ints = { 2, 5, 10 })
             void testMultipleRedirects(int n) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.absoluteRedirect());
+                addEndpoint(HttpBinEndpoints.absoluteRedirect());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.absoluteRedirect(server.baseUri(), n));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.absoluteRedirect(baseUri(), n));
                 sendRequest(request, response -> {
                     assertEquals(302, response.getCode());
 
-                    assertHeader(response, "Location", server.baseUri() + "/absolute-redirect/" + (n - 1));
+                    assertHeader(response, "Location", baseUri() + "/absolute-redirect/" + (n - 1));
 
                     assertNoEntity(response);
                 });
@@ -2528,9 +2488,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testUnsupportedMethod() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.redirectTo());
+                addEndpoint(HttpBinEndpoints.redirectTo());
 
-                ClassicHttpRequest request = new HttpOptions(HttpBinUris.redirectTo(server.baseUri(), server.baseUri() + "/status/200"));
+                ClassicHttpRequest request = new HttpOptions(HttpBinUris.redirectTo(baseUri(), baseUri() + "/status/200"));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -2543,11 +2503,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                 @ParameterizedTest
                 @ValueSource(strings = { "DELETE", "GET", "PATCH", "POST", "PUT" })
                 void testUsingQueryParameters(String method) throws IOException {
-                    server.addEndpoint(HttpBinEndpoints.redirectTo());
+                    addEndpoint(HttpBinEndpoints.redirectTo());
 
-                    String url = server.baseUri() + "/status/200";
+                    String url = baseUri() + "/status/200";
 
-                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(server.baseUri(), url));
+                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(baseUri(), url));
                     sendRequest(request, response -> {
                         assertEquals(302, response.getCode());
 
@@ -2560,11 +2520,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                 @ParameterizedTest
                 @ValueSource(strings = { "PATCH", "POST", "PUT" })
                 void testUsingFormPost(String method) throws IOException {
-                    server.addEndpoint(HttpBinEndpoints.redirectTo());
+                    addEndpoint(HttpBinEndpoints.redirectTo());
 
-                    String url = server.baseUri() + "/status/200";
+                    String url = baseUri() + "/status/200";
 
-                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(server.baseUri()));
+                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(baseUri()));
                     List<NameValuePair> parameters = List.of(new BasicNameValuePair("url", url));
                     try (HttpEntity entity = new UrlEncodedFormEntity(parameters)) {
                         request.setEntity(entity);
@@ -2586,11 +2546,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                 @ParameterizedTest
                 @ValueSource(strings = { "DELETE", "GET", "PATCH", "POST", "PUT" })
                 void testUsingQueryParameters(String method) throws IOException {
-                    server.addEndpoint(HttpBinEndpoints.redirectTo());
+                    addEndpoint(HttpBinEndpoints.redirectTo());
 
-                    String url = server.baseUri() + "/status/200";
+                    String url = baseUri() + "/status/200";
 
-                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(server.baseUri(), url, 301));
+                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(baseUri(), url, 301));
                     sendRequest(request, response -> {
                         assertEquals(301, response.getCode());
 
@@ -2603,11 +2563,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                 @ParameterizedTest
                 @ValueSource(strings = { "PATCH", "POST", "PUT" })
                 void testUsingFormPost(String method) throws IOException {
-                    server.addEndpoint(HttpBinEndpoints.redirectTo());
+                    addEndpoint(HttpBinEndpoints.redirectTo());
 
-                    String url = server.baseUri() + "/status/200";
+                    String url = baseUri() + "/status/200";
 
-                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(server.baseUri()));
+                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(baseUri()));
                     List<NameValuePair> parameters = List.of(new BasicNameValuePair("url", url), new BasicNameValuePair("status_code", "301"));
                     try (HttpEntity entity = new UrlEncodedFormEntity(parameters)) {
                         request.setEntity(entity);
@@ -2631,11 +2591,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                         @CartesianTest.Values(strings = { "DELETE", "GET", "PATCH", "POST", "PUT" }) String method,
                         @CartesianTest.Values(ints = { 299, 400 }) int statusCode) throws IOException {
 
-                    server.addEndpoint(HttpBinEndpoints.redirectTo());
+                    addEndpoint(HttpBinEndpoints.redirectTo());
 
-                    String url = server.baseUri() + "/status/200";
+                    String url = baseUri() + "/status/200";
 
-                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(server.baseUri(), url, statusCode));
+                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(baseUri(), url, statusCode));
                     sendRequest(request, response -> {
                         assertEquals(302, response.getCode());
 
@@ -2650,11 +2610,11 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                         @CartesianTest.Values(strings = { "DELETE", "GET", "PATCH", "POST", "PUT" }) String method,
                         @CartesianTest.Values(strings = { "299", "400" }) String statusCode) throws IOException {
 
-                    server.addEndpoint(HttpBinEndpoints.redirectTo());
+                    addEndpoint(HttpBinEndpoints.redirectTo());
 
-                    String url = server.baseUri() + "/status/200";
+                    String url = baseUri() + "/status/200";
 
-                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(server.baseUri()));
+                    ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirectTo(baseUri()));
                     List<NameValuePair> parameters = List.of(new BasicNameValuePair("url", url), new BasicNameValuePair("status_code", statusCode));
                     try (HttpEntity entity = new UrlEncodedFormEntity(parameters)) {
                         request.setEntity(entity);
@@ -2677,9 +2637,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.redirect());
+                addEndpoint(HttpBinEndpoints.redirect());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirect(server.baseUri(), 1));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.redirect(baseUri(), 1));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -2688,9 +2648,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testSingleDefaultRedirect() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.redirect());
+                addEndpoint(HttpBinEndpoints.redirect());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(server.baseUri(), 1));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(baseUri(), 1));
                 sendRequest(request, response -> {
                     assertEquals(302, response.getCode());
 
@@ -2703,9 +2663,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(ints = { 2, 5, 10 })
             void testMultipleDefaultRedirects(int n) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.redirect());
+                addEndpoint(HttpBinEndpoints.redirect());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(server.baseUri(), n));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(baseUri(), n));
                 sendRequest(request, response -> {
                     assertEquals(302, response.getCode());
 
@@ -2717,9 +2677,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testSingleRelativeRedirect() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.redirect());
+                addEndpoint(HttpBinEndpoints.redirect());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(server.baseUri(), 1, false));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(baseUri(), 1, false));
                 sendRequest(request, response -> {
                     assertEquals(302, response.getCode());
 
@@ -2732,9 +2692,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(ints = { 2, 5, 10 })
             void testMultipleRelativeRedirects(int n) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.redirect());
+                addEndpoint(HttpBinEndpoints.redirect());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(server.baseUri(), n, false));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(baseUri(), n, false));
                 sendRequest(request, response -> {
                     assertEquals(302, response.getCode());
 
@@ -2746,13 +2706,13 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testSingleAbsoluteRedirect() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.redirect());
+                addEndpoint(HttpBinEndpoints.redirect());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(server.baseUri(), 1, true));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(baseUri(), 1, true));
                 sendRequest(request, response -> {
                     assertEquals(302, response.getCode());
 
-                    assertHeader(response, "Location", server.baseUri() + "/get");
+                    assertHeader(response, "Location", baseUri() + "/get");
 
                     assertNoEntity(response);
                 });
@@ -2761,13 +2721,13 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(ints = { 2, 5, 10 })
             void testMultipleAbsoluteRedirects(int n) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.redirect());
+                addEndpoint(HttpBinEndpoints.redirect());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(server.baseUri(), n, true));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.redirect(baseUri(), n, true));
                 sendRequest(request, response -> {
                     assertEquals(302, response.getCode());
 
-                    assertHeader(response, "Location", server.baseUri() + "/absolute-redirect/" + (n - 1));
+                    assertHeader(response, "Location", baseUri() + "/absolute-redirect/" + (n - 1));
 
                     assertNoEntity(response);
                 });
@@ -2780,9 +2740,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
             void testNoGet(String method) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.relativeRedirect());
+                addEndpoint(HttpBinEndpoints.relativeRedirect());
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.relativeRedirect(server.baseUri(), 1));
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.relativeRedirect(baseUri(), 1));
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -2791,9 +2751,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
             @Test
             void testSingleRedirect() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.relativeRedirect());
+                addEndpoint(HttpBinEndpoints.relativeRedirect());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.relativeRedirect(server.baseUri(), 1));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.relativeRedirect(baseUri(), 1));
                 sendRequest(request, response -> {
                     assertEquals(302, response.getCode());
 
@@ -2806,9 +2766,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(ints = { 2, 5, 10 })
             void testMultipleRedirects(int n) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.relativeRedirect());
+                addEndpoint(HttpBinEndpoints.relativeRedirect());
 
-                ClassicHttpRequest request = new HttpGet(HttpBinUris.relativeRedirect(server.baseUri(), n));
+                ClassicHttpRequest request = new HttpGet(HttpBinUris.relativeRedirect(baseUri(), n));
                 sendRequest(request, response -> {
                     assertEquals(302, response.getCode());
 
@@ -2825,9 +2785,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
         @Test
         void testUnsupportedMethod() throws IOException {
-            server.addEndpoint(HttpBinEndpoints.anything());
+            addEndpoint(HttpBinEndpoints.anything());
 
-            ClassicHttpRequest request = new HttpOptions(HttpBinUris.anything(server.baseUri()));
+            ClassicHttpRequest request = new HttpOptions(HttpBinUris.anything(baseUri()));
             sendRequest(request, response -> {
                 assertEquals(405, response.getCode());
                 assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
@@ -2837,9 +2797,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
         @ParameterizedTest
         @ValueSource(strings = { "DELETE", "GET", "PATCH", "POST", "DELETE" })
         void testWithoutPathSuffix(String method) throws IOException {
-            server.addEndpoint(HttpBinEndpoints.anything());
+            addEndpoint(HttpBinEndpoints.anything());
 
-            ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.anything(server.baseUri(),
+            ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.anything(baseUri(),
                     new Parameter("param1", "value1"),
                     new Parameter("param2", "value2"),
                     new Parameter("param3", ""),
@@ -2860,7 +2820,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                                 .put("value2a"))
                         .put("param3", "")
                         .put("param4", ""));
-                assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                 assertOrigin(responseJson);
                 assertMethod(responseJson, method);
                 assertForm(responseJson, new JSONObject());
@@ -2873,9 +2833,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
         @ParameterizedTest
         @ValueSource(strings = { "DELETE", "GET", "PATCH", "POST", "DELETE" })
         void testWithPathSuffix(String method) throws IOException {
-            server.addEndpoint(HttpBinEndpoints.anything());
+            addEndpoint(HttpBinEndpoints.anything());
 
-            ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.anything(server.baseUri(), "suffix/parts",
+            ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.anything(baseUri(), "suffix/parts",
                     new Parameter("param1", "value1"),
                     new Parameter("param2", "value2"),
                     new Parameter("param3", ""),
@@ -2898,7 +2858,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                                 .put("value2a"))
                         .put("param3", "")
                         .put("param4", ""));
-                assertHeaders(responseJson, Map.of("Host", server.baseUri().getAuthority()));
+                assertHeaders(responseJson, Map.of("Host", baseUri().getAuthority()));
                 assertOrigin(responseJson);
                 assertMethod(responseJson, method);
                 assertForm(responseJson, new JSONObject());

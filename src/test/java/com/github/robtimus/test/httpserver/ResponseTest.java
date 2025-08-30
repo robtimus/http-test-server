@@ -1003,9 +1003,9 @@ class ResponseTest extends HttpTestServerTestBase {
     private void testResponse(RequestHandler requestHandler, IOConsumer<ClassicHttpResponse> httpResponseAsserter) throws IOException {
         FailureCaptor captor = FailureCaptor.create();
 
-        server.addEndpoint("(?<path>.*)", captor.captureFailure(requestHandler));
+        addEndpoint("(?<path>.*)", captor.captureFailure(requestHandler));
 
-        ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+        ClassicHttpRequest httpRequest = new HttpGet(baseUri());
         sendRequest(httpRequest, httpResponse -> {
             captor.throwFailure();
 

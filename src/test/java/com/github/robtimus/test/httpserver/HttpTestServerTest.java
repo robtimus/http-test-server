@@ -32,8 +32,6 @@ import java.net.ServerSocket;
 import java.net.URI;
 import java.net.URISyntaxException;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
-import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
-import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -46,7 +44,22 @@ class HttpTestServerTest extends HttpTestServerTestBase {
     @Test
     @SuppressWarnings("resource")
     void testNoEndpoints() throws IOException {
-        URI uri = server.baseUri();
+        URI uri = baseUri();
+
+        ClassicHttpRequest request = new HttpGet(uri);
+        sendRequest(request, response -> {
+            assertEquals(501, response.getCode());
+            assertEquals(0, response.getEntity().getContentLength());
+        });
+    }
+
+    @Test
+    @SuppressWarnings("resource")
+    void testClearedEndpoints() throws IOException {
+        URI uri = baseUri();
+
+        addEndpoint(".*", (request, response) -> response.setStatusCode(200));
+        clearEndpoints();
 
         ClassicHttpRequest request = new HttpGet(uri);
         sendRequest(request, response -> {
@@ -58,9 +71,9 @@ class HttpTestServerTest extends HttpTestServerTestBase {
     @Test
     @SuppressWarnings("resource")
     void testNoMatchingEndpoints() throws IOException {
-        URI uri = server.baseUri().resolve("/path/");
+        URI uri = baseUri().resolve("/path/");
 
-        server.addEndpoint("/non-match", (request, response) -> response.setStatusCode(500));
+        addEndpoint("/non-match", (request, response) -> response.setStatusCode(500));
 
         ClassicHttpRequest request = new HttpGet(uri);
         sendRequest(request, response -> {
@@ -72,11 +85,11 @@ class HttpTestServerTest extends HttpTestServerTestBase {
     @Test
     @SuppressWarnings("resource")
     void testMultipleMatchingEndpoints() throws IOException {
-        URI uri = server.baseUri().resolve("/path/");
+        URI uri = baseUri().resolve("/path/");
 
-        server.addEndpoint("/path/.*", (request, response) -> response.setStatusCode(200));
-        server.addEndpoint("/non-match", (request, response) -> response.setStatusCode(500));
-        server.addEndpoint(".*", (request, response) -> response.setStatusCode(400));
+        addEndpoint("/path/.*", (request, response) -> response.setStatusCode(200));
+        addEndpoint("/non-match", (request, response) -> response.setStatusCode(500));
+        addEndpoint(".*", (request, response) -> response.setStatusCode(400));
 
         ClassicHttpRequest request = new HttpGet(uri);
         sendRequest(request, response -> {
@@ -88,11 +101,11 @@ class HttpTestServerTest extends HttpTestServerTestBase {
     @Test
     @SuppressWarnings("resource")
     void testMatchIgnoringQueryParams() throws IOException {
-        URI uri = server.baseUri().resolve("/path/?param=value");
+        URI uri = baseUri().resolve("/path/?param=value");
 
-        server.addEndpoint("/path/", (request, response) -> response.setStatusCode(200));
-        server.addEndpoint("/non-match", (request, response) -> response.setStatusCode(500));
-        server.addEndpoint(".*", (request, response) -> response.setStatusCode(400));
+        addEndpoint("/path/", (request, response) -> response.setStatusCode(200));
+        addEndpoint("/non-match", (request, response) -> response.setStatusCode(500));
+        addEndpoint(".*", (request, response) -> response.setStatusCode(400));
 
         ClassicHttpRequest request = new HttpGet(uri);
         sendRequest(request, response -> {
@@ -118,11 +131,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 customServer.addEndpoint(".*", (request, response) -> response.setStatusCode(200));
 
                 ClassicHttpRequest request = new HttpGet(baseUri);
-                // Don't use sendRequest because that uses httpClient, which keeps the connection alive.
-                // As a result, closing the custom server takes longer.
-                try (CloseableHttpClient customHttpClient = HttpClients.createMinimal()) {
-                    sendRequest(customHttpClient, request, response -> assertEquals(200, response.getCode()));
-                }
+                sendRequest(request, response -> assertEquals(200, response.getCode()));
             }
         }
     }
@@ -132,7 +141,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
         @Test
         void testNoErrorHandlerFound() throws IOException {
-            server.addEndpoint(".*", (request, response) -> {
+            addEndpoint(".*", (request, response) -> {
                 response.setStatusCode(204);
 
                 response.addHeader("x-test", "1");
@@ -140,7 +149,30 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 throw new IOException();
             });
 
-            ClassicHttpRequest request = new HttpGet(server.baseUri());
+            ClassicHttpRequest request = new HttpGet(baseUri());
+            sendRequest(request, response -> {
+                assertEquals(500, response.getCode());
+
+                assertNoHeader(response, "x-test");
+
+                assertNoEntity(response);
+            });
+        }
+
+        @Test
+        void testErrorHandlersCleared() throws IOException {
+            addEndpoint(".*", (request, response) -> {
+                response.setStatusCode(204);
+
+                response.addHeader("x-test", "1");
+
+                throw new IOException();
+            });
+
+            setErrorHandler(Throwable.class, ErrorHandler.internalServerError());
+            clearErrorHandlers();
+
+            ClassicHttpRequest request = new HttpGet(baseUri());
             sendRequest(request, response -> {
                 assertEquals(500, response.getCode());
 
@@ -155,11 +187,11 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         void testDirectMatch(Class<? extends Throwable> errorType) throws IOException {
             RequestHandler requestHandler = mock(RequestHandler.class);
             doThrow(errorType).when(requestHandler).handle(any(), any());
-            server.addEndpoint(".*", requestHandler);
+            addEndpoint(".*", requestHandler);
 
-            server.setErrorHandler(errorType, ErrorHandler.internalServerError());
+            setErrorHandler(errorType, ErrorHandler.internalServerError());
 
-            ClassicHttpRequest request = new HttpGet(server.baseUri());
+            ClassicHttpRequest request = new HttpGet(baseUri());
             sendRequest(request, response -> {
                 assertEquals(500, response.getCode());
                 assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Internal Server Error");
@@ -172,13 +204,13 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         @ParameterizedTest
         @ValueSource(classes = { IOException.class, Exception.class, Throwable.class })
         void testSuperTypeMatch(Class<? extends Throwable> superType) throws IOException {
-            server.addEndpoint(".*", (request, response) -> {
+            addEndpoint(".*", (request, response) -> {
                 throw new IOException();
             });
 
-            server.setErrorHandler(superType, ErrorHandler.internalServerError());
+            setErrorHandler(superType, ErrorHandler.internalServerError());
 
-            ClassicHttpRequest request = new HttpGet(server.baseUri());
+            ClassicHttpRequest request = new HttpGet(baseUri());
             sendRequest(request, response -> {
                 assertEquals(500, response.getCode());
                 assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Internal Server Error");
@@ -188,7 +220,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         @Test
         void testErrorHandlerThrows() throws IOException {
             IOException exception = new IOException();
-            server.addEndpoint(".*", (request, response) -> {
+            addEndpoint(".*", (request, response) -> {
                 throw exception;
             });
 
@@ -198,9 +230,9 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 throw new IllegalStateException();
             };
 
-            server.setErrorHandler(IOException.class, errorHandler);
+            setErrorHandler(IOException.class, errorHandler);
 
-            ClassicHttpRequest request = new HttpGet(server.baseUri());
+            ClassicHttpRequest request = new HttpGet(baseUri());
             sendRequest(request, response -> {
                 assertEquals(500, response.getCode());
 
@@ -216,9 +248,9 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
         @Test
         void testValid() {
-            // Valid URLs are created for server.baseUri(), use that
+            // Valid URLs are created for baseUri(), use that
 
-            URI baseUri = server.baseUri();
+            URI baseUri = baseUri();
 
             assertEquals("http", baseUri.getScheme());
             assertEquals("localhost", baseUri.getHost());

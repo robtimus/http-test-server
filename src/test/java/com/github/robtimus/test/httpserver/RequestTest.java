@@ -76,7 +76,7 @@ class RequestTest extends HttpTestServerTestBase {
     @ParameterizedTest
     @ValueSource(strings = { "GET", "POST", "DELETE", "PUT" })
     void testMethod(String method) throws IOException {
-        ClassicHttpRequest httpRequest = new HttpUriRequestBase(method, server.baseUri());
+        ClassicHttpRequest httpRequest = new HttpUriRequestBase(method, baseUri());
 
         testRequest(httpRequest, request -> assertEquals(method, request.method()));
     }
@@ -86,14 +86,14 @@ class RequestTest extends HttpTestServerTestBase {
 
         @Test
         void testSimpleUri() throws IOException {
-            ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+            ClassicHttpRequest httpRequest = new HttpGet(baseUri());
 
-            testRequest(httpRequest, request -> assertEquals(server.baseUri().resolve("/"), request.uri()));
+            testRequest(httpRequest, request -> assertEquals(baseUri().resolve("/"), request.uri()));
         }
 
         @Test
         void testFullUri() throws IOException {
-            URI uri = URI.create(server.baseUri() + "/path?param=value");
+            URI uri = URI.create(baseUri() + "/path?param=value");
             ClassicHttpRequest httpRequest = new HttpGet(uri);
 
             testRequest(httpRequest, request -> assertEquals(uri, request.uri()));
@@ -102,16 +102,16 @@ class RequestTest extends HttpTestServerTestBase {
 
     @Test
     void testScheme() throws IOException {
-        ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+        ClassicHttpRequest httpRequest = new HttpGet(baseUri());
 
-        testRequest(httpRequest, request -> assertEquals(Optional.of(server.baseUri().getScheme()), request.scheme()));
+        testRequest(httpRequest, request -> assertEquals(Optional.of(baseUri().getScheme()), request.scheme()));
     }
 
     @Test
     void testHostName() throws IOException {
-        ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+        ClassicHttpRequest httpRequest = new HttpGet(baseUri());
 
-        testRequest(httpRequest, request -> assertEquals(Optional.of(server.baseUri().getHost()), request.hostName()));
+        testRequest(httpRequest, request -> assertEquals(Optional.of(baseUri().getHost()), request.hostName()));
     }
 
     @Nested
@@ -119,9 +119,9 @@ class RequestTest extends HttpTestServerTestBase {
 
         @Test
         void testServerPort() throws IOException {
-            ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+            ClassicHttpRequest httpRequest = new HttpGet(baseUri());
 
-            testRequest(httpRequest, request -> assertEquals(OptionalInt.of(server.baseUri().getPort()), request.port()));
+            testRequest(httpRequest, request -> assertEquals(OptionalInt.of(baseUri().getPort()), request.port()));
         }
 
         @Test
@@ -145,7 +145,7 @@ class RequestTest extends HttpTestServerTestBase {
 
         @Test
         void testNoPath() throws IOException {
-            URI uri = server.baseUri();
+            URI uri = baseUri();
             ClassicHttpRequest httpRequest = new HttpGet(URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort()));
 
             testRequest(httpRequest, request -> assertEquals("/", request.path()));
@@ -154,7 +154,7 @@ class RequestTest extends HttpTestServerTestBase {
         @ParameterizedTest
         @ValueSource(strings = { "/", "/path" })
         void testPath(String path) throws IOException {
-            URI uri = server.baseUri();
+            URI uri = baseUri();
             ClassicHttpRequest httpRequest = new HttpGet(URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort() + path));
 
             testRequest(httpRequest, request -> assertEquals(path, request.path()));
@@ -163,7 +163,7 @@ class RequestTest extends HttpTestServerTestBase {
         @ParameterizedTest
         @ValueSource(strings = { "/", "/path" })
         void testPathWithQueryParams(String path) throws IOException {
-            URI uri = server.baseUri();
+            URI uri = baseUri();
             ClassicHttpRequest httpRequest = new HttpGet(
                     URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort() + path + "?param1=value1&param2=value2"));
 
@@ -173,7 +173,7 @@ class RequestTest extends HttpTestServerTestBase {
 
     @Test
     void testPathMatchResult() throws IOException {
-        ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+        ClassicHttpRequest httpRequest = new HttpGet(baseUri());
 
         testRequest(httpRequest, request -> {
             PathMatchResult pathMatchResult = request.pathMatchResult();
@@ -191,7 +191,7 @@ class RequestTest extends HttpTestServerTestBase {
         @ValueSource(strings = "?")
         @EmptySource
         void testNoParameters(String queryString) throws IOException {
-            ClassicHttpRequest httpRequest = new HttpGet(server.baseUri() + queryString);
+            ClassicHttpRequest httpRequest = new HttpGet(baseUri() + queryString);
 
             testRequest(httpRequest, request -> {
                 Parameters queryParameters = request.queryParameters();
@@ -207,7 +207,7 @@ class RequestTest extends HttpTestServerTestBase {
 
         @Test
         void testWithParameters() throws IOException {
-            ClassicHttpRequest httpRequest = new HttpGet(server.baseUri()
+            ClassicHttpRequest httpRequest = new HttpGet(baseUri()
                     + "?param1=value1&param2=value2&param3=&param4&param2=value2a&PARAM1=VALUE1");
 
             testRequest(httpRequest, request -> {
@@ -284,7 +284,7 @@ class RequestTest extends HttpTestServerTestBase {
 
         @Test
         void testNoHeaders() throws IOException {
-            ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+            ClassicHttpRequest httpRequest = new HttpGet(baseUri());
 
             testRequest(httpRequest, request -> {
                 Headers headers = request.headers();
@@ -300,7 +300,7 @@ class RequestTest extends HttpTestServerTestBase {
 
         @Test
         void testWithHeaders() throws IOException {
-            ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+            ClassicHttpRequest httpRequest = new HttpGet(baseUri());
             httpRequest.addHeader("header1", "value1");
             httpRequest.addHeader("header2", "value2");
             httpRequest.addHeader("header3", "");
@@ -336,14 +336,14 @@ class RequestTest extends HttpTestServerTestBase {
 
         @Test
         void testNoBody() throws IOException {
-            ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+            ClassicHttpRequest httpRequest = new HttpGet(baseUri());
 
             testRequest(httpRequest, request -> assertEquals(Optional.empty(), request.body()));
         }
 
         @Test
         void testDefault() throws IOException {
-            ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
+            ClassicHttpRequest httpRequest = new HttpPost(baseUri());
             try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN)) {
                 httpRequest.setEntity(entity);
 
@@ -361,7 +361,7 @@ class RequestTest extends HttpTestServerTestBase {
 
         @Test
         void testNoContentType() throws IOException {
-            ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
+            ClassicHttpRequest httpRequest = new HttpPost(baseUri());
             try (HttpEntity entity = new StringEntity("test", (org.apache.hc.core5.http.ContentType) null)) {
                 httpRequest.setEntity(entity);
 
@@ -379,7 +379,7 @@ class RequestTest extends HttpTestServerTestBase {
 
         @Test
         void testWithContentEncoding() throws IOException {
-            ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
+            ClassicHttpRequest httpRequest = new HttpPost(baseUri());
             try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN, "gzip", false)) {
                 httpRequest.setEntity(entity);
 
@@ -397,7 +397,7 @@ class RequestTest extends HttpTestServerTestBase {
 
         @Test
         void testChunked() throws IOException {
-            ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
+            ClassicHttpRequest httpRequest = new HttpPost(baseUri());
             try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN, true)) {
                 httpRequest.setEntity(entity);
 
@@ -415,7 +415,7 @@ class RequestTest extends HttpTestServerTestBase {
 
         @Test
         void testUrlFormEncoded() throws IOException {
-            ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
+            ClassicHttpRequest httpRequest = new HttpPost(baseUri());
             List<NameValuePair> nameValuePairs = List.of(
                     new BasicNameValuePair("param1", "value1"),
                     new BasicNameValuePair("param2", "value2"),
@@ -459,7 +459,7 @@ class RequestTest extends HttpTestServerTestBase {
             random.nextBytes(file2);
             random.nextBytes(file1a);
 
-            ClassicHttpRequest httpRequest = new HttpPost(HttpBinUris.post(server.baseUri()));
+            ClassicHttpRequest httpRequest = new HttpPost(HttpBinUris.post(baseUri()));
             try (HttpEntity entity = MultipartEntityBuilder.create()
                     .addTextBody("param1", "value1")
                     .addTextBody("param2", "value2")
@@ -593,7 +593,7 @@ class RequestTest extends HttpTestServerTestBase {
 
     @Test
     void testRemoteAddress() throws IOException {
-        ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+        ClassicHttpRequest httpRequest = new HttpGet(baseUri());
 
         testRequest(httpRequest, request -> {
             String remoteAddress = OptionalAssertions.assertIsPresent(request.remoteAddress());
@@ -604,15 +604,15 @@ class RequestTest extends HttpTestServerTestBase {
 
     @Test
     void testToString() throws IOException {
-        ClassicHttpRequest httpRequest = new HttpGet(server.baseUri() + "/some-path?param=value");
+        ClassicHttpRequest httpRequest = new HttpGet(baseUri() + "/some-path?param=value");
 
-        testRequest(httpRequest, request -> assertEquals("GET " + server.baseUri() + "/some-path?param=value", request.toString()));
+        testRequest(httpRequest, request -> assertEquals("GET " + baseUri() + "/some-path?param=value", request.toString()));
     }
 
     private void testRequest(ClassicHttpRequest httpRequest, IOConsumer<Request> requestAsserter) throws IOException {
         FailureCaptor captor = FailureCaptor.create();
 
-        server.addEndpoint("(?<path>.*)", captor.captureFailure((request, response) -> {
+        addEndpoint("(?<path>.*)", captor.captureFailure((request, response) -> {
             requestAsserter.accept(request);
             response.setStatusCode(204);
         }));

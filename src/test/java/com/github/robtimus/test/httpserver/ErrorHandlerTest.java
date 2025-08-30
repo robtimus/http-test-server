@@ -33,10 +33,10 @@ class ErrorHandlerTest extends HttpTestServerTestBase {
             throw new IOException();
         };
 
-        server.addEndpoint(".*", handler);
-        server.setErrorHandler(IOException.class, ErrorHandler.internalServerError());
+        addEndpoint(".*", handler);
+        setErrorHandler(IOException.class, ErrorHandler.internalServerError());
 
-        ClassicHttpRequest request = new HttpGet(server.baseUri());
+        ClassicHttpRequest request = new HttpGet(baseUri());
         sendRequest(request, response -> {
             assertEquals(500, response.getCode());
             assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");

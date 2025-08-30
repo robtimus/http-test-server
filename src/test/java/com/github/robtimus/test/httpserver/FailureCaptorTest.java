@@ -43,7 +43,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
 
     @BeforeEach
     void setupErrorHandler() {
-        server.setErrorHandler(Throwable.class, ErrorHandler.internalServerError());
+        setErrorHandler(Throwable.class, ErrorHandler.internalServerError());
     }
 
     @Nested
@@ -57,7 +57,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
             @Test
             void testNoFailure() throws IOException {
                 FailureCaptor failureCaptor = FailureCaptor.create();
-                server.addEndpoint("/test/.*", (request, response) -> {
+                addEndpoint("/test/.*", (request, response) -> {
                     failureCaptor.captureFailure((FailureCaptor.Action) () -> {
                         assertNotEquals(Optional.empty(), request.body());
                         Request.Body body = request.body().orElseThrow();
@@ -65,7 +65,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                     });
                 });
 
-                ClassicHttpRequest request = new HttpPost(server.baseUri().resolve("/test/"));
+                ClassicHttpRequest request = new HttpPost(baseUri().resolve("/test/"));
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN)) {
                     request.setEntity(entity);
                     sendRequest(request, response -> assertEquals(200, response.getCode()));
@@ -93,13 +93,13 @@ class FailureCaptorTest extends HttpTestServerTestBase {
             @Test
             void testError() throws IOException {
                 FailureCaptor failureCaptor = FailureCaptor.create();
-                server.addEndpoint("/test/.*", (request, response) -> {
+                addEndpoint("/test/.*", (request, response) -> {
                     failureCaptor.captureFailure((FailureCaptor.Action) () -> {
                         assertNotEquals(Optional.empty(), request.body());
                     });
                 });
 
-                ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
+                ClassicHttpRequest request = new HttpGet(baseUri().resolve("/test/"));
                 sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
@@ -114,13 +114,13 @@ class FailureCaptorTest extends HttpTestServerTestBase {
             @Test
             void testRuntimeException() throws IOException {
                 FailureCaptor failureCaptor = FailureCaptor.create();
-                server.addEndpoint("/test/.*", (request, response) -> {
+                addEndpoint("/test/.*", (request, response) -> {
                     failureCaptor.captureFailure((FailureCaptor.Action) () -> {
                         throw new IllegalStateException();
                     });
                 });
 
-                ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
+                ClassicHttpRequest request = new HttpGet(baseUri().resolve("/test/"));
                 sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
@@ -134,13 +134,13 @@ class FailureCaptorTest extends HttpTestServerTestBase {
             @Test
             void testIOException() throws IOException {
                 FailureCaptor failureCaptor = FailureCaptor.create();
-                server.addEndpoint("/test/.*", (request, response) -> {
+                addEndpoint("/test/.*", (request, response) -> {
                     failureCaptor.captureFailure((FailureCaptor.Action) () -> {
                         throw new IOException();
                     });
                 });
 
-                ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
+                ClassicHttpRequest request = new HttpGet(baseUri().resolve("/test/"));
                 sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
@@ -158,7 +158,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
             @Test
             void testNoFailure() throws IOException {
                 FailureCaptor failureCaptor = FailureCaptor.create();
-                server.addEndpoint("/test/.*", (request, response) -> {
+                addEndpoint("/test/.*", (request, response) -> {
                     int statusCode = failureCaptor.captureFailure(() -> {
                         assertNotEquals(Optional.empty(), request.body());
                         Request.Body body = request.body().orElseThrow();
@@ -168,7 +168,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                     response.setStatusCode(statusCode);
                 });
 
-                ClassicHttpRequest request = new HttpPost(server.baseUri().resolve("/test/"));
+                ClassicHttpRequest request = new HttpPost(baseUri().resolve("/test/"));
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN)) {
                     request.setEntity(entity);
                     sendRequest(request, response -> {
@@ -198,7 +198,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
             @Test
             void testError() throws IOException {
                 FailureCaptor failureCaptor = FailureCaptor.create();
-                server.addEndpoint("/test/.*", (request, response) -> {
+                addEndpoint("/test/.*", (request, response) -> {
                     int statusCode = failureCaptor.captureFailure(() -> {
                         assertNotEquals(Optional.empty(), request.body());
                         return 204;
@@ -206,7 +206,7 @@ class FailureCaptorTest extends HttpTestServerTestBase {
                     response.setStatusCode(statusCode);
                 });
 
-                ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
+                ClassicHttpRequest request = new HttpGet(baseUri().resolve("/test/"));
                 sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
@@ -221,14 +221,14 @@ class FailureCaptorTest extends HttpTestServerTestBase {
             @Test
             void testRuntimeException() throws IOException {
                 FailureCaptor failureCaptor = FailureCaptor.create();
-                server.addEndpoint("/test/.*", (request, response) -> {
+                addEndpoint("/test/.*", (request, response) -> {
                     int statusCode = failureCaptor.captureFailure(() -> {
                         throw new IllegalStateException();
                     });
                     response.setStatusCode(statusCode);
                 });
 
-                ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
+                ClassicHttpRequest request = new HttpGet(baseUri().resolve("/test/"));
                 sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
@@ -242,14 +242,14 @@ class FailureCaptorTest extends HttpTestServerTestBase {
             @Test
             void testIOException() throws IOException {
                 FailureCaptor failureCaptor = FailureCaptor.create();
-                server.addEndpoint("/test/.*", (request, response) -> {
+                addEndpoint("/test/.*", (request, response) -> {
                     int statusCode = failureCaptor.captureFailure(() -> {
                         throw new IOException();
                     });
                     response.setStatusCode(statusCode);
                 });
 
-                ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
+                ClassicHttpRequest request = new HttpGet(baseUri().resolve("/test/"));
                 sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
@@ -267,13 +267,13 @@ class FailureCaptorTest extends HttpTestServerTestBase {
             @Test
             void testNoFailure() throws IOException {
                 FailureCaptor failureCaptor = FailureCaptor.create();
-                server.addEndpoint("/test/.*", failureCaptor.captureFailure((request, response) -> {
+                addEndpoint("/test/.*", failureCaptor.captureFailure((request, response) -> {
                     assertNotEquals(Optional.empty(), request.body());
                     Request.Body body = request.body().orElseThrow();
                     assertEquals(OptionalLong.of(4), body.contentLength());
                 }));
 
-                ClassicHttpRequest request = new HttpPost(server.baseUri().resolve("/test/"));
+                ClassicHttpRequest request = new HttpPost(baseUri().resolve("/test/"));
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN)) {
                     request.setEntity(entity);
                     sendRequest(request, response -> {
@@ -304,11 +304,11 @@ class FailureCaptorTest extends HttpTestServerTestBase {
             @Test
             void testError() throws IOException {
                 FailureCaptor failureCaptor = FailureCaptor.create();
-                server.addEndpoint("/test/.*", failureCaptor.captureFailure((request, response) -> {
+                addEndpoint("/test/.*", failureCaptor.captureFailure((request, response) -> {
                     assertNotEquals(Optional.empty(), request.body());
                 }));
 
-                ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
+                ClassicHttpRequest request = new HttpGet(baseUri().resolve("/test/"));
                 sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
@@ -323,11 +323,11 @@ class FailureCaptorTest extends HttpTestServerTestBase {
             @Test
             void testRuntimeException() throws IOException {
                 FailureCaptor failureCaptor = FailureCaptor.create();
-                server.addEndpoint("/test/.*", failureCaptor.captureFailure((request, response) -> {
+                addEndpoint("/test/.*", failureCaptor.captureFailure((request, response) -> {
                     throw new IllegalStateException();
                 }));
 
-                ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
+                ClassicHttpRequest request = new HttpGet(baseUri().resolve("/test/"));
                 sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");
@@ -341,11 +341,11 @@ class FailureCaptorTest extends HttpTestServerTestBase {
             @Test
             void testIOException() throws IOException {
                 FailureCaptor failureCaptor = FailureCaptor.create();
-                server.addEndpoint("/test/.*", failureCaptor.captureFailure((request, response) -> {
+                addEndpoint("/test/.*", failureCaptor.captureFailure((request, response) -> {
                     throw new IOException();
                 }));
 
-                ClassicHttpRequest request = new HttpGet(server.baseUri().resolve("/test/"));
+                ClassicHttpRequest request = new HttpGet(baseUri().resolve("/test/"));
                 sendRequest(request, response -> {
                     assertEquals(500, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN, "Internal Server Error");

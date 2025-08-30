@@ -60,9 +60,9 @@ class RequestFieldTest extends HttpBinTestBase {
 
     @Test
     void testArgs() throws IOException {
-        server.addEndpoint(HttpBinEndpoints.post());
+        addEndpoint(HttpBinEndpoints.post());
 
-        ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri())
+        ClassicHttpRequest request = new HttpPost(HttpBinUris.post(baseUri())
                 + "?param1=value1&param2=value2&param3=&param4&param2=value2a&PARAM1=VALUE1");
         sendRequest(request, response -> {
             assertEquals(200, response.getCode());
@@ -90,7 +90,7 @@ class RequestFieldTest extends HttpBinTestBase {
 
             @Test
             void testWithAllContentTypes() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.post());
+                addEndpoint(HttpBinEndpoints.post());
 
                 byte[] file1 = new byte[1024];
                 byte[] file2 = new byte[1024];
@@ -100,7 +100,7 @@ class RequestFieldTest extends HttpBinTestBase {
                 random.nextBytes(file2);
                 random.nextBytes(file1a);
 
-                ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
+                ClassicHttpRequest request = new HttpPost(HttpBinUris.post(baseUri()));
                 try (HttpEntity entity = MultipartEntityBuilder.create()
                         .addTextBody("param1", "value1")
                         .addTextBody("param2", "value2")
@@ -143,7 +143,7 @@ class RequestFieldTest extends HttpBinTestBase {
 
             @Test
             void testWithAllMinimalContentTypes() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.post());
+                addEndpoint(HttpBinEndpoints.post());
 
                 byte[] file1 = new byte[1024];
                 byte[] file2 = new byte[1024];
@@ -153,7 +153,7 @@ class RequestFieldTest extends HttpBinTestBase {
                 random.nextBytes(file2);
                 random.nextBytes(file1a);
 
-                ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
+                ClassicHttpRequest request = new HttpPost(HttpBinUris.post(baseUri()));
                 // Don't use MultipartEntityBuilder, that adds a content type to every part
 
                 String boundary = UUID.randomUUID().toString();
@@ -248,9 +248,9 @@ class RequestFieldTest extends HttpBinTestBase {
 
         @Test
         void testFormData() throws IOException {
-            server.addEndpoint(HttpBinEndpoints.post());
+            addEndpoint(HttpBinEndpoints.post());
 
-            ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
+            ClassicHttpRequest request = new HttpPost(HttpBinUris.post(baseUri()));
             List<NameValuePair> parameters = List.of(
                     new BasicNameValuePair("param1", "value1"),
                     new BasicNameValuePair("param2", "value2"),
@@ -287,9 +287,9 @@ class RequestFieldTest extends HttpBinTestBase {
 
         @Test
         void testJson() throws IOException {
-            server.addEndpoint(HttpBinEndpoints.post());
+            addEndpoint(HttpBinEndpoints.post());
 
-            ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
+            ClassicHttpRequest request = new HttpPost(HttpBinUris.post(baseUri()));
             JSONObject requestBody = new JSONObject()
                     .put("id", 1)
                     .put("name", "test");
@@ -319,12 +319,12 @@ class RequestFieldTest extends HttpBinTestBase {
             @ParameterizedTest
             @ValueSource(strings = { "application/octet-stream", "application/pdf" })
             void testWithContentType(String mimeType) throws IOException {
-                server.addEndpoint(HttpBinEndpoints.post());
+                addEndpoint(HttpBinEndpoints.post());
 
                 byte[] requestBody = new byte[1024];
                 new SecureRandom().nextBytes(requestBody);
 
-                ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
+                ClassicHttpRequest request = new HttpPost(HttpBinUris.post(baseUri()));
                 try (HttpEntity entity = new ByteArrayEntity(requestBody, ContentType.parse(mimeType))) {
                     request.setEntity(entity);
                     sendRequest(request, response -> {
@@ -347,12 +347,12 @@ class RequestFieldTest extends HttpBinTestBase {
 
             @Test
             void testWithoutContentType() throws IOException {
-                server.addEndpoint(HttpBinEndpoints.post());
+                addEndpoint(HttpBinEndpoints.post());
 
                 byte[] requestBody = new byte[1024];
                 new SecureRandom().nextBytes(requestBody);
 
-                ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
+                ClassicHttpRequest request = new HttpPost(HttpBinUris.post(baseUri()));
                 try (HttpEntity entity = new ByteArrayEntity(requestBody, null)) {
                     request.setEntity(entity);
                     sendRequest(request, response -> {
@@ -375,9 +375,9 @@ class RequestFieldTest extends HttpBinTestBase {
 
         @Test
         void testEmptyBody() throws IOException {
-            server.addEndpoint(HttpBinEndpoints.post());
+            addEndpoint(HttpBinEndpoints.post());
 
-            ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
+            ClassicHttpRequest request = new HttpPost(HttpBinUris.post(baseUri()));
             try (HttpEntity entity = new StringEntity("", ContentType.TEXT_PLAIN)) {
                 request.setEntity(entity);
                 sendRequest(request, response -> {
@@ -404,9 +404,9 @@ class RequestFieldTest extends HttpBinTestBase {
 
         @Test
         void testWithoutXForwardedFor() throws IOException {
-            server.addEndpoint(HttpBinEndpoints.post());
+            addEndpoint(HttpBinEndpoints.post());
 
-            ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
+            ClassicHttpRequest request = new HttpPost(HttpBinUris.post(baseUri()));
             sendRequest(request, response -> {
                 assertEquals(200, response.getCode());
 
@@ -420,9 +420,9 @@ class RequestFieldTest extends HttpBinTestBase {
 
         @Test
         void testWithXForwardedFor() throws IOException {
-            server.addEndpoint(HttpBinEndpoints.post());
+            addEndpoint(HttpBinEndpoints.post());
 
-            ClassicHttpRequest request = new HttpPost(HttpBinUris.post(server.baseUri()));
+            ClassicHttpRequest request = new HttpPost(HttpBinUris.post(baseUri()));
             request.addHeader("X-Forwarded-For", "127.0.0.10");
             sendRequest(request, response -> {
                 assertEquals(200, response.getCode());

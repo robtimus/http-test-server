@@ -50,9 +50,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testMethodAllowed(String method) throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint(".*", RequestHandler.requireMethod("GET", handler));
+                addEndpoint(".*", RequestHandler.requireMethod("GET", handler));
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, server.baseUri());
+                ClassicHttpRequest request = new HttpUriRequestBase(method, baseUri());
                 sendRequest(request, response -> assertEquals(200, response.getCode()));
 
                 verify(handler).handle(any(), any());
@@ -64,9 +64,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testMethodNotAllowed(String method) throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint(".*", RequestHandler.requireMethod("GET", handler));
+                addEndpoint(".*", RequestHandler.requireMethod("GET", handler));
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, server.baseUri());
+                ClassicHttpRequest request = new HttpUriRequestBase(method, baseUri());
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Method Not Allowed");
@@ -84,9 +84,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testMethodAllowed(String method) throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint(".*", RequestHandler.requireMethod(Set.of("GET", "POST"), handler));
+                addEndpoint(".*", RequestHandler.requireMethod(Set.of("GET", "POST"), handler));
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, server.baseUri());
+                ClassicHttpRequest request = new HttpUriRequestBase(method, baseUri());
                 sendRequest(request, response -> assertEquals(200, response.getCode()));
 
                 verify(handler).handle(any(), any());
@@ -98,9 +98,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testMethodNotAllowed(String method) throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint(".*", RequestHandler.requireMethod(Set.of("GET", "POST"), handler));
+                addEndpoint(".*", RequestHandler.requireMethod(Set.of("GET", "POST"), handler));
 
-                ClassicHttpRequest request = new HttpUriRequestBase(method, server.baseUri());
+                ClassicHttpRequest request = new HttpUriRequestBase(method, baseUri());
                 sendRequest(request, response -> {
                     assertEquals(405, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Method Not Allowed");
@@ -121,9 +121,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testNoContentType() throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint(".*", RequestHandler.requireContentType(ContentType.WILDCARD, handler));
+                addEndpoint(".*", RequestHandler.requireContentType(ContentType.WILDCARD, handler));
 
-                ClassicHttpRequest request = new HttpGet(server.baseUri());
+                ClassicHttpRequest request = new HttpGet(baseUri());
                 sendRequest(request, response -> {
                     assertEquals(415, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Unsupported Media Type");
@@ -137,9 +137,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testContentTypeAllowed(String contentType) throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint(".*", RequestHandler.requireContentType(ContentType.parse("text/*"), handler));
+                addEndpoint(".*", RequestHandler.requireContentType(ContentType.parse("text/*"), handler));
 
-                ClassicHttpRequest request = new HttpPost(server.baseUri());
+                ClassicHttpRequest request = new HttpPost(baseUri());
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.parse(contentType))) {
                     request.setEntity(entity);
                     sendRequest(request, response -> assertEquals(200, response.getCode()));
@@ -154,9 +154,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testContentTypeNotAllowed(String contentType) throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint(".*", RequestHandler.requireContentType(ContentType.parse("text/*"), handler));
+                addEndpoint(".*", RequestHandler.requireContentType(ContentType.parse("text/*"), handler));
 
-                ClassicHttpRequest request = new HttpPost(server.baseUri());
+                ClassicHttpRequest request = new HttpPost(baseUri());
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.parse(contentType))) {
                     request.setEntity(entity);
                     sendRequest(request, response -> {
@@ -176,9 +176,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             void testNoContentType() throws IOException {
                 RequestHandler handler = mock(RequestHandler.class);
 
-                server.addEndpoint(".*", RequestHandler.requireContentType(Set.of(ContentType.WILDCARD, ContentType.parse("text/*")), handler));
+                addEndpoint(".*", RequestHandler.requireContentType(Set.of(ContentType.WILDCARD, ContentType.parse("text/*")), handler));
 
-                ClassicHttpRequest request = new HttpGet(server.baseUri());
+                ClassicHttpRequest request = new HttpGet(baseUri());
                 sendRequest(request, response -> {
                     assertEquals(415, response.getCode());
                     assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Unsupported Media Type");
@@ -193,9 +193,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 RequestHandler handler = mock(RequestHandler.class);
 
                 Set<ContentType> contentTypes = Set.of(ContentType.parse("text/*"), ContentType.parse("image/*"));
-                server.addEndpoint(".*", RequestHandler.requireContentType(contentTypes, handler));
+                addEndpoint(".*", RequestHandler.requireContentType(contentTypes, handler));
 
-                ClassicHttpRequest request = new HttpPost(server.baseUri());
+                ClassicHttpRequest request = new HttpPost(baseUri());
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.parse(contentType))) {
                     request.setEntity(entity);
                     sendRequest(request, response -> assertEquals(200, response.getCode()));
@@ -211,9 +211,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 RequestHandler handler = mock(RequestHandler.class);
 
                 Set<ContentType> contentTypes = Set.of(ContentType.parse("text/*"), ContentType.parse("image/*"));
-                server.addEndpoint(".*", RequestHandler.requireContentType(contentTypes, handler));
+                addEndpoint(".*", RequestHandler.requireContentType(contentTypes, handler));
 
-                ClassicHttpRequest request = new HttpPost(server.baseUri());
+                ClassicHttpRequest request = new HttpPost(baseUri());
                 try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.parse(contentType))) {
                     request.setEntity(entity);
                     sendRequest(request, response -> {

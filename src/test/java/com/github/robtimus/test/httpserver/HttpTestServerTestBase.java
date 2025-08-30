@@ -24,6 +24,7 @@ import static org.hamcrest.Matchers.arrayWithSize;
 import static org.hamcrest.Matchers.emptyArray;
 import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.mock;
@@ -32,6 +33,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -65,52 +67,68 @@ import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeMatcher;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import com.github.robtimus.io.function.IOConsumer;
 
 @SuppressWarnings({ "javadoc", "nls" })
 public abstract class HttpTestServerTestBase {
 
-    protected HttpTestServer server;
-
-    private CloseableHttpClient httpClient;
-
-    @BeforeEach
-    void startServer() throws Exception {
-        server = HttpTestServer.start();
-    }
+    private HttpTestServer server;
 
     @AfterEach
     void closeServer() throws Exception {
-        server.close();
+        if (server != null) {
+            server.close();
+            server = null;
+        }
     }
 
-    @BeforeEach
-    void setupClient() {
-        httpClient = HttpClients.custom()
-                .disableAutomaticRetries()
-                .disableRedirectHandling()
-                .disableContentCompression()
-                .build();
+    protected void addEndpoint(Endpoint endpoint) {
+        ensureRunningServer();
+        server.addEndpoint(endpoint);
     }
 
-    @AfterEach
-    void closeClient() throws IOException {
-        httpClient.close();
+    protected void addEndpoint(String pathRegex, RequestHandler requestHandler) {
+        ensureRunningServer();
+        server.addEndpoint(pathRegex, requestHandler);
     }
 
-    @BeforeEach
-    void clearEndpoints() {
-        server.clearEndpoints();
+    protected void clearEndpoints() {
+        if (server != null) {
+            server.clearEndpoints();
+        }
     }
 
-    @BeforeEach
-    void clearErrorHandlers() {
-        server.clearErrorHandlers();
+    protected <X extends Throwable> void setErrorHandler(Class<X> errorType, ErrorHandler<? super X> errorHandler) {
+        ensureRunningServer();
+        server.setErrorHandler(errorType, errorHandler);
+    }
+
+    protected void clearErrorHandlers() {
+        if (server != null) {
+            server.clearErrorHandlers();
+        }
+    }
+
+    protected URI baseUri() {
+        ensureRunningServer();
+        return server.baseUri();
+    }
+
+    private void ensureRunningServer() {
+        if (server == null) {
+            server = assertDoesNotThrow(() -> HttpTestServer.start());
+        }
     }
 
     protected void sendRequest(ClassicHttpRequest request, ResponseAsserter responseAsserter) throws IOException {
-        sendRequest(httpClient, request, responseAsserter);
+        try (CloseableHttpClient httpClient = HttpClients.custom()
+                .disableAutomaticRetries()
+                .disableRedirectHandling()
+                .disableContentCompression()
+                .build()) {
+
+            sendRequest(httpClient, request, responseAsserter);
+        }
     }
 
     protected static void sendRequest(HttpClient httpClient, ClassicHttpRequest request, ResponseAsserter responseAsserter) throws IOException {
