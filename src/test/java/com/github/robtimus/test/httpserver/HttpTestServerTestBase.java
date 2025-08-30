@@ -26,6 +26,9 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -33,9 +36,18 @@ import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.apache.hc.client5.http.classic.HttpClient;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
@@ -43,12 +55,12 @@ import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ContentType;
-import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.HttpEntityContainer;
 import org.apache.hc.core5.http.HttpException;
 import org.apache.hc.core5.http.HttpMessage;
 import org.apache.hc.core5.http.message.BasicHeader;
+import org.eclipse.jetty.http.HttpHeader;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeMatcher;
@@ -219,23 +231,100 @@ public abstract class HttpTestServerTestBase {
     }
 
     protected static void assertHeader(HttpMessage response, String name, Matcher<String> valueMatcher) {
-        Header[] headers = response.getHeaders(name);
+        org.apache.hc.core5.http.Header[] headers = response.getHeaders(name);
         assertThat(headers, arrayWithSize(1));
         assertThat(headers[0].getValue(), valueMatcher);
     }
 
     protected static void assertHeaders(HttpMessage response, String name, String... expectedValues) {
-        Collection<Matcher<? super Header>> headerMatchers = Arrays.stream(expectedValues)
+        assertHeaders(response, name, Arrays.asList(expectedValues));
+    }
+
+    protected static void assertHeaders(HttpMessage response, String name, List<String> expectedValues) {
+        Collection<Matcher<? super org.apache.hc.core5.http.Header>> headerMatchers = expectedValues.stream()
                 .map(value -> new HeaderMatcher(name, value))
                 .collect(Collectors.toList());
 
-        Header[] headers = response.getHeaders(name);
+        org.apache.hc.core5.http.Header[] headers = response.getHeaders(name);
         assertThat(headers, arrayContainingInAnyOrder(headerMatchers));
     }
 
     protected static void assertNoHeader(HttpMessage response, String name) {
-        Header[] headers = response.getHeaders(name);
+        org.apache.hc.core5.http.Header[] headers = response.getHeaders(name);
         assertThat(headers, emptyArray());
+    }
+
+    protected static void assertNoHeaders(Headers headers, String name) {
+        assertEquals(Optional.empty(), headers.firstValue(name));
+
+        assertEquals(Optional.empty(), headers.lastValue(name));
+
+        assertEquals(0, headers.values(name).count());
+    }
+
+    protected static void assertHeaders(Headers headers, String name, List<String> expectedValues) {
+        assertEquals(Optional.ofNullable(expectedValues.get(0)), headers.firstValue(name));
+
+        assertEquals(Optional.ofNullable(expectedValues.get(expectedValues.size() - 1)), headers.lastValue(name));
+
+        List<String> values = headers.values(name).toList();
+        assertEquals(expectedValues, values);
+    }
+
+    protected static void assertHeaders(Headers headers, List<Header> expectedHeaders) {
+        Set<String> httpHeaderNames = Arrays.stream(HttpHeader.values())
+                .map(HttpHeader::asString)
+                .collect(Collectors.toCollection(TreeSet::new));
+
+        Map<String, String> defaultHeaders = headers.stream()
+                .filter(header -> httpHeaderNames.contains(header.name()))
+                .collect(Collectors.toMap(Header::name, Header::value));
+
+        assertEquals(expectedHeaders.size() + defaultHeaders.size(), headers.headerCount());
+
+        List<Header> headerList = new ArrayList<>();
+        for (Header header : headers) {
+            if (!httpHeaderNames.contains(header.name())) {
+                headerList.add(header);
+            }
+        }
+        assertEquals(expectedHeaders, headerList);
+
+        headerList = headers.stream()
+                .filter(header -> !httpHeaderNames.contains(header.name()))
+                .toList();
+        assertEquals(expectedHeaders, headerList);
+
+        BiConsumer<String, String> action = mock();
+        headers.forEach(action);
+
+        Consumer<Header> headerAction = mock();
+        headers.forEach(headerAction);
+
+        expectedHeaders.forEach(header -> verify(action).accept(header.name(), header.value()));
+        expectedHeaders.forEach(header -> verify(headerAction).accept(header));
+
+        defaultHeaders.forEach((name, value) -> verify(action).accept(name, value));
+        defaultHeaders.forEach((name, value) -> verify(headerAction).accept(new Header(name, value)));
+
+        verifyNoMoreInteractions(action, headerAction);
+
+        String expectedStringValue = headers.stream()
+                .map(header -> header.name() + ": " + header.value())
+                .toList()
+                .toString();
+        assertEquals(expectedStringValue, headers.toString());
+    }
+
+    protected static void assertHeaderNames(Headers headers, List<String> expectedNames) {
+        Set<String> httpHeaderNames = Arrays.stream(HttpHeader.values())
+                .map(HttpHeader::asString)
+                .collect(Collectors.toCollection(TreeSet::new));
+
+        List<String> names = headers.names()
+                .filter(Predicate.not(httpHeaderNames::contains))
+                .toList();
+        assertEquals(expectedNames, names);
     }
 
     protected interface ResponseAsserter {
@@ -243,7 +332,7 @@ public abstract class HttpTestServerTestBase {
         void assertResponse(ClassicHttpResponse response) throws HttpException, IOException;
     }
 
-    protected static Matcher<Header> headerMatcher(String expectedName, String expectedValue) {
+    protected static Matcher<org.apache.hc.core5.http.Header> headerMatcher(String expectedName, String expectedValue) {
         return new HeaderMatcher(expectedName, expectedValue);
     }
 
@@ -251,11 +340,11 @@ public abstract class HttpTestServerTestBase {
         return new DateHeaderMatcher(expectedValue);
     }
 
-    private static final class HeaderMatcher extends TypeSafeMatcher<Header> {
+    private static final class HeaderMatcher extends TypeSafeMatcher<org.apache.hc.core5.http.Header> {
 
-        private final Header expected;
+        private final org.apache.hc.core5.http.Header expected;
 
-        private HeaderMatcher(Header expected) {
+        private HeaderMatcher(org.apache.hc.core5.http.Header expected) {
             this.expected = expected;
         }
 
@@ -264,7 +353,7 @@ public abstract class HttpTestServerTestBase {
         }
 
         @Override
-        protected boolean matchesSafely(Header item) {
+        protected boolean matchesSafely(org.apache.hc.core5.http.Header item) {
             return expected.getName().equalsIgnoreCase(item.getName())
                     && Objects.equals(expected.getValue(), item.getValue());
         }

@@ -25,16 +25,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,39 +36,6 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 
 @SuppressWarnings("nls")
 class ParametersTest {
-
-    private static final List<Parameter> PARAMETERS = IntStream.range(0, 10)
-            .mapToObj(i -> new Parameter("name" + i, "value" + i))
-            .toList();
-
-    @Test
-    void testStream() {
-        Parameters parameters = new TestParameters();
-
-        List<Parameter> parameterList = parameters.stream()
-                .toList();
-
-        assertEquals(PARAMETERS, parameterList);
-    }
-
-    @Test
-    void testForEach() {
-        Parameters parameters = new TestParameters();
-
-        Map<String, Optional<String>> parameterMap = new LinkedHashMap<>();
-        parameters.forEach(parameterMap::put);
-
-        Map<String, Optional<String>> expectedMap = PARAMETERS.stream()
-                .collect(Collectors.toMap(Parameter::name, Parameter::value));
-
-        assertEquals(expectedMap, parameterMap);
-
-        List<String> expectedNames = PARAMETERS.stream()
-                .map(Parameter::name)
-                .toList();
-
-        assertEquals(expectedNames, List.copyOf(parameterMap.keySet()));
-    }
 
     @Nested
     class ParseTest {
@@ -167,39 +128,6 @@ class ParametersTest {
         private void assertParameterNames(Parameters queryParameters, List<String> expectedNames) {
             List<String> names = queryParameters.names().toList();
             assertEquals(expectedNames, names);
-        }
-    }
-
-    private static final class TestParameters implements Parameters {
-
-        @Override
-        public int parameterCount() {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public Stream<String> names() {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public boolean contains(String name) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public Optional<String> firstValue(String name) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public Stream<String> values(String name) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public Iterator<Parameter> iterator() {
-            return PARAMETERS.iterator();
         }
     }
 }

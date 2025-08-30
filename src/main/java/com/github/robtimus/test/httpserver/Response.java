@@ -29,6 +29,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import org.eclipse.jetty.http.HttpFields;
+import org.eclipse.jetty.http.HttpHeader;
 
 /**
  * A representation of an HTTP response.
@@ -36,7 +38,19 @@ import java.util.OptionalLong;
  * @author Rob Spoor
  */
 @SuppressWarnings("nls")
-public interface Response {
+public final class Response {
+
+    private final org.eclipse.jetty.server.Request jettyRequest;
+    private final org.eclipse.jetty.server.Response jettyResponse;
+    private final Headers headers;
+    private Optional<Body> body;
+
+    Response(org.eclipse.jetty.server.Request jettyRequest, org.eclipse.jetty.server.Response jettyResponse) {
+        this.jettyRequest = jettyRequest;
+        this.jettyResponse = jettyResponse;
+        this.headers = new Headers(jettyResponse.getHeaders());
+        this.body = Optional.empty();
+    }
 
     /**
      * Sets the status code.
@@ -44,14 +58,19 @@ public interface Response {
      * @param statusCode The status code to set.
      * @return This object.
      */
-    Response setStatusCode(int statusCode);
+    public Response setStatusCode(int statusCode) {
+        jettyResponse.setStatus(statusCode);
+        return this;
+    }
 
     /**
      * Returns the status code.
      *
      * @return The status code; 200 if not {@linkplain #setStatusCode(int) set} yet.
      */
-    int statusCode();
+    public int statusCode() {
+        return jettyResponse.getStatus();
+    }
 
     /**
      * Adds a response header.
@@ -61,45 +80,44 @@ public interface Response {
      * @return This object.
      * @throws NullPointerException If the given name or value is {@code null}.
      */
-    Response addHeader(String name, String value);
+    public Response addHeader(String name, String value) {
+        jettyResponse.getHeaders().add(name, value);
+        return this;
+    }
 
     /**
      * Adds a response header.
      *
-     * @implSpec This method uses {@link Integer#toString(int)} to turn the value to a string, then calls {@link #addHeader(String, String)}.
      * @param name The header name.
      * @param value The header value.
      * @return This object.
      * @throws NullPointerException If the given name is {@code null}.
      */
-    default Response addHeader(String name, int value) {
+    public Response addHeader(String name, int value) {
         return addHeader(name, Integer.toString(value));
     }
 
     /**
      * Adds a response header.
      *
-     * @implSpec This method uses {@link Long#toString(long)} to turn the value to a string, then calls {@link #addHeader(String, String)}.
      * @param name The header name.
      * @param value The header value.
      * @return This object.
      * @throws NullPointerException If the given name is {@code null}.
      */
-    default Response addHeader(String name, long value) {
+    public Response addHeader(String name, long value) {
         return addHeader(name, Long.toString(value));
     }
 
     /**
      * Adds a response header.
      *
-     * @implSpec This method uses {@link DateTimeFormatter#RFC_1123_DATE_TIME} to turn the value to a string, then calls
-     *           {@link #addHeader(String, String)}.
      * @param name The header name.
      * @param value The header value.
      * @return This object.
      * @throws NullPointerException If the given name or value is {@code null}.
      */
-    default Response addHeader(String name, ZonedDateTime value) {
+    public Response addHeader(String name, ZonedDateTime value) {
         return addHeader(name, DateTimeFormatter.RFC_1123_DATE_TIME.format(value));
     }
 
@@ -112,19 +130,21 @@ public interface Response {
      * @return This object.
      * @throws NullPointerException If the given name or value is {@code null}.
      */
-    Response setHeader(String name, String value);
+    public Response setHeader(String name, String value) {
+        jettyResponse.getHeaders().put(name, value);
+        return this;
+    }
 
     /**
      * Adds a response header. Unlike {@link #addHeader(String, int)}, this method will ensure there will be exactly one value for the given header
      * after this method completes successfully.
      *
-     * @implSpec This method uses {@link Integer#toString(int)} to turn the value to a string, then calls {@link #setHeader(String, String)}.
      * @param name The header name.
      * @param value The header value.
      * @return This object.
      * @throws NullPointerException If the given name is {@code null}.
      */
-    default Response setHeader(String name, int value) {
+    public Response setHeader(String name, int value) {
         return setHeader(name, Integer.toString(value));
     }
 
@@ -132,13 +152,12 @@ public interface Response {
      * Adds a response header. Unlike {@link #addHeader(String, long)}, this method will ensure there will be exactly one value for the given header
      * after this method completes successfully.
      *
-     * @implSpec This method uses {@link Long#toString(long)} to turn the value to a string, then calls {@link #setHeader(String, String)}.
      * @param name The header name.
      * @param value The header value.
      * @return This object.
      * @throws NullPointerException If the given name is {@code null}.
      */
-    default Response setHeader(String name, long value) {
+    public Response setHeader(String name, long value) {
         return setHeader(name, Long.toString(value));
     }
 
@@ -146,14 +165,12 @@ public interface Response {
      * Adds a response header. Unlike {@link #addHeader(String, ZonedDateTime)}, this method will ensure there will be exactly one value for the given
      * header after this method completes successfully.
      *
-     * @implSpec This method uses {@link DateTimeFormatter#RFC_1123_DATE_TIME} to turn the value to a string, then calls
-     *           {@link #setHeader(String, String)}.
      * @param name The header name.
      * @param value The header value.
      * @return This object.
      * @throws NullPointerException If the given name or value is {@code null}.
      */
-    default Response setHeader(String name, ZonedDateTime value) {
+    public Response setHeader(String name, ZonedDateTime value) {
         return setHeader(name, DateTimeFormatter.RFC_1123_DATE_TIME.format(value));
     }
 
@@ -163,21 +180,29 @@ public interface Response {
      * @param name The name of the response headers to remove.
      * @return This object.
      */
-    Response removeHeaders(String name);
+    public Response removeHeaders(String name) {
+        jettyResponse.getHeaders().remove(name);
+        return this;
+    }
 
     /**
      * Removes all response headers.
      *
      * @return This object.
      */
-    Response removeHeaders();
+    public Response removeHeaders() {
+        jettyResponse.getHeaders().clear();
+        return this;
+    }
 
     /**
      * Returns the response headers.
      *
      * @return The response headers.
      */
-    Headers headers();
+    public Headers headers() {
+        return headers;
+    }
 
     /**
      * Sets the response body.
@@ -185,27 +210,28 @@ public interface Response {
      * @param body The response body to set.
      * @return This object.
      */
-    Response setBody(Body body);
+    public Response setBody(Body body) {
+        this.body = Optional.ofNullable(body);
+        return this;
+    }
 
     /**
      * Sets the response body.
      *
-     * @implSpec This method calls {@link #setBody(Body)} with the result of calling {@link Body.Builder#build() bodyBuilder.build()}.
      * @param bodyBuilder The response body builder for the body to set.
      * @return This object.
      * @throws NullPointerException If the given response body builder is {@code null}.
      */
-    default Response setBody(Body.Builder bodyBuilder) {
+    public Response setBody(Body.Builder bodyBuilder) {
         return setBody(bodyBuilder.build());
     }
 
     /**
      * Removes the response body.
      *
-     * @implSpec This method calls {@link #setBody(Body)} with a {@code null} body.
      * @return This object.
      */
-    default Response removeBody() {
+    public Response removeBody() {
         return setBody((Body) null);
     }
 
@@ -214,42 +240,85 @@ public interface Response {
      *
      * @return An {@link Optional} describing the response body, or {@link Optional#empty()} if no response body is present.
      */
-    Optional<Body> body();
+    public Optional<Body> body() {
+        return body;
+    }
+
+    @Override
+    public String toString() {
+        // This uses Response.Body.toString if a body has been set
+        return jettyResponse.getStatus() + body.map(": %s"::formatted).orElse("");
+    }
+
+    void flush() throws IOException {
+        Body currentBody = body.orElse(null);
+        if (currentBody != null) {
+            HttpFields.Mutable responseHeaders = jettyResponse.getHeaders();
+            currentBody.contentType().ifPresent(contentType -> responseHeaders.put(HttpHeader.CONTENT_TYPE, contentType.toString()));
+            currentBody.contentLength().ifPresent(contentLength -> responseHeaders.put(HttpHeader.CONTENT_LENGTH, Long.toString(contentLength)));
+            currentBody.contentEncoding().ifPresent(contentEncoding -> responseHeaders.put(HttpHeader.CONTENT_ENCODING, contentEncoding));
+            currentBody.transferEncoding().ifPresent(transferEncoding -> responseHeaders.put(HttpHeader.TRANSFER_ENCODING, transferEncoding));
+            try (OutputStream outputStream = org.eclipse.jetty.server.Response.asBufferedOutputStream(jettyRequest, jettyResponse)) {
+                currentBody.writeTo(outputStream);
+                outputStream.flush();
+            }
+        }
+    }
 
     /**
      * A representation of a response body.
      *
      * @author Rob Spoor
      */
-    sealed interface Body permits RawContentBody, ProvidedBody {
+    public abstract static sealed class Body {
+
+        private final Optional<ContentType> contentType;
+        private final OptionalLong contentLength;
+        private final Optional<String> contentEncoding;
+        private final Optional<String> transferEncoding;
+
+        Body(Optional<ContentType> contentType, OptionalLong contentLength, Optional<String> contentEncoding, Optional<String> transferEncoding) {
+            this.contentType = contentType;
+            this.contentLength = contentLength;
+            this.contentEncoding = contentEncoding;
+            this.transferEncoding = transferEncoding;
+        }
 
         /**
          * Returns the content type.
          *
          * @return An {@link Optional} describing the content type, or {@link Optional#empty()} if no content type is available.
          */
-        Optional<ContentType> contentType();
+        public Optional<ContentType> contentType() {
+            return contentType;
+        }
 
         /**
          * Returns the content length.
          *
          * @return An {@link OptionalLong} describing the content length, or {@link OptionalLong#empty()} if no content length is available.
          */
-        OptionalLong contentLength();
+        public OptionalLong contentLength() {
+            return contentLength;
+        }
 
         /**
          * Returns the content encoding.
          *
          * @return An {@link Optional} describing the content encoding, or {@link Optional#empty()} if no content encoding is available.
          */
-        Optional<String> contentEncoding();
+        public Optional<String> contentEncoding() {
+            return contentEncoding;
+        }
 
         /**
          * Returns the transfer encoding.
          *
          * @return An {@link Optional} describing the transfer encoding, or {@link Optional#empty()} if no transfer encoding is available.
          */
-        Optional<String> transferEncoding();
+        public Optional<String> transferEncoding() {
+            return transferEncoding;
+        }
 
         /**
          * Writes the content for the body to an {@link OutputStream}.
@@ -258,7 +327,13 @@ public interface Response {
          * @throws NullPointerException If the given {@link OutputStream} is {@code null}.
          * @throws IOException If an I/O error occurs.
          */
-        void writeTo(OutputStream outputStream) throws IOException;
+        public abstract void writeTo(OutputStream outputStream) throws IOException;
+
+        @Override
+        public String toString() {
+            return "contentType=" + contentType().map(ContentType::toString).orElse("<unknown>")
+                    + ", contentLength=" + (contentLength().isPresent() ? Long.toString(contentLength().getAsLong()) : "<unknown>");
+        }
 
         /**
          * Creates a response body builder with the content taken from a string.
@@ -270,7 +345,7 @@ public interface Response {
          * @return The created response body builder.
          * @throws NullPointerException If the given content or content type is {@code null}.
          */
-        static Builder fromString(String content, ContentType contentType) {
+        public static Builder fromString(String content, ContentType contentType) {
             Charset charset = contentType.charset().orElse(UTF_8);
             byte[] contentBytes = content.getBytes(charset);
 
@@ -285,7 +360,7 @@ public interface Response {
          * @return The created response body builder.
          * @throws NullPointerException If the given content or content type is {@code null}.
          */
-        static Builder fromBytes(byte[] content, ContentType contentType) {
+        public static Builder fromBytes(byte[] content, ContentType contentType) {
             byte[] contentCopy = content.clone();
 
             return fromSharedBytes(contentCopy, Optional.of(contentType));
@@ -302,7 +377,7 @@ public interface Response {
          * @throws FileNotFoundException If the resource could not be found.
          * @throws IOException If an I/O error occurs.
          */
-        static Builder fromResource(Class<?> c, String resource, ContentType contentType) throws IOException {
+        public static Builder fromResource(Class<?> c, String resource, ContentType contentType) throws IOException {
             try (InputStream inputStream = c.getResourceAsStream(resource)) {
                 if (inputStream == null) {
                     throw new FileNotFoundException("Could not find resource '%s' for %s".formatted(resource, c));
@@ -321,7 +396,7 @@ public interface Response {
          * @throws NullPointerException If the given {@link InputStream} or content type is {@code null}.
          * @throws IOException If an I/O error occurs.
          */
-        static Builder fromInputStream(InputStream inputStream, ContentType contentType) throws IOException {
+        public static Builder fromInputStream(InputStream inputStream, ContentType contentType) throws IOException {
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
             inputStream.transferTo(outputStream);
             return fromSharedBytes(outputStream.toByteArray(), Optional.of(contentType));
@@ -349,7 +424,7 @@ public interface Response {
          * @return The created response body builder.
          * @throws NullPointerException If the given {@link ContentProvider} or content type is {@code null}.
          */
-        static Builder providedBy(ContentProvider contentProvider, ContentType contentType) {
+        public static Builder providedBy(ContentProvider contentProvider, ContentType contentType) {
             Objects.requireNonNull(contentProvider);
 
             Optional<ContentType> optionalContentType = Optional.of(contentType);
@@ -368,7 +443,7 @@ public interface Response {
          * @return A response body based on a raw request body.
          * @throws NullPointerException If the given raw request body is {@code null}.
          */
-        static Body fromRawRequestBody(Request.RawBody rawReqestBody) {
+        public static Body fromRawRequestBody(Request.RawBody rawReqestBody) {
             return new RawContentBody(rawReqestBody.content(),
                                       rawReqestBody.contentType(),
                                       rawReqestBody.contentLength(),
@@ -383,7 +458,7 @@ public interface Response {
          * @return An {@link Optional} describing the created body,
          *         or {@link Optional#empty()} if the reason phrase for the given status code could not be determined.
          */
-        static Optional<Body> forStatusCode(int statusCode) {
+        public static Optional<Body> forStatusCode(int statusCode) {
             return StatusCode.reasonPhrase(statusCode)
                     .map(reason -> fromString(reason, ContentType.TEXT_PLAIN))
                     .map(Builder::build);
@@ -395,7 +470,7 @@ public interface Response {
          * @author Rob Spoor
          */
         @FunctionalInterface
-        interface ContentProvider {
+        public interface ContentProvider {
 
             /**
              * Writes the content to an {@link OutputStream}.
@@ -411,7 +486,7 @@ public interface Response {
          *
          * @author Rob Spoor
          */
-        final class Builder {
+        public static final class Builder {
 
             private final Factory factory;
             private OptionalLong contentLength;
@@ -518,6 +593,46 @@ public interface Response {
                             Optional<String> contentEncoding,
                             Optional<String> transferEncoding);
             }
+        }
+    }
+
+    static final class RawContentBody extends Body {
+
+        private final RawContent content;
+
+        RawContentBody(RawContent content,
+                       Optional<ContentType> contentType,
+                       OptionalLong contentLength,
+                       Optional<String> contentEncoding,
+                       Optional<String> transferEncoding) {
+
+            super(contentType, contentLength, contentEncoding, transferEncoding);
+            this.content = content;
+        }
+
+        @Override
+        public void writeTo(OutputStream outputStream) throws IOException {
+            content.writeTo(outputStream);
+        }
+    }
+
+    private static final class ProvidedBody extends Body {
+
+        private final ContentProvider contentProvider;
+
+        ProvidedBody(ContentProvider contentProvider,
+                Optional<ContentType> contentType,
+                OptionalLong contentLength,
+                Optional<String> contentEncoding,
+                Optional<String> transferEncoding) {
+
+            super(contentType, contentLength, contentEncoding, transferEncoding);
+            this.contentProvider = contentProvider;
+        }
+
+        @Override
+        public void writeTo(OutputStream outputStream) throws IOException {
+            contentProvider.writeTo(outputStream);
         }
     }
 }

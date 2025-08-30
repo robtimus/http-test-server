@@ -17,8 +17,13 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
+import java.nio.charset.Charset;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +36,13 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.eclipse.jetty.http.HttpHeader;
+import org.eclipse.jetty.http.MultiPart;
+import org.eclipse.jetty.http.MultiPartCompliance;
+import org.eclipse.jetty.http.MultiPartConfig;
+import org.eclipse.jetty.http.MultiPartFormData;
+import org.eclipse.jetty.io.Content;
+import org.eclipse.jetty.util.URIUtil;
 
 /**
  * A representation of an HTTP request.
@@ -38,49 +50,88 @@ import java.util.stream.Stream;
  * @author Rob Spoor
  */
 @SuppressWarnings("nls")
-public interface Request {
+public final class Request {
+
+    private static final MultiPartConfig MULTI_PART_CONFIG = new MultiPartConfig.Builder()
+            .complianceMode(MultiPartCompliance.RFC7578)
+            .build();
+
+    private final org.eclipse.jetty.server.Request jettyRequest;
+    private final PathMatchResult pathMatchResult;
+
+    private final URI uri;
+    private final Parameters queryParameters;
+    private final Headers headers;
+    private final Optional<Body> body;
+
+    Request(org.eclipse.jetty.server.Request jettyRequest, PathMatchResult pathMatchResult) throws IOException {
+        this.jettyRequest = jettyRequest;
+        this.pathMatchResult = pathMatchResult;
+
+        this.uri = jettyRequest.getHttpURI().toURI();
+        // Don't use Request.extractQueryParameters, as that a) combines parameters, and b) turns no values into empty values
+        this.queryParameters = Parameters.parse(jettyRequest.getHttpURI().getQuery());
+        this.headers = new Headers(jettyRequest.getHeaders());
+        this.body = Optional.ofNullable(toBody(jettyRequest));
+    }
 
     /**
      * Returns the HTTP method.
      *
      * @return The HTTP method.
      */
-    String method();
+    public String method() {
+        return jettyRequest.getMethod();
+    }
 
     /**
      * Returns the request URI.
      *
      * @return The request URI.
      */
-    URI uri();
+    public URI uri() {
+        return this.uri;
+    }
 
     /**
      * Returns the scheme.
      *
      * @return An {@link Optional} describing the scheme, or {@link Optional#empty()} if no scheme is present.
      */
-    Optional<String> scheme();
+    public Optional<String> scheme() {
+        return Optional.ofNullable(jettyRequest.getHttpURI().getScheme());
+    }
 
     /**
      * Returns the host name.
      *
      * @return An {@link Optional} describing the host name, or {@link Optional#empty()} if no host name is present.
      */
-    Optional<String> hostName();
+    public Optional<String> hostName() {
+        return Optional.ofNullable(jettyRequest.getHttpURI().getHost());
+    }
 
     /**
      * Returns the port.
      *
      * @return An {@link OptionalInt} describing the port, or {@link OptionalInt#empty()} if no port is present.
      */
-    OptionalInt port();
+    public OptionalInt port() {
+        return port(jettyRequest.getHttpURI().getPort());
+    }
+
+    static OptionalInt port(int port) {
+        return port != URIUtil.UNDEFINED_PORT ? OptionalInt.of(port) : OptionalInt.empty();
+    }
 
     /**
      * Returns the path.
      *
      * @return The path.
      */
-    String path();
+    public String path() {
+        return jettyRequest.getHttpURI().getPath();
+    }
 
     /**
      * Returns the result of matching this request's path with an endpoint's {@link Endpoint#pathPattern() path pattern}.
@@ -88,70 +139,208 @@ public interface Request {
      *
      * @return The result of matching this request's path with an endpoint's {@link Endpoint#pathPattern() path pattern}.
      */
-    PathMatchResult pathMatchResult();
+    public PathMatchResult pathMatchResult() {
+        return pathMatchResult;
+    }
 
     /**
      * Returns the query parameters.
      *
      * @return The query parameters.
      */
-    Parameters queryParameters();
+    public Parameters queryParameters() {
+        return queryParameters;
+    }
 
     /**
      * Returns the request headers.
      *
      * @return The request headers.
      */
-    Headers headers();
+    public Headers headers() {
+        return headers;
+    }
 
     /**
      * Returns the request body.
      *
      * @return An {@link Optional} describing the request body, or {@link Optional#empty()} if no request body is present.
      */
-    Optional<Body> body();
+    public Optional<Body> body() {
+        return body;
+    }
 
     /**
      * Returns the remote address of the client or last proxy that sent the request.
      *
      * @return An {@link Optional} describing the the remote address, or {@link Optional#empty()} if no remote address is present.
      */
-    Optional<String> remoteAddress();
+    public Optional<String> remoteAddress() {
+        return Optional.of(org.eclipse.jetty.server.Request.getRemoteAddr(jettyRequest));
+    }
+
+    @Override
+    public String toString() {
+        return jettyRequest.getMethod() + " " + jettyRequest.getHttpURI();
+    }
+
+    private static Body toBody(org.eclipse.jetty.server.Request jettyRequest) throws IOException {
+        Optional<ContentType> contentType = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.CONTENT_TYPE))
+                .map(ContentType::parseLenient);
+
+        if (contentType.isPresent()) {
+            ContentType contentTypeVale = contentType.get();
+            if (contentTypeVale.matches(ContentType.APPLICATION_FORM_URLENCODED)) {
+                return toUrlEncodedFormBody(jettyRequest, contentType);
+            }
+            if (contentTypeVale.matches(ContentType.MULTIPART_FORM_DATA)) {
+                return toMultipartFormDataBody(jettyRequest, contentType);
+            }
+        }
+        return toRawBody(jettyRequest, contentType);
+    }
+
+    private static Body toUrlEncodedFormBody(org.eclipse.jetty.server.Request jettyRequest, Optional<ContentType> contentType)
+            throws IOException {
+
+        RawContent content = readRawContent(jettyRequest, contentType);
+        OptionalLong contentLength = getContentLength(jettyRequest);
+        Optional<String> contentEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.CONTENT_ENCODING));
+        Optional<String> transferEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.TRANSFER_ENCODING));
+
+        return new Request.UrlEncodedFormBody(content, contentType, contentLength, contentEncoding, transferEncoding);
+    }
+
+    private static Body toMultipartFormDataBody(org.eclipse.jetty.server.Request jettyRequest, Optional<ContentType> contentType)
+            throws IOException {
+
+        OptionalLong contentLength = getContentLength(jettyRequest);
+        Optional<String> contentEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.CONTENT_ENCODING));
+        Optional<String> transferEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.TRANSFER_ENCODING));
+
+        return new Request.MultipartFormDataBody(getParts(jettyRequest, contentType.orElseThrow()),
+                contentType, contentLength, contentEncoding, transferEncoding);
+    }
+
+    private static Body toRawBody(org.eclipse.jetty.server.Request jettyRequest, Optional<ContentType> contentType) throws IOException {
+        byte[] content = readContent(jettyRequest);
+
+        if (content.length == 0 && contentType.isEmpty()) {
+            return null;
+        }
+
+        RawContent rawContent = toRawContent(content, contentType);
+        OptionalLong contentLength = getContentLength(jettyRequest);
+        Optional<String> contentEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.CONTENT_ENCODING));
+        Optional<String> transferEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.TRANSFER_ENCODING));
+
+        return new Request.RawBody(rawContent, contentType, contentLength, contentEncoding, transferEncoding);
+    }
+
+    private static List<Request.MultipartFormDataBody.Part> getParts(org.eclipse.jetty.server.Request jettyRequest, ContentType contentType)
+            throws IOException {
+
+        try (MultiPartFormData.Parts parts = MultiPartFormData.getParts(jettyRequest, jettyRequest, contentType.toString(), MULTI_PART_CONFIG)) {
+            List<Request.MultipartFormDataBody.Part> result = new ArrayList<>();
+            for (MultiPart.Part part : parts) {
+                String name = Objects.requireNonNull(part.getName(), "found a part with no name");
+                Optional<String> fileName = Optional.ofNullable(part.getFileName());
+                Optional<ContentType> partContentType = Optional.ofNullable(part.getHeaders().get(HttpHeader.CONTENT_TYPE))
+                        .map(ContentType::parseLenient);
+                RawContent rawContent = readRawContent(part.getContentSource(), partContentType);
+                Headers headers = new Headers(part.getHeaders());
+
+                result.add(new Request.MultipartFormDataBody.Part(name, rawContent, fileName, partContentType, headers));
+            }
+            return result;
+        }
+    }
+
+    private static OptionalLong getContentLength(org.eclipse.jetty.server.Request jettyRequest) {
+        long contentLength = jettyRequest.getHeaders().getLongField(HttpHeader.CONTENT_LENGTH);
+        return contentLength != -1 ? OptionalLong.of(contentLength) : OptionalLong.empty();
+    }
+
+    private static byte[] readContent(Content.Source source) throws IOException {
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        try (InputStream inputStream = Content.Source.asInputStream(source)) {
+            inputStream.transferTo(outputStream);
+        }
+        return outputStream.toByteArray();
+    }
+
+    private static RawContent readRawContent(Content.Source source, Optional<ContentType> contentType) throws IOException {
+        byte[] content = readContent(source);
+        return toRawContent(content, contentType);
+    }
+
+    private static RawContent toRawContent(byte[] content, Optional<ContentType> contentType) {
+        Charset defaultCharset = contentType
+                .flatMap(ContentType::charset)
+                .orElse(UTF_8);
+        return RawContent.fromBytes(content, defaultCharset);
+    }
 
     /**
      * A representation of a request body.
      *
      * @author Rob Spoor
      */
-    sealed interface Body permits RawBody, UrlEncodedFormBody, MultipartFormDataBody {
+    public abstract static sealed class Body {
+
+        private final Optional<ContentType> contentType;
+        private final OptionalLong contentLength;
+        private final Optional<String> contentEncoding;
+        private final Optional<String> transferEncoding;
+
+        Body(Optional<ContentType> contentType, OptionalLong contentLength, Optional<String> contentEncoding, Optional<String> transferEncoding) {
+            this.contentType = contentType;
+            this.contentLength = contentLength;
+            this.contentEncoding = contentEncoding;
+            this.transferEncoding = transferEncoding;
+        }
 
         /**
          * Returns the content type.
          *
          * @return An {@link Optional} describing the content type, or {@link Optional#empty()} if no content type is available.
          */
-        Optional<ContentType> contentType();
+        public Optional<ContentType> contentType() {
+            return contentType;
+        }
 
         /**
          * Returns the content length.
          *
          * @return An {@link OptionalLong} describing the content length, or {@link OptionalLong#empty()} if no content length is available.
          */
-        OptionalLong contentLength();
+        public OptionalLong contentLength() {
+            return contentLength;
+        }
 
         /**
          * Returns the content encoding.
          *
          * @return An {@link Optional} describing the content encoding, or {@link Optional#empty()} if no content encoding is available.
          */
-        Optional<String> contentEncoding();
+        public Optional<String> contentEncoding() {
+            return contentEncoding;
+        }
 
         /**
          * Returns the transfer encoding.
          *
          * @return An {@link Optional} describing the transfer encoding, or {@link Optional#empty()} if no transfer encoding is available.
          */
-        Optional<String> transferEncoding();
+        public Optional<String> transferEncoding() {
+            return transferEncoding;
+        }
+
+        @Override
+        public String toString() {
+            return "contentType=" + contentType().map(ContentType::toString).orElse("<unknown>")
+                    + ", contentLength=" + (contentLength().isPresent() ? Long.toString(contentLength().getAsLong()) : "<unknown>");
+        }
     }
 
     /**
@@ -159,10 +348,9 @@ public interface Request {
      *
      * @author Rob Spoor
      */
-    final class RawBody implements Body {
+    public static final class RawBody extends Body {
 
         private final RawContent content;
-        private final BodyMetadata metadata;
 
         RawBody(RawContent content,
                 Optional<ContentType> contentType,
@@ -170,8 +358,8 @@ public interface Request {
                 Optional<String> contentEncoding,
                 Optional<String> transferEncoding) {
 
+            super(contentType, contentLength, contentEncoding, transferEncoding);
             this.content = content;
-            this.metadata = new BodyMetadata(contentType, contentLength, contentEncoding, transferEncoding);
         }
 
         /**
@@ -182,31 +370,6 @@ public interface Request {
         public RawContent content() {
             return content;
         }
-
-        @Override
-        public Optional<ContentType> contentType() {
-            return metadata.contentType();
-        }
-
-        @Override
-        public OptionalLong contentLength() {
-            return metadata.contentLength();
-        }
-
-        @Override
-        public Optional<String> contentEncoding() {
-            return metadata.contentEncoding();
-        }
-
-        @Override
-        public Optional<String> transferEncoding() {
-            return metadata.transferEncoding();
-        }
-
-        @Override
-        public String toString() {
-            return metadata.toString();
-        }
     }
 
     /**
@@ -214,11 +377,10 @@ public interface Request {
      *
      * @author Rob Spoor
      */
-    final class UrlEncodedFormBody implements Body {
+    public static final class UrlEncodedFormBody extends Body {
 
         private final Parameters parameters;
         private final RawContent rawContent;
-        private final BodyMetadata metadata;
 
         UrlEncodedFormBody(RawContent rawContent,
                            Optional<ContentType> contentType,
@@ -226,9 +388,9 @@ public interface Request {
                            Optional<String> contentEncoding,
                            Optional<String> transferEncoding) throws IOException {
 
+            super(contentType, contentLength, contentEncoding, transferEncoding);
             this.rawContent = rawContent;
             this.parameters = Parameters.parse(rawContent.asString());
-            this.metadata = new BodyMetadata(contentType, contentLength, contentEncoding, transferEncoding);
         }
 
         /**
@@ -250,28 +412,8 @@ public interface Request {
         }
 
         @Override
-        public Optional<ContentType> contentType() {
-            return metadata.contentType();
-        }
-
-        @Override
-        public OptionalLong contentLength() {
-            return metadata.contentLength();
-        }
-
-        @Override
-        public Optional<String> contentEncoding() {
-            return metadata.contentEncoding();
-        }
-
-        @Override
-        public Optional<String> transferEncoding() {
-            return metadata.transferEncoding();
-        }
-
-        @Override
         public String toString() {
-            return metadata.toString() + ", parameters=" + parameters;
+            return super.toString() + ", parameters=" + parameters;
         }
     }
 
@@ -280,10 +422,9 @@ public interface Request {
      *
      * @author Rob Spoor
      */
-    final class MultipartFormDataBody implements Body {
+    public static final class MultipartFormDataBody extends Body {
 
         private final Parts parts;
-        private final BodyMetadata metadata;
 
         MultipartFormDataBody(List<Part> parts,
                               Optional<ContentType> contentType,
@@ -291,8 +432,8 @@ public interface Request {
                               Optional<String> contentEncoding,
                               Optional<String> transferEncoding) {
 
+            super(contentType, contentLength, contentEncoding, transferEncoding);
             this.parts = new Parts(parts);
-            this.metadata = new BodyMetadata(contentType, contentLength, contentEncoding, transferEncoding);
         }
 
         /**
@@ -305,28 +446,8 @@ public interface Request {
         }
 
         @Override
-        public Optional<ContentType> contentType() {
-            return metadata.contentType();
-        }
-
-        @Override
-        public OptionalLong contentLength() {
-            return metadata.contentLength();
-        }
-
-        @Override
-        public Optional<String> contentEncoding() {
-            return metadata.contentEncoding();
-        }
-
-        @Override
-        public Optional<String> transferEncoding() {
-            return metadata.transferEncoding();
-        }
-
-        @Override
         public String toString() {
-            return metadata.toString() + ", parts=" + parts;
+            return super.toString() + ", parts=" + parts;
         }
 
         /**
@@ -377,7 +498,7 @@ public interface Request {
             /*
              * For headers, lastValue makes sense in case of chained headers like X-Forwarded-For.
              * For parts, usually only the first or all occurrences are needed, not the last one.
-             * Therefore, this interface will not get a lastOccurrence method.
+             * Therefore, this class will not get a lastOccurrence method.
              */
 
             /**

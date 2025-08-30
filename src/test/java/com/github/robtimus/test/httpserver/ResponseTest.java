@@ -20,102 +20,434 @@ package com.github.robtimus.test.httpserver;
 import static com.github.robtimus.junit.support.OptionalAssertions.assertIsPresent;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.security.SecureRandom;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.zip.GZIPOutputStream;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.core5.http.ClassicHttpRequest;
+import org.apache.hc.core5.http.ClassicHttpResponse;
+import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.message.BasicHttpResponse;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ArgumentsSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import com.github.robtimus.io.function.IOConsumer;
 import com.github.robtimus.junit.support.extension.testresource.EOL;
 import com.github.robtimus.junit.support.extension.testresource.TestResource;
 import com.github.robtimus.test.httpserver.Response.Body.ContentProvider;
 import com.github.robtimus.test.httpserver.StatusCodeTest.SupportedStatusCodeProvider;
 
 @SuppressWarnings("nls")
-class ResponseTest {
+class ResponseTest extends HttpTestServerTestBase {
 
     @Test
-    void testAddIntHeader() {
-        TestResponse response = new TestResponse();
+    void testStatusCode() throws IOException {
+        testResponse((request, response) -> {
+            assertEquals(200, response.statusCode());
+
+            assertSame(response, response.setStatusCode(400));
+
+            assertEquals(400, response.statusCode());
+        }, response -> {
+            assertEquals(400, response.getCode());
+
+            assertNoEntity(response);
+        });
+    }
+
+    @Test
+    void testAddHeader() throws IOException {
+        testResponse((request, response) -> {
+            response.addHeader("header1", "value1");
+            response.addHeader("header2", "value2");
+            response.addHeader("header3", "");
+            response.addHeader("header2", "value2a");
+            response.addHeader("HEADER1", "VALUE1");
+
+            Headers headers = response.headers();
+
+            assertHeaders(headers, List.of(
+                    new Header("header1", "value1"),
+                    new Header("header2", "value2"),
+                    new Header("header3", ""),
+                    new Header("header2", "value2a"),
+                    new Header("HEADER1", "VALUE1")));
+
+            assertSame(response, response.addHeader("header1", 1));
+            assertSame(response, response.addHeader("header2", 2));
+            assertSame(response, response.addHeader("header1", 3));
+            assertSame(response, response.addHeader("newHeader", 0));
+
+            assertHeaders(headers, List.of(
+                    new Header("header1", "value1"),
+                    new Header("header2", "value2"),
+                    new Header("header3", ""),
+                    new Header("header2", "value2a"),
+                    new Header("HEADER1", "VALUE1"),
+                    new Header("header1", "1"),
+                    new Header("header2", "2"),
+                    new Header("header1", "3"),
+                    new Header("newHeader", "0")));
+        }, response -> {
+            assertHeaders(response, "header1", "value1", "VALUE1", "1", "3");
+            assertHeaders(response, "header2", "value2", "value2a", "2");
+            assertHeader(response, "header3", "");
+            assertHeaders(response, "HEADER1", "value1", "VALUE1", "1", "3");
+            assertHeader(response, "newHeader", "0");
+        });
+    }
+
+    @Test
+    void testAddIntHeader() throws IOException {
         List<String> expectedValues = new ArrayList<>();
-        for (int i = 0; i < 5; i++) {
-            assertSame(response, response.addHeader("test-header", i));
-            expectedValues.add(Integer.toString(i));
-        }
-        assertEquals(Map.of("test-header", expectedValues), response.headers);
+        testResponse((request, response) -> {
+            for (int i = 0; i < 5; i++) {
+                assertSame(response, response.addHeader("test-header", i));
+                expectedValues.add(Integer.toString(i));
+            }
+        }, response -> assertHeaders(response, "test-header", expectedValues));
     }
 
     @Test
-    void testAddLongHeader() {
-        TestResponse response = new TestResponse();
+    void testAddLongHeader() throws IOException {
         List<String> expectedValues = new ArrayList<>();
-        for (long l = 0; l < 5; l++) {
-            assertSame(response, response.addHeader("test-header", l));
-            expectedValues.add(Long.toString(l));
-        }
-        assertEquals(Map.of("test-header", expectedValues), response.headers);
+        testResponse((request, response) -> {
+            for (long l = 0; l < 5; l++) {
+                assertSame(response, response.addHeader("test-header", l));
+                expectedValues.add(Long.toString(l));
+            }
+        }, response -> assertHeaders(response, "test-header", expectedValues));
     }
 
     @Test
-    void testAddInstantHeader() {
-        TestResponse response = new TestResponse();
+    void testAddZonedDateTimeHeader() throws IOException {
         List<String> expectedValues = new ArrayList<>();
-        for (int i = -2; i <= 2; i++) {
-            ZonedDateTime dateTime = ZonedDateTime.now().plusHours(i);
-            assertSame(response, response.addHeader("test-header", dateTime));
-            expectedValues.add(DateTimeFormatter.RFC_1123_DATE_TIME.format(dateTime));
-        }
-        assertEquals(Map.of("test-header", expectedValues), response.headers);
+        testResponse((request, response) -> {
+            for (int i = -2; i <= 2; i++) {
+                ZonedDateTime dateTime = ZonedDateTime.now().plusHours(i);
+                assertSame(response, response.addHeader("test-header", dateTime));
+                expectedValues.add(DateTimeFormatter.RFC_1123_DATE_TIME.format(dateTime));
+            }
+        }, response -> assertHeaders(response, "test-header", expectedValues));
     }
 
     @Test
-    void testSetIntHeader() {
-        TestResponse response = new TestResponse();
-        for (int i = 0; i < 5; i++) {
-            assertSame(response, response.setHeader("test-header", i));
-            assertEquals(Map.of("test-header", List.of(Integer.toString(i))), response.headers);
-        }
+    void testSetHeader() throws IOException {
+        testResponse((request, response) -> {
+            response.addHeader("header1", "value1");
+            response.addHeader("header2", "value2");
+            response.addHeader("header3", "");
+            response.addHeader("header2", "value2a");
+            response.addHeader("HEADER1", "VALUE1");
+
+            Headers headers = response.headers();
+
+            assertHeaders(headers, List.of(
+                    new Header("header1", "value1"),
+                    new Header("header2", "value2"),
+                    new Header("header3", ""),
+                    new Header("header2", "value2a"),
+                    new Header("HEADER1", "VALUE1")));
+
+            assertSame(response, response.setHeader("header1", 1));
+            assertSame(response, response.setHeader("header2", 2));
+            assertSame(response, response.setHeader("header1", 3));
+            assertSame(response, response.setHeader("newHeader", 0));
+
+            assertHeaders(headers, List.of(
+                    new Header("header1", "3"),
+                    new Header("header2", "2"),
+                    new Header("header3", ""),
+                    new Header("newHeader", "0")));
+        }, response -> {
+            assertHeader(response, "header1", "3");
+            assertHeader(response, "header2", "2");
+            assertHeader(response, "header3", "");
+            assertHeader(response, "newHeader", "0");
+        });
     }
 
     @Test
-    void testSetLongHeader() {
-        TestResponse response = new TestResponse();
-        for (long l = 0; l < 5; l++) {
-            assertSame(response, response.setHeader("test-header", l));
-            assertEquals(Map.of("test-header", List.of(Long.toString(l))), response.headers);
-        }
+    void testSetIntHeader() throws IOException {
+        testResponse((request, response) -> {
+            for (int i = 0; i < 5; i++) {
+                assertSame(response, response.setHeader("test-header", i));
+            }
+        }, response -> assertHeader(response, "test-header", "4"));
     }
 
     @Test
-    void testSetInstantHeader() {
-        TestResponse response = new TestResponse();
-        for (int i = -2; i <= 2; i++) {
-            ZonedDateTime dateTime = ZonedDateTime.now().plusHours(i);
-            assertSame(response, response.setHeader("test-header", dateTime));
-            assertEquals(Map.of("test-header", List.of(DateTimeFormatter.RFC_1123_DATE_TIME.format(dateTime))), response.headers);
+    void testSetLongHeader() throws IOException {
+        testResponse((request, response) -> {
+            for (long l = 0; l < 5; l++) {
+                assertSame(response, response.setHeader("test-header", l));
+            }
+        }, response -> assertHeader(response, "test-header", "4"));
+    }
+
+    @Test
+    void testSetInstantHeader() throws IOException {
+        testResponse((request, response) -> {
+            for (int i = -2; i <= 2; i++) {
+                ZonedDateTime dateTime = ZonedDateTime.now().plusHours(i);
+                assertSame(response, response.setHeader("test-header", dateTime));
+            }
+        }, response -> assertHeader(response, "test-header", DateTimeFormatter.RFC_1123_DATE_TIME.format(ZonedDateTime.now().plusHours(2))));
+    }
+
+    @Test
+    void testRemoveNamedHeaders() throws IOException {
+        testResponse((request, response) -> {
+            response.addHeader("header1", "value1");
+            response.addHeader("header2", "value2");
+            response.addHeader("header3", "");
+            response.addHeader("header2", "value2a");
+            response.addHeader("HEADER1", "VALUE1");
+
+            Headers headers = response.headers();
+
+            assertHeaders(headers, List.of(
+                    new Header("header1", "value1"),
+                    new Header("header2", "value2"),
+                    new Header("header3", ""),
+                    new Header("header2", "value2a"),
+                    new Header("HEADER1", "VALUE1")));
+
+            assertSame(response, response.removeHeaders("header1"));
+            assertSame(response, response.removeHeaders("header2"));
+            assertSame(response, response.removeHeaders("header1"));
+            assertSame(response, response.removeHeaders("newHeader"));
+
+            assertHeaders(headers, List.of(new Header("header3", "")));
+
+        }, response -> {
+            assertHeader(response, "header3", "");
+            assertNoHeader(response, "header1");
+            assertNoHeader(response, "header2");
+            assertNoHeader(response, "newHeader");
+        });
+    }
+
+    @Test
+    void testRemoveHeaders() throws IOException {
+        testResponse((request, response) -> {
+            response.addHeader("header1", "value1");
+            response.addHeader("header2", "value2");
+            response.addHeader("header3", "");
+            response.addHeader("header2", "value2a");
+            response.addHeader("HEADER1", "VALUE1");
+
+            Headers headers = response.headers();
+
+            assertHeaders(headers, List.of(
+                    new Header("header1", "value1"),
+                    new Header("header2", "value2"),
+                    new Header("header3", ""),
+                    new Header("header2", "value2a"),
+                    new Header("HEADER1", "VALUE1")));
+
+            assertSame(response, response.removeHeaders());
+
+            assertHeaders(headers, List.of());
+        }, response -> {
+            assertNoHeader(response, "header1");
+            assertNoHeader(response, "header2");
+            assertNoHeader(response, "header3");
+            assertNoHeader(response, "HEADER1");
+        });
+    }
+
+    @Nested
+    class HeadersTest {
+
+        @Test
+        void testNoHeaders() throws IOException {
+            testResponse((request, response) -> {
+                Headers headers = response.headers();
+
+                assertHeaders(headers, List.of());
+
+                assertHeaderNames(headers, List.of());
+
+                assertNoHeaders(headers, "header1");
+                assertNoHeaders(headers, "test");
+            }, response -> {
+                assertNoHeader(response, "header1");
+                assertNoHeader(response, "test");
+            });
+        }
+
+        @Test
+        void testWithHeaders() throws IOException {
+            testResponse((request, response) -> {
+                response.addHeader("header1", "value1");
+                response.addHeader("header2", "value2");
+                response.addHeader("header3", "");
+                response.addHeader("header2", "value2a");
+                response.addHeader("HEADER1", "VALUE1");
+
+                Headers headers = response.headers();
+
+                assertHeaders(headers, List.of(
+                        new Header("header1", "value1"),
+                        new Header("header2", "value2"),
+                        new Header("header3", ""),
+                        new Header("header2", "value2a"),
+                        new Header("HEADER1", "VALUE1")));
+
+                assertHeaderNames(headers, List.of("header1", "header2", "header3"));
+
+                assertHeaders(headers, "header1", List.of("value1", "VALUE1"));
+                assertHeaders(headers, "header2", List.of("value2", "value2a"));
+                assertHeaders(headers, "header3", List.of(""));
+                assertHeaders(headers, "HEADER1", List.of("value1", "VALUE1"));
+                assertNoHeaders(headers, "test");
+
+            }, response -> {
+                assertHeaders(response, "header1", "value1", "VALUE1");
+                assertHeaders(response, "header2", "value2", "value2a");
+                assertHeader(response, "header3", "");
+                assertHeaders(response, "HEADER1", "value1", "VALUE1");
+            });
         }
     }
 
     @Nested
     class BodyTest {
+
+        @Test
+        void testNoBody() throws IOException {
+            testResponse(
+                    (request, response) -> assertEquals(Optional.empty(), response.body()),
+                    response -> assertNoEntity(response));
+        }
+
+        @Test
+        void testBodyRemoved() throws IOException {
+            testResponse((request, response) -> {
+                Response.Body body = Response.Body.fromString("test", ContentType.TEXT_PLAIN).build();
+
+                assertSame(response, response.setBody(body));
+                assertEquals(Optional.of(body), response.body());
+
+                assertSame(response, response.removeBody());
+                assertEquals(Optional.empty(), response.body());
+            }, response -> assertNoEntity(response));
+        }
+
+        @Test
+        void testDefault() throws IOException {
+            testResponse((request, response) -> {
+                Response.Body body = Response.Body.fromString("test", ContentType.TEXT_PLAIN).build();
+
+                assertSame(response, response.setBody(body));
+                assertEquals(Optional.of(body), response.body());
+            }, response -> {
+                try (HttpEntity entity = response.getEntity()) {
+                    assertNotNull(entity);
+
+                    assertEquals(4, entity.getContentLength());
+                    assertEquals(ContentType.TEXT_PLAIN.toString(), entity.getContentType());
+                    assertNull(entity.getContentEncoding());
+                    assertFalse(entity.isChunked());
+                    assertEqualContent("test", entity);
+                }
+            });
+        }
+
+        @Test
+        void testNoContentType() throws IOException {
+            testResponse((request, response) -> {
+                RawContent content = RawContent.fromString("test", UTF_8);
+                Response.Body body = new Response.RawContentBody(content, Optional.empty(), OptionalLong.of(4), Optional.empty(), Optional.empty());
+
+                assertSame(response, response.setBody(body));
+                assertEquals(Optional.of(body), response.body());
+            }, response -> {
+                @SuppressWarnings("resource")
+                HttpEntity entity = response.getEntity();
+                assertNotNull(entity);
+
+                assertEquals(4, entity.getContentLength());
+                assertNull(entity.getContentType());
+                assertNull(entity.getContentEncoding());
+                assertFalse(entity.isChunked());
+                assertEqualContent("test", entity);
+            });
+        }
+
+        @Test
+        void testWithContentEncoding() throws IOException {
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            try (GZIPOutputStream gzipOutputStream = new GZIPOutputStream(outputStream)) {
+                gzipOutputStream.write("test".getBytes(UTF_8));
+            }
+            byte[] content = outputStream.toByteArray();
+
+            testResponse((request, response) -> {
+                Response.Body body = Response.Body.fromBytes(content, ContentType.TEXT_PLAIN)
+                        .withContentEncoding("gzip")
+                        .build();
+
+                assertSame(response, response.setBody(body));
+                assertEquals(Optional.of(body), response.body());
+            }, response -> {
+                try (HttpEntity entity = response.getEntity()) {
+                    assertNotNull(entity);
+
+                    assertEquals(content.length, entity.getContentLength());
+                    assertEquals(ContentType.TEXT_PLAIN.toString(), entity.getContentType());
+                    assertEquals("gzip", entity.getContentEncoding());
+                    assertFalse(entity.isChunked());
+                    assertEqualContent(content, entity);
+                }
+            });
+        }
+
+        @Test
+        void testTransferEncoding() throws IOException {
+            testResponse((request, response) -> {
+                Response.Body body = Response.Body.fromString("test", ContentType.TEXT_PLAIN)
+                        .chunked()
+                        .build();
+
+                assertSame(response, response.setBody(body));
+                assertEquals(Optional.of(body), response.body());
+            }, response -> {
+                try (HttpEntity entity = response.getEntity()) {
+                    assertNotNull(entity);
+
+                    assertThat(entity.getContentLength(), lessThanOrEqualTo(0L));
+                    assertEquals(ContentType.TEXT_PLAIN.toString(), entity.getContentType());
+                    assertNull(entity.getContentEncoding());
+                    assertTrue(entity.isChunked());
+                    assertEqualContent("test", entity);
+                }
+            });
+        }
 
         @Nested
         class FromStringTest {
@@ -626,6 +958,22 @@ class ResponseTest {
             }
         }
 
+        private void assertEqualContent(String expected, HttpEntity entity) throws IOException {
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            try (InputStream contentStream = entity.getContent()) {
+                contentStream.transferTo(outputStream);
+            }
+            assertEquals(expected, outputStream.toString(UTF_8));
+        }
+
+        private void assertEqualContent(byte[] expected, HttpEntity entity) throws IOException {
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            try (InputStream contentStream = entity.getContent()) {
+                contentStream.transferTo(outputStream);
+            }
+            assertArrayEquals(expected, outputStream.toByteArray());
+        }
+
         private void assertEqualContent(String expected, Charset charset, Response.Body body) throws IOException {
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
             body.writeTo(outputStream);
@@ -639,61 +987,29 @@ class ResponseTest {
         }
     }
 
-    private static final class TestResponse implements Response {
+    @Test
+    void testToString() throws IOException {
+        testResponse((request, response) -> {
+            assertEquals("200", response.toString());
 
-        private final Map<String, List<String>> headers = new HashMap<>();
+            response.setBody(Response.Body.fromString("test", ContentType.TEXT_PLAIN));
 
-        @Override
-        public Response setStatusCode(int statusCode) {
-            throw new UnsupportedOperationException();
-        }
+            assertEquals("200: contentType=" + ContentType.TEXT_PLAIN + ", contentLength=4", response.toString());
+        }, response -> {
+            // No content
+        });
+    }
 
-        @Override
-        public int statusCode() {
-            throw new UnsupportedOperationException();
-        }
+    private void testResponse(RequestHandler requestHandler, IOConsumer<ClassicHttpResponse> httpResponseAsserter) throws IOException {
+        FailureCaptor captor = FailureCaptor.create();
 
-        @Override
-        public Headers headers() {
-            throw new UnsupportedOperationException();
-        }
+        server.addEndpoint("(?<path>.*)", captor.captureFailure(requestHandler));
 
-        @Override
-        public Response addHeader(String name, String value) {
-            headerValues(name).add(value);
-            return this;
-        }
+        ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+        sendRequest(httpRequest, httpResponse -> {
+            captor.throwFailure();
 
-        @Override
-        public Response setHeader(String name, String value) {
-            List<String> values = headerValues(name);
-            values.clear();
-            values.add(value);
-            return this;
-        }
-
-        @Override
-        public Response removeHeaders() {
-            throw new UnsupportedOperationException();
-        }
-
-        private List<String> headerValues(String name) {
-            return headers.computeIfAbsent(name, k -> new ArrayList<>());
-        }
-
-        @Override
-        public Response removeHeaders(String name) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public Response setBody(Body body) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public Optional<Body> body() {
-            throw new UnsupportedOperationException();
-        }
+            httpResponseAsserter.accept(httpResponse);
+        });
     }
 }

@@ -17,35 +17,51 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+import java.net.URLDecoder;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Spliterator;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
-import java.util.stream.StreamSupport;
 
 /**
  * A representation of zero or more HTTP query or form parameters.
  *
  * @author Rob Spoor
  */
-public interface Parameters extends Iterable<Parameter> {
+public final class Parameters implements Iterable<Parameter> {
+
+    private final List<Parameter> parameterList;
+    private final Map<String, List<String>> parameterMap;
+
+    Parameters(List<Parameter> parameterList, Map<String, List<String>> parameterMap) {
+        this.parameterList = parameterList;
+        this.parameterMap = parameterMap;
+    }
 
     /**
      * Returns the number of parameters.
      *
      * @return The number of parameters.
      */
-    int parameterCount();
+    public int parameterCount() {
+        return parameterList.size();
+    }
 
     /**
      * Returns all parameter names.
      *
      * @return A possibly empty stream with all parameter names.
      */
-    Stream<String> names();
+    public Stream<String> names() {
+        return parameterMap.keySet().stream();
+    }
 
     /**
      * Checks whether a specific parameter is present.
@@ -53,7 +69,9 @@ public interface Parameters extends Iterable<Parameter> {
      * @param name The name of the parameter to check.
      * @return {@code true} if the parameter is present, or {@code false} otherwise.
      */
-    boolean contains(String name);
+    public boolean contains(String name) {
+        return parameterMap.containsKey(name);
+    }
 
     /**
      * Returns the first value for a specific parameter.
@@ -64,12 +82,20 @@ public interface Parameters extends Iterable<Parameter> {
      * @return An {@link Optional} describing the first value for the given parameter,
      *         or {@link Optional#empty()} if the given parameter is not present or has no value.
      */
-    Optional<String> firstValue(String name);
+    public Optional<String> firstValue(String name) {
+        List<String> values = parameterMap.getOrDefault(name, List.of());
+        for (String value : values) {
+            if (value != null) {
+                return Optional.of(value);
+            }
+        }
+        return Optional.empty();
+    }
 
     /*
      * For headers, lastValue makes sense in case of chained headers like X-Forwarded-For.
      * For parameters, usually only the first or all values are needed, not the last one.
-     * Therefore, this interface will not get a lastValue method.
+     * Therefore, this class will not get a lastValue method.
      */
 
     /**
@@ -79,7 +105,10 @@ public interface Parameters extends Iterable<Parameter> {
      * @param name The name of the parameter to return all values for.
      * @return A possibly empty stream with all values for the given parameter.
      */
-    Stream<String> values(String name);
+    public Stream<String> values(String name) {
+        return parameterMap.getOrDefault(name, List.of())
+                .stream();
+    }
 
     /**
      * Returns an iterator over all parameters. This iterator does not support {@link Iterator#remove()}.
@@ -87,28 +116,55 @@ public interface Parameters extends Iterable<Parameter> {
      * @return An iterator over all parameters.
      */
     @Override
-    Iterator<Parameter> iterator();
+    public Iterator<Parameter> iterator() {
+        return new Iterator<>() {
+            private final Iterator<Parameter> iterator = parameterList.iterator();
+
+            @Override
+            public boolean hasNext() {
+                return iterator.hasNext();
+            }
+
+            @Override
+            public Parameter next() {
+                return iterator.next();
+            }
+        };
+    }
 
     /**
      * Returns all parameters.
      *
-     * @implSpec This method calls {@link StreamSupport#stream(Spliterator, boolean) StreamSupport.stream(spliterator(), false)}.
      * @return A possibly empty stream with all parameters.
      */
-    default Stream<Parameter> stream() {
-        return StreamSupport.stream(spliterator(), false);
+    public Stream<Parameter> stream() {
+        return parameterList.stream();
     }
 
     /**
      * Performs the given action for each parameter.
      *
-     * @implSpec This method calls {@link #forEach(Consumer)} using an action that delegates to the given action.
      * @param action The action to be performed for each parameter.
      * @throws NullPointerException If the given action is {@code null}.
      */
-    default void forEach(BiConsumer<? super String, ? super Optional<String>> action) {
+    public void forEach(BiConsumer<? super String, ? super Optional<String>> action) {
         Objects.requireNonNull(action);
-        forEach(parameter -> action.accept(parameter.name(), parameter.value()));
+        for (Parameter parameter : parameterList) {
+            action.accept(parameter.name(), parameter.value());
+        }
+    }
+
+    @Override
+    public void forEach(Consumer<? super Parameter> action) {
+        Objects.requireNonNull(action);
+        for (Parameter parameter : parameterList) {
+            action.accept(parameter);
+        }
+    }
+
+    @Override
+    public String toString() {
+        return parameterList.toString();
     }
 
     /**
@@ -119,6 +175,44 @@ public interface Parameters extends Iterable<Parameter> {
      *         empty if the given parameter string is {@code null}.
      */
     static Parameters parse(String parameterString) {
-        return new ParsedParameters(parameterString);
+        if (parameterString == null) {
+            return new Parameters(List.of(), Map.of());
+        }
+
+        List<Parameter> parameterList = new ArrayList<>();
+        Map<String, List<String>> parameterMap = new LinkedHashMap<>();
+
+        int parameterLength = parameterString.length();
+
+        int offset = 0;
+        while (offset < parameterLength) {
+            int indexOfSeparator = parameterString.indexOf('&', offset);
+            if (indexOfSeparator == -1) {
+                parse(parameterString, offset, parameterLength, parameterList, parameterMap);
+                offset = parameterLength;
+            } else {
+                parse(parameterString, offset, indexOfSeparator, parameterList, parameterMap);
+                offset = indexOfSeparator + 1;
+            }
+        }
+
+        return new Parameters(parameterList, parameterMap);
+    }
+
+    private static void parse(String parameterString, int offset, int end, List<Parameter> parameterList, Map<String, List<String>> parameterMap) {
+        String name;
+        String value;
+
+        int endOfName = parameterString.indexOf('=', offset);
+        if (endOfName == -1 || endOfName >= end) {
+            name = URLDecoder.decode(parameterString.substring(offset, end), UTF_8);
+            value = null;
+        } else {
+            name = URLDecoder.decode(parameterString.substring(offset, endOfName), UTF_8);
+            value = URLDecoder.decode(parameterString.substring(endOfName + 1, end), UTF_8);
+        }
+
+        parameterList.add(new Parameter(name, value));
+        parameterMap.computeIfAbsent(name, k -> new ArrayList<>()).add(value);
     }
 }
