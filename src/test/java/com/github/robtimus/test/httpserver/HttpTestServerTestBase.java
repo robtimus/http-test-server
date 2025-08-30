@@ -116,7 +116,7 @@ public abstract class HttpTestServerTestBase {
 
     private void ensureRunningServer() {
         if (server == null) {
-            server = assertDoesNotThrow(() -> HttpTestServer.start());
+            server = assertDoesNotThrow(HttpTestServer::start);
         }
     }
 

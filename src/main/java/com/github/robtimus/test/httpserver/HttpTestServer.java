@@ -42,8 +42,6 @@ import org.eclipse.jetty.util.thread.QueuedThreadPool;
 @SuppressWarnings("nls")
 public final class HttpTestServer implements AutoCloseable {
 
-    private static final Options DEFAULT_OPTIONS = new Options();
-
     private final Server server;
     private final DelegatingHandler delegatingHandler;
     private final URI baseUri;
@@ -55,7 +53,7 @@ public final class HttpTestServer implements AutoCloseable {
     }
 
     /**
-     * Starts a new HTTP test server.
+     * Starts a new HTTP test server with default options.
      *
      * @return The started HTTP test server.
      * @throws Exception If the HTTP test server could not be started.
@@ -64,16 +62,9 @@ public final class HttpTestServer implements AutoCloseable {
         return start(null);
     }
 
-    /**
-     * Starts a new HTTP test server.
-     *
-     * @param options Optional options for configuring the HTTP test server.
-     * @return The started HTTP test server.
-     * @throws Exception If the HTTP test server could not be started.
-     */
     @SuppressWarnings("resource")
-    public static HttpTestServer start(Options options) throws Exception {
-        Options optionsToUse = options != null ? options : DEFAULT_OPTIONS;
+    private static HttpTestServer start(Starter starter) throws Exception {
+        int port = starter != null ? starter.port : 0;
 
         QueuedThreadPool threadPool = new QueuedThreadPool();
         threadPool.setName("http-test-server");
@@ -81,8 +72,8 @@ public final class HttpTestServer implements AutoCloseable {
         Server server = new Server(threadPool);
 
         ServerConnector connector = new ServerConnector(server);
-        if (optionsToUse.port != 0) {
-            connector.setPort(optionsToUse.port);
+        if (port != 0) {
+            connector.setPort(port);
         }
         server.addConnector(connector);
 
@@ -98,12 +89,12 @@ public final class HttpTestServer implements AutoCloseable {
     }
 
     /**
-     * Returns options for configuring {@link HttpTestServer} instances.
+     * Returns an object for starting {@link HttpTestServer} instances.
      *
-     * @return A new {@link Options} instance with default settings.
+     * @return A new starter with default settings.
      */
-    public static Options options() {
-        return new Options();
+    public static Starter custom() {
+        return new Starter();
     }
 
     /**
@@ -205,27 +196,37 @@ public final class HttpTestServer implements AutoCloseable {
     }
 
     /**
-     * Options for configuring {@link HttpTestServer} instances.
+     * An object for starting configurable {@link HttpTestServer} instances with custom options.
      *
      * @author Rob Spoor
      */
-    public static final class Options {
+    public static final class Starter {
 
         private int port;
 
-        private Options() {
+        private Starter() {
             this.port = 0;
         }
 
         /**
-         * Sets the port to use.
+         * Sets the port to use. The default is 0.
          *
          * @param port The port to use; 0 for a random port.
          * @return This object.
          */
-        public Options port(int port) {
+        public Starter withPort(int port) {
             this.port = port;
             return this;
+        }
+
+        /**
+         * Starts a new HTTP test server with the settings from this starter.
+         *
+         * @return The started HTTP test server.
+         * @throws Exception If the HTTP test server could not be started.
+         */
+        public HttpTestServer start() throws Exception {
+            return HttpTestServer.start(this);
         }
     }
 

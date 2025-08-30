@@ -115,7 +115,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
     }
 
     @Nested
-    class OptionsTest {
+    class StarterTest {
 
         @Test
         void testCustomPort() throws Exception {
@@ -124,7 +124,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 port = socket.getLocalPort();
             }
 
-            try (HttpTestServer customServer = HttpTestServer.start(HttpTestServer.options().port(port))) {
+            try (HttpTestServer customServer = HttpTestServer.custom().withPort(port).start()) {
                 URI baseUri = customServer.baseUri();
                 assertEquals(port, baseUri.getPort());
 
