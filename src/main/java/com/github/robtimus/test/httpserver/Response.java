@@ -24,6 +24,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.Charset;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
@@ -193,6 +195,37 @@ public final class Response {
     public Response removeHeaders() {
         jettyResponse.getHeaders().clear();
         return this;
+    }
+
+    /**
+     * Adds a cookie. This will also add an {@code Expires} header with the epoch as value, unless an {@code Expires} header is already present.
+     *
+     * @param cookie The cookie to add.
+     * @return This object.
+     * @throws NullPointerException If the given cookie is {@code null}.
+     */
+    public Response addCookie(Cookie cookie) {
+        Objects.requireNonNull(cookie);
+
+        // Jetty's Response.addCookie method ignores any custom Expires value; add a header manually
+        HttpFields.Mutable jettyHeaders = jettyResponse.getHeaders();
+        jettyHeaders.add(HttpHeader.SET_COOKIE, cookie.toString());
+
+        if (!jettyHeaders.contains(HttpHeader.EXPIRES)) {
+            jettyHeaders.add(HttpHeader.EXPIRES, DateTimeFormatter.RFC_1123_DATE_TIME.format(Instant.EPOCH.atZone(ZoneOffset.UTC)));
+        }
+        return this;
+    }
+
+    /**
+     * Adds a cookie. This will also add an {@code Expires} header with the epoch as value, unless an {@code Expires} header is already present.
+     *
+     * @param cookieBuilder The cookie builder for the cookie to add.
+     * @return This object.
+     * @throws NullPointerException If the given cookie builder is {@code null}.
+     */
+    public Response addCookie(Cookie.Builder cookieBuilder) {
+        return addCookie(cookieBuilder.build());
     }
 
     /**

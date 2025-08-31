@@ -21,6 +21,7 @@ import static com.github.robtimus.junit.support.OptionalAssertions.assertIsPrese
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,6 +37,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -44,11 +47,19 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.zip.GZIPOutputStream;
+import org.apache.hc.client5.http.classic.HttpClient;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.cookie.BasicCookieStore;
+import org.apache.hc.client5.http.cookie.CookieStore;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.cookie.BasicClientCookie;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.message.BasicHttpResponse;
+import org.hamcrest.Description;
+import org.hamcrest.TypeSafeMatcher;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -146,8 +157,9 @@ class ResponseTest extends HttpTestServerTestBase {
     void testAddZonedDateTimeHeader() throws IOException {
         List<String> expectedValues = new ArrayList<>();
         testResponse((request, response) -> {
+            ZonedDateTime now = ZonedDateTime.now();
             for (int i = -2; i <= 2; i++) {
-                ZonedDateTime dateTime = ZonedDateTime.now().plusHours(i);
+                ZonedDateTime dateTime = now.plusHours(i);
                 assertSame(response, response.addHeader("test-header", dateTime));
                 expectedValues.add(DateTimeFormatter.RFC_1123_DATE_TIME.format(dateTime));
             }
@@ -209,13 +221,14 @@ class ResponseTest extends HttpTestServerTestBase {
     }
 
     @Test
-    void testSetInstantHeader() throws IOException {
+    void testSetZonedDateTimeHeader() throws IOException {
+        ZonedDateTime now = ZonedDateTime.now();
         testResponse((request, response) -> {
             for (int i = -2; i <= 2; i++) {
-                ZonedDateTime dateTime = ZonedDateTime.now().plusHours(i);
+                ZonedDateTime dateTime = now.plusHours(i);
                 assertSame(response, response.setHeader("test-header", dateTime));
             }
-        }, response -> assertHeader(response, "test-header", DateTimeFormatter.RFC_1123_DATE_TIME.format(ZonedDateTime.now().plusHours(2))));
+        }, response -> assertHeader(response, "test-header", DateTimeFormatter.RFC_1123_DATE_TIME.format(now.plusHours(2))));
     }
 
     @Test
@@ -278,6 +291,102 @@ class ResponseTest extends HttpTestServerTestBase {
             assertNoHeader(response, "header3");
             assertNoHeader(response, "HEADER1");
         });
+    }
+
+    @Nested
+    class AddCookieTest {
+
+        @Test
+        void testExpiresNotPresent() throws IOException {
+            CookieStore cookieStore = new BasicCookieStore();
+            addCookie(cookieStore, "to-update", "old-value");
+            addCookie(cookieStore, "to-expire", "old-value");
+            addCookie(cookieStore, "to-remove", "old-value");
+
+            Instant now = Instant.now();
+
+            try (CloseableHttpClient httpClient = HttpClients.custom()
+                    .setDefaultCookieStore(cookieStore)
+                    .build()) {
+
+                testResponse(httpClient, (request, response) -> {
+                    response.addCookie(Cookie.builder("cookie1", "value1"));
+                    response.addCookie(Cookie.builder("cookie2", "value2").withExpires(now.plusSeconds(5)));
+                    response.addCookie(Cookie.builder("cookie3", "").withPath("/path"));
+                    response.addCookie(Cookie.builder("to-update", "new-value"));
+                    response.addCookie(Cookie.builder("to-expire", "new-value").withExpires(Instant.EPOCH));
+                    response.addCookie(Cookie.builder("to-remove", "new-value").withMaxAge(0));
+
+                    List<String> expectedSetCookies = List.of(
+                            "cookie1=value1; Secure; HttpOnly",
+                            "cookie2=value2; Expires=%s; Secure; HttpOnly".formatted(format(now.plusSeconds(5))),
+                            "cookie3=; Path=/path; Secure; HttpOnly",
+                            "to-update=new-value; Secure; HttpOnly",
+                            "to-expire=new-value; Expires=%s; Secure; HttpOnly".formatted(format(Instant.EPOCH)),
+                            "to-remove=new-value; Max-Age=0; Secure; HttpOnly");
+
+                    assertEquals(expectedSetCookies, response.headers().values("Set-Cookie").toList());
+
+                    assertEquals(Optional.of(format(Instant.EPOCH)), response.headers().firstValue("Expires"));
+                }, response -> assertThat(cookieStore.getCookies(), containsInAnyOrder(List.of(
+                        new CookieMatcher(Cookie.builder("cookie1", "value1").withDomain("localhost").withPath("/")),
+                        new CookieMatcher(Cookie.builder("cookie2", "value2").withDomain("localhost").withPath("/").withExpires(now.plusSeconds(5))),
+                        new CookieMatcher(Cookie.builder("cookie3", "").withDomain("localhost").withPath("/path")),
+                        new CookieMatcher(Cookie.builder("to-update", "new-value").withDomain("localhost").withPath("/"))))));
+            }
+        }
+
+        @Test
+        void testExpiresPresent() throws IOException {
+            CookieStore cookieStore = new BasicCookieStore();
+            addCookie(cookieStore, "to-update", "old-value");
+            addCookie(cookieStore, "to-expire", "old-value");
+            addCookie(cookieStore, "to-remove", "old-value");
+
+            Instant now = Instant.now();
+
+            try (CloseableHttpClient httpClient = HttpClients.custom()
+                    .setDefaultCookieStore(cookieStore)
+                    .build()) {
+
+                testResponse(httpClient, (request, response) -> {
+                    response.addHeader("Expires", format(now.minusSeconds(5)));
+
+                    response.addCookie(Cookie.builder("cookie1", "value1"));
+                    response.addCookie(Cookie.builder("cookie2", "value2").withExpires(now.plusSeconds(5)));
+                    response.addCookie(Cookie.builder("cookie3", "").withPath("/path"));
+                    response.addCookie(Cookie.builder("to-update", "new-value"));
+                    response.addCookie(Cookie.builder("to-expire", "new-value").withExpires(Instant.EPOCH));
+                    response.addCookie(Cookie.builder("to-remove", "new-value").withMaxAge(0));
+
+                    List<String> expectedSetCookies = List.of(
+                            "cookie1=value1; Secure; HttpOnly",
+                            "cookie2=value2; Expires=%s; Secure; HttpOnly".formatted(format(now.plusSeconds(5))),
+                            "cookie3=; Path=/path; Secure; HttpOnly",
+                            "to-update=new-value; Secure; HttpOnly",
+                            "to-expire=new-value; Expires=%s; Secure; HttpOnly".formatted(format(Instant.EPOCH)),
+                            "to-remove=new-value; Max-Age=0; Secure; HttpOnly");
+
+                    assertEquals(expectedSetCookies, response.headers().values("Set-Cookie").toList());
+
+                    assertEquals(Optional.of(format(now.minusSeconds(5))), response.headers().firstValue("Expires"));
+                }, response -> assertThat(cookieStore.getCookies(), containsInAnyOrder(List.of(
+                        new CookieMatcher(Cookie.builder("cookie1", "value1").withDomain("localhost").withPath("/")),
+                        new CookieMatcher(Cookie.builder("cookie2", "value2").withDomain("localhost").withPath("/").withExpires(now.plusSeconds(5))),
+                        new CookieMatcher(Cookie.builder("cookie3", "").withDomain("localhost").withPath("/path")),
+                        new CookieMatcher(Cookie.builder("to-update", "new-value").withDomain("localhost").withPath("/"))))));
+            }
+        }
+
+        private void addCookie(CookieStore cookieStore, String name, String value) {
+            BasicClientCookie cookie = new BasicClientCookie(name, value);
+            cookie.setDomain(baseUri().getHost());
+            cookieStore.addCookie(cookie);
+        }
+
+        private String format(Instant instant) {
+            return DateTimeFormatter.RFC_1123_DATE_TIME.format(instant.atZone(ZoneOffset.UTC));
+        }
     }
 
     @Nested
@@ -1011,5 +1120,49 @@ class ResponseTest extends HttpTestServerTestBase {
 
             httpResponseAsserter.accept(httpResponse);
         });
+    }
+
+    private void testResponse(HttpClient httpClient, RequestHandler requestHandler, IOConsumer<ClassicHttpResponse> httpResponseAsserter)
+            throws IOException {
+
+        FailureCaptor captor = FailureCaptor.create();
+
+        addEndpoint("(?<path>.*)", captor.captureFailure(requestHandler));
+
+        ClassicHttpRequest httpRequest = new HttpGet(baseUri());
+        sendRequest(httpClient, httpRequest, httpResponse -> {
+            captor.throwFailure();
+
+            httpResponseAsserter.accept(httpResponse);
+        });
+    }
+
+    private static final class CookieMatcher extends TypeSafeMatcher<org.apache.hc.client5.http.cookie.Cookie> {
+
+        private final Cookie expected;
+
+        private CookieMatcher(Cookie expected) {
+            this.expected = expected;
+        }
+
+        private CookieMatcher(Cookie.Builder expectedBuilder) {
+            this(expectedBuilder.build());
+        }
+
+        @Override
+        protected boolean matchesSafely(org.apache.hc.client5.http.cookie.Cookie item) {
+            return expected.name().equals(item.getName())
+                    && expected.value().equals(item.getValue())
+                    && expected.expires().equals(Optional.ofNullable(item.getExpiryInstant()))
+                    && expected.domain().equals(Optional.ofNullable(item.getDomain()))
+                    && expected.path().equals(Optional.ofNullable(item.getPath()))
+                    && expected.secure() == item.isSecure()
+                    && expected.httpOnly() == item.isHttpOnly();
+        }
+
+        @Override
+        public void describeTo(Description description) {
+            description.appendValue(expected);
+        }
     }
 }

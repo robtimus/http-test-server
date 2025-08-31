@@ -62,6 +62,7 @@ public final class Request {
     private final URI uri;
     private final Parameters queryParameters;
     private final Headers headers;
+    private final Cookies cookies;
     private final Optional<Body> body;
 
     Request(org.eclipse.jetty.server.Request jettyRequest, PathMatchResult pathMatchResult) throws IOException {
@@ -72,6 +73,7 @@ public final class Request {
         // Don't use Request.extractQueryParameters, as that a) combines parameters, and b) turns no values into empty values
         this.queryParameters = Parameters.parse(jettyRequest.getHttpURI().getQuery());
         this.headers = new Headers(jettyRequest.getHeaders());
+        this.cookies = new Cookies(org.eclipse.jetty.server.Request.getCookies(jettyRequest));
         this.body = Optional.ofNullable(toBody(jettyRequest));
     }
 
@@ -159,6 +161,15 @@ public final class Request {
      */
     public Headers headers() {
         return headers;
+    }
+
+    /**
+     * Returns the request cookies.
+     *
+     * @return The request cookies.
+     */
+    public Cookies cookies() {
+        return cookies;
     }
 
     /**

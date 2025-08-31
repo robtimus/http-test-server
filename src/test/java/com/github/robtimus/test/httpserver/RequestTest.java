@@ -48,11 +48,17 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import org.apache.hc.client5.http.classic.HttpClient;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
+import org.apache.hc.client5.http.cookie.BasicCookieStore;
+import org.apache.hc.client5.http.cookie.CookieStore;
 import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
 import org.apache.hc.client5.http.entity.mime.MultipartEntityBuilder;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.cookie.BasicClientCookie;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.NameValuePair;
@@ -328,6 +334,56 @@ class RequestTest extends HttpTestServerTestBase {
                 assertHeaders(headers, "HEADER1", List.of("value1", "VALUE1"));
                 assertNoHeaders(headers, "test");
             });
+        }
+    }
+
+    @Nested
+    class CookiesTest {
+
+        @Test
+        void testNoCookies() throws IOException {
+            ClassicHttpRequest httpRequest = new HttpGet(baseUri());
+
+            testRequest(httpRequest, request -> assertEquals(0, request.cookies().cookieCount()));
+        }
+
+        @Test
+        void testWithCookies() throws IOException {
+            CookieStore cookieStore = new BasicCookieStore();
+            addCookie(cookieStore, "cookie1", "value1");
+            addCookie(cookieStore, "cookie2", "value2");
+            addCookie(cookieStore, "cookie3", "");
+            addCookie(cookieStore, "COOKIE1", "VALUE1");
+
+            try (CloseableHttpClient httpClient = HttpClients.custom()
+                    .setDefaultCookieStore(cookieStore)
+                    .build()) {
+
+                ClassicHttpRequest httpRequest = new HttpGet(baseUri());
+
+                testRequest(httpClient, httpRequest, request -> {
+                    Cookies cookies = request.cookies();
+
+                    assertEquals(4, cookies.cookieCount());
+                    assertCookie(cookies, "cookie1", "value1");
+                    assertCookie(cookies, "cookie2", "value2");
+                    assertCookie(cookies, "cookie3", "");
+                    assertCookie(cookies, "COOKIE1", "VALUE1");
+                });
+            }
+        }
+
+        private void addCookie(CookieStore cookieStore, String name, String value) {
+            BasicClientCookie cookie = new BasicClientCookie(name, value);
+            cookie.setDomain(baseUri().getHost());
+            cookieStore.addCookie(cookie);
+        }
+
+        private void assertCookie(Cookies cookies, String name, String value) {
+            Cookie cookie = assertIsPresent(cookies.cookie(name));
+            assertEquals(value, cookie.value());
+            // Domain is not sent for request cookies
+            assertEquals(Optional.empty(), cookie.domain());
         }
     }
 
@@ -618,6 +674,17 @@ class RequestTest extends HttpTestServerTestBase {
         }));
 
         sendRequest(httpRequest, httpResponse -> captor.throwFailure());
+    }
+
+    private void testRequest(HttpClient httpClient, ClassicHttpRequest httpRequest, IOConsumer<Request> requestAsserter) throws IOException {
+        FailureCaptor captor = FailureCaptor.create();
+
+        addEndpoint("(?<path>.*)", captor.captureFailure((request, response) -> {
+            requestAsserter.accept(request);
+            response.setStatusCode(204);
+        }));
+
+        sendRequest(httpClient, httpRequest, httpResponse -> captor.throwFailure());
     }
 
     @Nested
