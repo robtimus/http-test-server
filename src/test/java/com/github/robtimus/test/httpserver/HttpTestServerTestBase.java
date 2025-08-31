@@ -66,63 +66,59 @@ import org.eclipse.jetty.http.HttpHeader;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeMatcher;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import com.github.robtimus.io.function.IOConsumer;
 
 @SuppressWarnings({ "javadoc", "nls" })
 public abstract class HttpTestServerTestBase {
 
-    private HttpTestServer server;
+    private static HttpTestServer server;
 
-    @AfterEach
-    void closeServer() throws Exception {
-        if (server != null) {
-            server.close();
-            server = null;
-        }
+    @BeforeAll
+    static void startServer() {
+        server = assertDoesNotThrow(HttpTestServer::start);
     }
 
-    protected void addEndpoint(Endpoint endpoint) {
-        ensureRunningServer();
+    @AfterAll
+    static void closeServer() throws Exception {
+        server.close();
+    }
+
+    @BeforeEach
+    void clearServer() {
+        server.clearEndpoints();
+        server.clearErrorHandlers();
+    }
+
+    protected static void addEndpoint(Endpoint endpoint) {
         server.addEndpoint(endpoint);
     }
 
-    protected void addEndpoint(String pathRegex, RequestHandler requestHandler) {
-        ensureRunningServer();
+    protected static void addEndpoint(String pathRegex, RequestHandler requestHandler) {
         server.addEndpoint(pathRegex, requestHandler);
     }
 
-    protected void clearEndpoints() {
-        if (server != null) {
-            server.clearEndpoints();
-        }
+    protected static void clearEndpoints() {
+        server.clearEndpoints();
     }
 
-    protected <X extends Throwable> void setErrorHandler(Class<X> errorType, ErrorHandler<? super X> errorHandler) {
-        ensureRunningServer();
+    protected static <X extends Throwable> void setErrorHandler(Class<X> errorType, ErrorHandler<? super X> errorHandler) {
         server.setErrorHandler(errorType, errorHandler);
     }
 
-    protected void clearErrorHandlers() {
-        if (server != null) {
-            server.clearErrorHandlers();
-        }
+    protected static void clearErrorHandlers() {
+        server.clearErrorHandlers();
     }
 
-    protected URI baseUri() {
-        ensureRunningServer();
+    protected static URI baseUri() {
         return server.baseUri();
-    }
-
-    private void ensureRunningServer() {
-        if (server == null) {
-            server = assertDoesNotThrow(HttpTestServer::start);
-        }
     }
 
     // Sending requests
 
-    protected void sendRequest(ClassicHttpRequest request, ResponseAsserter responseAsserter) throws IOException {
+    protected static void sendRequest(ClassicHttpRequest request, ResponseAsserter responseAsserter) throws IOException {
         try (CloseableHttpClient httpClient = HttpClients.custom()
                 .disableAutomaticRetries()
                 .disableRedirectHandling()
