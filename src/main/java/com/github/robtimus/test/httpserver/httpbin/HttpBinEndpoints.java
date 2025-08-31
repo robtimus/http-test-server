@@ -33,6 +33,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -56,6 +57,7 @@ import org.eclipse.jetty.http.HttpHeaderValue;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import com.github.robtimus.test.httpserver.ContentType;
+import com.github.robtimus.test.httpserver.Cookie;
 import com.github.robtimus.test.httpserver.Endpoint;
 import com.github.robtimus.test.httpserver.Headers;
 import com.github.robtimus.test.httpserver.Request;
@@ -79,6 +81,16 @@ public final class HttpBinEndpoints {
     private static final Pattern COMMA_SPLIT_PATTERN = Pattern.compile(",");
     private static final Pattern ETAG_PATTERN = Pattern.compile("\\s*(?:W/)?\"?([^\"]+)\"?\\s*");
     private static final Pattern RANGE_PATTERN = Pattern.compile("bytes=(?<first>\\d*)-(?<last>\\d*)");
+
+    private static final Set<String> ENV_COOKIES = Set.of(
+            "_gauges_unique",
+            "_gauges_unique_year",
+            "_gauges_unique_month",
+            "_gauges_unique_day",
+            "_gauges_unique_hour",
+            "__utmz",
+            "__utma",
+            "__utmb");
 
     private HttpBinEndpoints() {
     }
@@ -325,6 +337,7 @@ public final class HttpBinEndpoints {
     public static Endpoint cacheControl() {
         return createEndpoint("/cache/(?<value>-?\\d{1,10})", "GET", (request, response) -> {
             String value = request.pathMatchResult().group("value");
+
             response.addHeader("Cache-Control", "public, max-age=" + value);
             respondJson(request, response, URL, ARGS, ORIGIN, HEADERS);
         });
@@ -871,12 +884,97 @@ public final class HttpBinEndpoints {
                         .put("uuid", UUID.randomUUID().toString())));
     }
 
+    // Cookies
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Cookies/get_cookies">GET /cookies</a>.
+     *
+     * @return An endpoint similar to <code>GET /cookies</code>.
+     */
+    public static Endpoint cookies() {
+        return createEndpoint("/cookies", "GET", (request, response) -> {
+            JSONObject cookies = new JSONObject();
+            request.cookies().forEach(cookie -> cookies.put(cookie.name(), cookie.value()));
+
+            boolean showEnv = request.queryParameters().contains("show_env");
+
+            if (!showEnv) {
+                cookies.keySet().removeAll(ENV_COOKIES);
+            }
+
+            respondJson(response, new JSONObject()
+                    .put("cookies", cookies));
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Cookies/get_cookies_delete">GET /cookies/delete</a>.
+     *
+     * @return An endpoint similar to <code>GET /cookies/delete</code>.
+     */
+    public static Endpoint deleteCookies() {
+        return createEndpoint("/cookies/delete", "GET", (request, response) -> {
+            cookiesRedirect(response);
+            request.queryParameters()
+                    .names()
+                    .forEach(name -> response.addCookie(Cookie.builder(name, "")
+                            .withExpires(Instant.EPOCH)
+                            .withMaxAge(0)
+                            .withPath("/")));
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Cookies/get_cookies_set">GET /cookies/set</a>.
+     *
+     * @return An endpoint similar to <code>GET /cookies/set</code>.
+     */
+    public static Endpoint setCookies() {
+        return createEndpoint("/cookies/set", "GET", (request, response) -> {
+            boolean secure = "https".equalsIgnoreCase(request.scheme().orElse(null));
+
+            cookiesRedirect(response);
+            request.queryParameters()
+                    .forEach((name, value) -> response.addCookie(createCookie(name, value.orElse(""), secure)));
+        });
+    }
+
+    /**
+     * Returns an endpoint similar to <a href="https://httpbin.org/#/Cookies/get_cookies_set__name___value_">GET /cookies/set/{name}/{value}</a>.
+     *
+     * @return An endpoint similar to <code>GET /cookies/set/{name}/{value}</code>.
+     */
+    public static Endpoint setCookie() {
+        return createEndpoint("/cookies/set/(?<name>[^/]+)/(?<value>[^/]+)", "GET", (request, response) -> {
+            String name = request.pathMatchResult().group("name");
+            String value = request.pathMatchResult().group("value");
+
+            boolean secure = "https".equalsIgnoreCase(request.scheme().orElse(null));
+
+            cookiesRedirect(response);
+
+            response.addCookie(createCookie(name, value, secure));
+        });
+    }
+
+    private static void cookiesRedirect(Response response) {
+        response.setStatusCode(StatusCode.FOUND);
+        response.addHeader(LOCATION_HEADER, "/cookies");
+    }
+
+    private static Cookie.Builder createCookie(String name, String value, boolean secure) {
+        return Cookie.builder(name, value)
+                .withPath("/")
+                .withSecure(secure)
+                .withHttpOnly(false);
+    }
+
     // Images
 
     /**
      * Returns an endpoint similar to <a href="https://httpbin.org/#/Images/get_image">GET /image</a>.
      *
-     * @return An endpoint similar to <code>GET GET /image</code>.
+     * @return An endpoint similar to <code>GET /image</code>.
      */
     public static Endpoint image() {
         return createEndpoint("/image", "GET", (request, response) -> {
@@ -913,7 +1011,7 @@ public final class HttpBinEndpoints {
     /**
      * Returns an endpoint similar to <a href="https://httpbin.org/#/Images/get_image">GET /image/jpeg</a>.
      *
-     * @return An endpoint similar to <code>GET GET /image/jpeg</code>.
+     * @return An endpoint similar to <code>GET /image/jpeg</code>.
      */
     public static Endpoint jpegImage() {
         return createEndpoint("/image/jpeg", "GET", (request, response) -> jpegImage(response));
@@ -926,7 +1024,7 @@ public final class HttpBinEndpoints {
     /**
      * Returns an endpoint similar to <a href="https://httpbin.org/#/Images/get_image">GET /image/png</a>.
      *
-     * @return An endpoint similar to <code>GET GET /image/png</code>.
+     * @return An endpoint similar to <code>GET /image/png</code>.
      */
     public static Endpoint pngImage() {
         return createEndpoint("/image/png", "GET", (request, response) -> pngImage(response));
@@ -939,7 +1037,7 @@ public final class HttpBinEndpoints {
     /**
      * Returns an endpoint similar to <a href="https://httpbin.org/#/Images/get_image">GET /image/svg</a>.
      *
-     * @return An endpoint similar to <code>GET GET /image/svg</code>.
+     * @return An endpoint similar to <code>GET /image/svg</code>.
      */
     public static Endpoint svgImage() {
         return createEndpoint("/image/svg", "GET", (request, response) -> svgImage(response));
@@ -952,7 +1050,7 @@ public final class HttpBinEndpoints {
     /**
      * Returns an endpoint similar to <a href="https://httpbin.org/#/Images/get_image_webp">GET /image/webp</a>.
      *
-     * @return An endpoint similar to <code>GET GET /image/webp</code>.
+     * @return An endpoint similar to <code>GET /image/webp</code>.
      */
     public static Endpoint webpImage() {
         return createEndpoint("/image/webp", "GET", (request, response) -> webpImage(response));
@@ -972,7 +1070,7 @@ public final class HttpBinEndpoints {
     /**
      * Returns an endpoint similar to <a href="https://httpbin.org/#/Redirects/get_absolute_redirect__n_">GET /absolute-redirect/{n}</a>.
      *
-     * @return An endpoint similar to <code>GET GET /absolute-redirect/{n}</code>.
+     * @return An endpoint similar to <code>GET /absolute-redirect/{n}</code>.
      */
     public static Endpoint absoluteRedirect() {
         return createEndpoint("/absolute-redirect/(?<n>[1-9]\\d{0,3})", "GET", (request, response) -> {
@@ -1020,7 +1118,7 @@ public final class HttpBinEndpoints {
     /**
      * Returns an endpoint similar to <a href="https://httpbin.org/#/Redirects/get_redirect__n_">GET /redirect/{n}</a>.
      *
-     * @return An endpoint similar to <code>GET GET /redirect/{n}</code>.
+     * @return An endpoint similar to <code>GET /redirect/{n}</code>.
      */
     public static Endpoint redirect() {
         return createEndpoint("/redirect/(?<n>[1-9]\\d{0,3})", "GET", (request, response) -> {
@@ -1038,7 +1136,7 @@ public final class HttpBinEndpoints {
     /**
      * Returns an endpoint similar to <a href="https://httpbin.org/#/Redirects/get_relative_redirect__n_">GET /relative-redirect/{n}</a>.
      *
-     * @return An endpoint similar to <code>GET GET /relative-redirect/{n}</code>.
+     * @return An endpoint similar to <code>GET /relative-redirect/{n}</code>.
      */
     public static Endpoint relativeRedirect() {
         return createEndpoint("/relative-redirect/(?<n>[1-9]\\d{0,3})", "GET", (request, response) -> {

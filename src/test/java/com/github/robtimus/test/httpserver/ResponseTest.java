@@ -58,8 +58,6 @@ import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.message.BasicHttpResponse;
-import org.hamcrest.Description;
-import org.hamcrest.TypeSafeMatcher;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -329,10 +327,10 @@ class ResponseTest extends HttpTestServerTestBase {
 
                     assertEquals(Optional.of(format(Instant.EPOCH)), response.headers().firstValue("Expires"));
                 }, response -> assertThat(cookieStore.getCookies(), containsInAnyOrder(List.of(
-                        new CookieMatcher(Cookie.builder("cookie1", "value1").withDomain("localhost").withPath("/")),
-                        new CookieMatcher(Cookie.builder("cookie2", "value2").withDomain("localhost").withPath("/").withExpires(now.plusSeconds(5))),
-                        new CookieMatcher(Cookie.builder("cookie3", "").withDomain("localhost").withPath("/path")),
-                        new CookieMatcher(Cookie.builder("to-update", "new-value").withDomain("localhost").withPath("/"))))));
+                        cookieMatcher(Cookie.builder("cookie1", "value1").withDomain("localhost").withPath("/")),
+                        cookieMatcher(Cookie.builder("cookie2", "value2").withDomain("localhost").withPath("/").withExpires(now.plusSeconds(5))),
+                        cookieMatcher(Cookie.builder("cookie3", "").withDomain("localhost").withPath("/path")),
+                        cookieMatcher(Cookie.builder("to-update", "new-value").withDomain("localhost").withPath("/"))))));
             }
         }
 
@@ -371,10 +369,10 @@ class ResponseTest extends HttpTestServerTestBase {
 
                     assertEquals(Optional.of(format(now.minusSeconds(5))), response.headers().firstValue("Expires"));
                 }, response -> assertThat(cookieStore.getCookies(), containsInAnyOrder(List.of(
-                        new CookieMatcher(Cookie.builder("cookie1", "value1").withDomain("localhost").withPath("/")),
-                        new CookieMatcher(Cookie.builder("cookie2", "value2").withDomain("localhost").withPath("/").withExpires(now.plusSeconds(5))),
-                        new CookieMatcher(Cookie.builder("cookie3", "").withDomain("localhost").withPath("/path")),
-                        new CookieMatcher(Cookie.builder("to-update", "new-value").withDomain("localhost").withPath("/"))))));
+                        cookieMatcher(Cookie.builder("cookie1", "value1").withDomain("localhost").withPath("/")),
+                        cookieMatcher(Cookie.builder("cookie2", "value2").withDomain("localhost").withPath("/").withExpires(now.plusSeconds(5))),
+                        cookieMatcher(Cookie.builder("cookie3", "").withDomain("localhost").withPath("/path")),
+                        cookieMatcher(Cookie.builder("to-update", "new-value").withDomain("localhost").withPath("/"))))));
             }
         }
 
@@ -1135,34 +1133,5 @@ class ResponseTest extends HttpTestServerTestBase {
 
             httpResponseAsserter.accept(httpResponse);
         });
-    }
-
-    private static final class CookieMatcher extends TypeSafeMatcher<org.apache.hc.client5.http.cookie.Cookie> {
-
-        private final Cookie expected;
-
-        private CookieMatcher(Cookie expected) {
-            this.expected = expected;
-        }
-
-        private CookieMatcher(Cookie.Builder expectedBuilder) {
-            this(expectedBuilder.build());
-        }
-
-        @Override
-        protected boolean matchesSafely(org.apache.hc.client5.http.cookie.Cookie item) {
-            return expected.name().equals(item.getName())
-                    && expected.value().equals(item.getValue())
-                    && expected.expires().equals(Optional.ofNullable(item.getExpiryInstant()))
-                    && expected.domain().equals(Optional.ofNullable(item.getDomain()))
-                    && expected.path().equals(Optional.ofNullable(item.getPath()))
-                    && expected.secure() == item.isSecure()
-                    && expected.httpOnly() == item.isHttpOnly();
-        }
-
-        @Override
-        public void describeTo(Description description) {
-            description.appendValue(expected);
-        }
     }
 }

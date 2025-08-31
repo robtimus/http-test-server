@@ -19,6 +19,7 @@ package com.github.robtimus.test.httpserver.httpbin;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
@@ -36,6 +37,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.security.SecureRandom;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -57,9 +59,12 @@ import org.apache.hc.client5.http.classic.methods.HttpPatch;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.classic.methods.HttpPut;
 import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
+import org.apache.hc.client5.http.cookie.BasicCookieStore;
+import org.apache.hc.client5.http.cookie.CookieStore;
 import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.cookie.BasicClientCookie;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ContentType;
@@ -76,6 +81,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.junitpioneer.jupiter.cartesian.CartesianTest;
 import com.github.robtimus.junit.support.extension.testresource.Encoding;
 import com.github.robtimus.junit.support.extension.testresource.TestResource;
+import com.github.robtimus.test.httpserver.Cookie;
 import com.github.robtimus.test.httpserver.Header;
 import com.github.robtimus.test.httpserver.Parameter;
 import com.github.robtimus.test.httpserver.StatusCode;
@@ -2167,6 +2173,267 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertDoesNotThrow(() -> UUID.fromString(responseJson.getString("uuid")));
                 });
             }
+        }
+    }
+
+    @Nested
+    class CookiesTest {
+
+        @Nested
+        class GetCookiesTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                addEndpoint(HttpBinEndpoints.cookies());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.cookies(baseUri()));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testGetCookies() throws IOException {
+                addEndpoint(HttpBinEndpoints.cookies());
+
+                CookieStore cookieStore = new BasicCookieStore();
+                addCookie(cookieStore, "cookie1", "value1");
+                addCookie(cookieStore, "cookie2", "value2");
+                addCookie(cookieStore, "cookie3", "");
+                addCookie(cookieStore, "COOKIE1", "VALUE1");
+                addCookie(cookieStore, "__utmz", "utmz-value");
+                addCookie(cookieStore, "__utma", "utma-value");
+                addCookie(cookieStore, "__utmb", "utmb-value");
+
+                try (CloseableHttpClient httpClient = HttpClients.custom()
+                        .setDefaultCookieStore(cookieStore)
+                        .build()) {
+
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.cookies(baseUri()));
+                    sendRequest(httpClient, request, response -> {
+                        assertEquals(200, response.getCode());
+
+                        JSONObject responseJson = assertJsonEntity(response);
+
+                        assertKeys(responseJson, Set.of("cookies"));
+
+                        assertThat(responseJson, jsonMatcher(new JSONObject()
+                                .put("cookies", new JSONObject()
+                                        .put("cookie1", "value1")
+                                        .put("cookie2", "value2")
+                                        .put("cookie3", "")
+                                        .put("COOKIE1", "VALUE1"))));
+                    });
+                }
+            }
+
+            @Test
+            void testShowEnv() throws IOException {
+                addEndpoint(HttpBinEndpoints.cookies());
+
+                CookieStore cookieStore = new BasicCookieStore();
+                addCookie(cookieStore, "cookie1", "value1");
+                addCookie(cookieStore, "cookie2", "value2");
+                addCookie(cookieStore, "cookie3", "");
+                addCookie(cookieStore, "COOKIE1", "VALUE1");
+                addCookie(cookieStore, "__utmz", "utmz-value");
+                addCookie(cookieStore, "__utma", "utma-value");
+                addCookie(cookieStore, "__utmb", "utmb-value");
+
+                try (CloseableHttpClient httpClient = HttpClients.custom()
+                        .setDefaultCookieStore(cookieStore)
+                        .build()) {
+
+                    ClassicHttpRequest request = new HttpGet(URI.create(HttpBinUris.cookies(baseUri()) + "?show_env"));
+                    sendRequest(httpClient, request, response -> {
+                        assertEquals(200, response.getCode());
+
+                        JSONObject responseJson = assertJsonEntity(response);
+
+                        assertKeys(responseJson, Set.of("cookies"));
+
+                        assertThat(responseJson, jsonMatcher(new JSONObject()
+                                .put("cookies", new JSONObject()
+                                        .put("cookie1", "value1")
+                                        .put("cookie2", "value2")
+                                        .put("cookie3", "")
+                                        .put("COOKIE1", "VALUE1")
+                                        .put("__utmz", "utmz-value")
+                                        .put("__utma", "utma-value")
+                                        .put("__utmb", "utmb-value"))));
+                    });
+                }
+            }
+        }
+
+        @Nested
+        class DeleteCookiesTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                addEndpoint(HttpBinEndpoints.deleteCookies());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.deleteCookies(baseUri(), Set.of()));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testDeleteCookies() throws IOException {
+                addEndpoint(HttpBinEndpoints.deleteCookies());
+
+                CookieStore cookieStore = new BasicCookieStore();
+                addCookie(cookieStore, "cookie1", "value1");
+                addCookie(cookieStore, "cookie2", "value2");
+                addCookie(cookieStore, "cookie3", "");
+                addCookie(cookieStore, "COOKIE1", "VALUE1");
+                addCookie(cookieStore, "__utmz", "utmz-value");
+                addCookie(cookieStore, "__utma", "utma-value");
+                addCookie(cookieStore, "__utmb", "utmb-value");
+
+                try (CloseableHttpClient httpClient = HttpClients.custom()
+                        .setDefaultCookieStore(cookieStore)
+                        .disableRedirectHandling()
+                        .build()) {
+
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.deleteCookies(baseUri(), Set.of(
+                            "cookie2",
+                            "COOKIE1",
+                            "__utma",
+                            "__utmb")));
+                    sendRequest(httpClient, request, response -> {
+                        assertEquals(302, response.getCode());
+
+                        assertHeader(response, "Location", "/cookies");
+
+                        assertNoEntity(response);
+
+                        assertThat(cookieStore.getCookies(), containsInAnyOrder(List.of(
+                                cookieMatcher(createCookie("cookie1", "value1", null)),
+                                cookieMatcher(createCookie("cookie3", "", null)),
+                                cookieMatcher(createCookie("__utmz", "utmz-value", null)))));
+                    });
+                }
+            }
+        }
+
+        @Nested
+        class SetCookiesTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                addEndpoint(HttpBinEndpoints.setCookies());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.setCookies(baseUri(), Map.of()));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testSetCookies() throws IOException {
+                addEndpoint(HttpBinEndpoints.setCookies());
+
+                CookieStore cookieStore = new BasicCookieStore();
+                addCookie(cookieStore, "cookie1", "value1");
+                addCookie(cookieStore, "cookie2", "value2");
+                addCookie(cookieStore, "cookie3", "");
+                addCookie(cookieStore, "COOKIE1", "VALUE1");
+
+                try (CloseableHttpClient httpClient = HttpClients.custom()
+                        .setDefaultCookieStore(cookieStore)
+                        .disableRedirectHandling()
+                        .build()) {
+
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.setCookies(baseUri(), Map.of(
+                            "cookie2", "value2a",
+                            "cookie3", "value3",
+                            "cookie4", "")));
+                    sendRequest(httpClient, request, response -> {
+                        assertEquals(302, response.getCode());
+
+                        assertHeader(response, "Location", "/cookies");
+
+                        assertNoEntity(response);
+
+                        assertThat(cookieStore.getCookies(), containsInAnyOrder(List.of(
+                                cookieMatcher(createCookie("cookie1", "value1", null)),
+                                cookieMatcher(createCookie("cookie2", "value2a", "/")),
+                                cookieMatcher(createCookie("cookie3", "value3", "/")),
+                                cookieMatcher(createCookie("cookie4", "", "/")),
+                                cookieMatcher(createCookie("COOKIE1", "VALUE1", null)))));
+                    });
+                }
+            }
+        }
+
+        @Nested
+        class SetCookieTest {
+
+            @ParameterizedTest
+            @ValueSource(strings = { "DELETE", "PATCH", "POST", "PUT" })
+            void testNoGet(String method) throws IOException {
+                addEndpoint(HttpBinEndpoints.setCookie());
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, HttpBinUris.setCookie(baseUri(), "cookie", "value"));
+                sendRequest(request, response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN, "Method Not Allowed");
+                });
+            }
+
+            @Test
+            void testSetCookie() throws IOException {
+                addEndpoint(HttpBinEndpoints.setCookie());
+
+                CookieStore cookieStore = new BasicCookieStore();
+                addCookie(cookieStore, "cookie1", "value1");
+                addCookie(cookieStore, "cookie2", "value2");
+                addCookie(cookieStore, "cookie3", "");
+                addCookie(cookieStore, "COOKIE1", "VALUE1");
+
+                try (CloseableHttpClient httpClient = HttpClients.custom()
+                        .setDefaultCookieStore(cookieStore)
+                        .disableRedirectHandling()
+                        .build()) {
+
+                    ClassicHttpRequest request = new HttpGet(HttpBinUris.setCookie(baseUri(), "cookie2", "value2a"));
+                    sendRequest(httpClient, request, response -> {
+                        assertEquals(302, response.getCode());
+
+                        assertHeader(response, "Location", "/cookies");
+
+                        assertNoEntity(response);
+
+                        assertThat(cookieStore.getCookies(), containsInAnyOrder(List.of(
+                                cookieMatcher(createCookie("cookie1", "value1", null)),
+                                cookieMatcher(createCookie("cookie2", "value2a", "/")),
+                                cookieMatcher(createCookie("cookie3", "", null)),
+                                cookieMatcher(createCookie("COOKIE1", "VALUE1", null)))));
+                    });
+                }
+            }
+        }
+
+        private void addCookie(CookieStore cookieStore, String name, String value) {
+            BasicClientCookie cookie = new BasicClientCookie(name, value);
+            cookie.setDomain(baseUri().getHost());
+            cookieStore.addCookie(cookie);
+        }
+
+        private Cookie.Builder createCookie(String name, String value, String path) {
+            return Cookie.builder(name, value)
+                    .withDomain(baseUri().getHost())
+                    .withPath(path)
+                    .withSecure(false)
+                    .withHttpOnly(false);
         }
     }
 

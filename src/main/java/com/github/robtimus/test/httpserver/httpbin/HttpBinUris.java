@@ -20,10 +20,14 @@ package com.github.robtimus.test.httpserver.httpbin;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import java.net.URI;
 import java.net.URLEncoder;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
+import java.util.Set;
 import com.github.robtimus.test.httpserver.Header;
 import com.github.robtimus.test.httpserver.Parameter;
 
@@ -634,6 +638,66 @@ public final class HttpBinUris {
         return addPath(baseUri, "/uuid");
     }
 
+    // Cookies
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#cookies()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#cookies()}.
+     * @throws NullPointerException If the given base URI is {@code null}.
+     */
+    public static URI cookies(URI baseUri) {
+        return addPath(baseUri, "/cookies");
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#deleteCookies()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param names The names of the cookies to delete.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#deleteCookies()}.
+     * @throws NullPointerException If the given base URI, the set or any of its elements is {@code null}.
+     */
+    public static URI deleteCookies(URI baseUri, Set<String> names) {
+        List<Parameter> parameters = names.stream()
+                .map(name -> new Parameter(name, null))
+                .toList();
+
+        return addPath(baseUri, "/cookies/delete", parameters);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#setCookies()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param cookies The cookies to set, as a map where the keys are the cookie names and the values are the matching cookie values.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#setCookies()}.
+     * @throws NullPointerException If the given base URI, the map or any of its keys is {@code null}.
+     */
+    public static URI setCookies(URI baseUri, Map<String, String> cookies) {
+        List<Parameter> parameters = cookies.entrySet()
+                .stream()
+                .map(e -> new Parameter(e.getKey(), e.getValue()))
+                .toList();
+        return addPath(baseUri, "/cookies/set", parameters);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#setCookie()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param name The name for the cookie.
+     * @param value The value for the cookie.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#setCookie()}.
+     * @throws NullPointerException If the given base URI, name or value is {@code null}.
+     */
+    public static URI setCookie(URI baseUri, String name, String value) {
+        Objects.requireNonNull(name);
+        Objects.requireNonNull(value);
+        return addPath(baseUri, "/cookies/set/" + name + "/" + value);
+    }
+
     // Images
 
     /**
@@ -819,6 +883,10 @@ public final class HttpBinUris {
     }
 
     private static URI addPath(URI baseUri, String path, Parameter... parameters) {
+        return addPath(baseUri, path, Arrays.asList(parameters));
+    }
+
+    private static URI addPath(URI baseUri, String path, List<Parameter> parameters) {
         Objects.requireNonNull(baseUri);
         StringBuilder uri = new StringBuilder()
                 .append(baseUri)
@@ -827,7 +895,7 @@ public final class HttpBinUris {
         return URI.create(uri.toString());
     }
 
-    private static void addParameters(StringBuilder uri, Parameter... parameters) {
+    private static void addParameters(StringBuilder uri, List<Parameter> parameters) {
         char separator = '?';
         for (Parameter parameter : parameters) {
             uri.append(separator);

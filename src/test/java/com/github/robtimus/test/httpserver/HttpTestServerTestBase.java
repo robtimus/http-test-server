@@ -120,6 +120,8 @@ public abstract class HttpTestServerTestBase {
         }
     }
 
+    // Sending requests
+
     protected void sendRequest(ClassicHttpRequest request, ResponseAsserter responseAsserter) throws IOException {
         try (CloseableHttpClient httpClient = HttpClients.custom()
                 .disableAutomaticRetries()
@@ -137,6 +139,8 @@ public abstract class HttpTestServerTestBase {
             return null;
         });
     }
+
+    // Asserting response entities
 
     protected static void assertEntity(HttpEntityContainer response, ContentType expectedContentType, String expectedContent) throws IOException {
         assertEntity(response, expectedContentType, equalTo(expectedContent));
@@ -244,6 +248,8 @@ public abstract class HttpTestServerTestBase {
         }
     }
 
+    // Asserting response headers
+
     protected static void assertHeader(HttpMessage response, String name, String expectedValue) {
         assertHeader(response, name, equalTo(expectedValue));
     }
@@ -271,6 +277,8 @@ public abstract class HttpTestServerTestBase {
         org.apache.hc.core5.http.Header[] headers = response.getHeaders(name);
         assertThat(headers, emptyArray());
     }
+
+    // Asserting request or response headers inside request handlers
 
     protected static void assertNoHeaders(Headers headers, String name) {
         assertEquals(Optional.empty(), headers.firstValue(name));
@@ -350,12 +358,18 @@ public abstract class HttpTestServerTestBase {
         void assertResponse(ClassicHttpResponse response) throws HttpException, IOException;
     }
 
+    // Matchers
+
     protected static Matcher<org.apache.hc.core5.http.Header> headerMatcher(String expectedName, String expectedValue) {
         return new HeaderMatcher(expectedName, expectedValue);
     }
 
     protected static Matcher<String> dateHeaderValueMatcher(ZonedDateTime expectedValue) {
         return new DateHeaderMatcher(expectedValue);
+    }
+
+    protected static Matcher<org.apache.hc.client5.http.cookie.Cookie> cookieMatcher(Cookie.Builder expected) {
+        return new CookieMatcher(expected);
     }
 
     private static final class HeaderMatcher extends TypeSafeMatcher<org.apache.hc.core5.http.Header> {
@@ -404,6 +418,35 @@ public abstract class HttpTestServerTestBase {
         @Override
         public void describeTo(Description description) {
             description.appendText("a valid date within 1 second of ").appendValue(expected);
+        }
+    }
+
+    private static final class CookieMatcher extends TypeSafeMatcher<org.apache.hc.client5.http.cookie.Cookie> {
+
+        private final Cookie expected;
+
+        private CookieMatcher(Cookie expected) {
+            this.expected = expected;
+        }
+
+        private CookieMatcher(Cookie.Builder expectedBuilder) {
+            this(expectedBuilder.build());
+        }
+
+        @Override
+        protected boolean matchesSafely(org.apache.hc.client5.http.cookie.Cookie item) {
+            return expected.name().equals(item.getName())
+                    && expected.value().equals(item.getValue())
+                    && expected.expires().equals(Optional.ofNullable(item.getExpiryInstant()))
+                    && expected.domain().equals(Optional.ofNullable(item.getDomain()))
+                    && expected.path().equals(Optional.ofNullable(item.getPath()))
+                    && expected.secure() == item.isSecure()
+                    && expected.httpOnly() == item.isHttpOnly();
+        }
+
+        @Override
+        public void describeTo(Description description) {
+            description.appendValue(expected);
         }
     }
 }
