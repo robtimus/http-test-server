@@ -178,6 +178,13 @@ public final class ContentType {
      */
     public static final ContentType WILDCARD = create(WILDCARD_TYPE, WILDCARD_TYPE);
 
+    private static final Map<String, ContentType> WILDCARDS = Map.of(
+            APPLICATION_TYPE, create(APPLICATION_TYPE, WILDCARD_TYPE),
+            IMAGE_TYPE, create(IMAGE_TYPE, WILDCARD_TYPE),
+            MULTIPART_TYPE, create(MULTIPART_TYPE, WILDCARD_TYPE),
+            TEXT_TYPE, create(TEXT_TYPE, WILDCARD_TYPE),
+            WILDCARD_TYPE, WILDCARD);
+
     private static final String TOKEN = "[\u0021-\u007e&&[^()<>@,;:\\\\\"/\\[\\]?=]]";
     private static final Pattern MIME_TYPE_PATTERN = Pattern.compile("(?<type>" + TOKEN + "+)/(?<subType>" + TOKEN + "+)");
 
@@ -204,6 +211,7 @@ public final class ContentType {
      * @param s The string to parse.
      * @return The parsed content type.
      * @throws UnsupportedCharsetException If the given parameters contain a {@code charset} parameter with a value that is not supported.
+     * @throws IllegalArgumentException If the given string cannot be parsed into a content type for another reason.
      */
     public static ContentType parse(String s) {
         return parse(s, Charset::forName);
@@ -215,6 +223,7 @@ public final class ContentType {
      *
      * @param s The {@link CharSequence} to parse.
      * @return The parsed content type.
+     * @throws IllegalArgumentException If the given string cannot be parsed into a content type.
      */
     public static ContentType parseLenient(String s) {
         return parse(s, charset -> {
@@ -224,6 +233,27 @@ public final class ContentType {
                 return null;
             }
         });
+    }
+
+    /**
+     * Returns a content type that is a wildcard for a specific type. The result is equivalent to calling {@link #parse(String) parse(type + "/*")}.
+     *
+     * @param type The primary type for the wildcard content type.
+     * @return A content type that is a wildcard for the given primary type.
+     * @throws NullPointerException If the given primary type is {@code null}.
+     * @throws IllegalArgumentException If the given primary type is not a valid primary type.
+     */
+    public static ContentType wildcard(String type) { // NOSONAR, this should not lead to with misunderstanding or clash with WILDCARD
+        ContentType contentType = WILDCARDS.get(type);
+        if (contentType == null) {
+            String mimeType = type + "/" + WILDCARD_TYPE;
+            Matcher matcher = MIME_TYPE_PATTERN.matcher(mimeType);
+            if (!matcher.matches()) {
+                throw new IllegalArgumentException("invalid type: " + type);
+            }
+            contentType = create(mimeType, type, WILDCARD_TYPE);
+        }
+        return contentType;
     }
 
     private static ContentType create(String type, String subType) {

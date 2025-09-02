@@ -54,6 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -312,6 +313,43 @@ class ContentTypeTest {
             String s = contentType.toString();
             ContentType parsed = ContentType.parseLenient(s);
             assertEquals(s, parsed.toString());
+        }
+    }
+
+    @Nested
+    class WildcardTest {
+
+        @ParameterizedTest
+        @ValueSource(strings = { "application", "image", "multipart", "text", "*" })
+        void testCachedWildcard(String type) {
+            ContentType contentType = ContentType.wildcard(type);
+
+            assertEquals(type, contentType.type());
+            assertEquals("*", contentType.subType());
+            assertEquals(type + "/*", contentType.mimeType());
+            assertEquals(contentType.mimeType(), contentType.toString());
+
+            assertSame(contentType, ContentType.wildcard(type));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = { "audio", "font", "video" })
+        void testNonCachedWildcard(String type) {
+            ContentType contentType = ContentType.wildcard(type);
+
+            assertEquals(type, contentType.type());
+            assertEquals("*", contentType.subType());
+            assertEquals(type + "/*", contentType.mimeType());
+            assertEquals(contentType.mimeType(), contentType.toString());
+
+            assertNotSame(contentType, ContentType.wildcard(type));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = "text/plain")
+        @EmptySource
+        void testInvalidTypeFormat(String type) {
+            assertThrows(IllegalArgumentException.class, () -> ContentType.wildcard(type));
         }
     }
 
