@@ -59,6 +59,7 @@ import org.json.JSONObject;
 import com.github.robtimus.test.httpserver.ContentType;
 import com.github.robtimus.test.httpserver.Cookie;
 import com.github.robtimus.test.httpserver.Endpoint;
+import com.github.robtimus.test.httpserver.Header;
 import com.github.robtimus.test.httpserver.Headers;
 import com.github.robtimus.test.httpserver.Request;
 import com.github.robtimus.test.httpserver.RequestHandler;
@@ -78,8 +79,7 @@ public final class HttpBinEndpoints {
 
     private static final String LOCATION_HEADER = "Location";
 
-    private static final Pattern COMMA_SPLIT_PATTERN = Pattern.compile(",");
-    private static final Pattern ETAG_PATTERN = Pattern.compile("\\s*(?:W/)?\"?([^\"]+)\"?\\s*");
+    private static final Pattern ETAG_PATTERN = Pattern.compile("(?:W/)?\"?([^\"]+)\"?");
     private static final Pattern RANGE_PATTERN = Pattern.compile("bytes=(?<first>\\d*)-(?<last>\\d*)");
 
     private static final Set<String> ENV_COOKIES = Set.of(
@@ -413,7 +413,7 @@ public final class HttpBinEndpoints {
 
     private static Set<String> findETags(Stream<String> headerValues) {
         return headerValues
-                .flatMap(COMMA_SPLIT_PATTERN::splitAsStream)
+                .flatMap(Header::splitValue)
                 .map(value -> {
                     Matcher matcher = ETAG_PATTERN.matcher(value);
                     return matcher.matches() ? matcher.group(1) : null;
@@ -977,35 +977,12 @@ public final class HttpBinEndpoints {
      * @return An endpoint similar to <code>GET /image</code>.
      */
     public static Endpoint image() {
-        return createEndpoint("/image", "GET", (request, response) -> {
-            String accept = request.headers()
-                    .firstValue("Accept")
-                    .map(String::toLowerCase)
-                    .orElse(null);
-
-            if (accept == null) {
-                pngImage(response);
-                return;
-            }
-
-            if (accept.contains("image/webp")) {
-                webpImage(response);
-                return;
-            }
-            if (accept.contains("image/svg+xml")) {
-                svgImage(response);
-                return;
-            }
-            if (accept.contains("image/jpeg")) {
-                jpegImage(response);
-                return;
-            }
-            if (accept.contains("image/png") || accept.contains("image/*")) {
-                pngImage(response);
-                return;
-            }
-            respondJson(response, StatusCode.NOT_ACCEPTABLE, notAcceptableBody());
-        });
+        return createEndpoint("/image", "GET", RequestHandler.switchAccept()
+                .caseWhen(null, ContentType.IMAGE_PNG, ContentType.wildcard("image")).then((request, response) -> pngImage(response))
+                .caseWhen(ContentType.IMAGE_WEBP).then((request, response) -> webpImage(response))
+                .caseWhen(ContentType.IMAGE_SVG).then((request, response) -> svgImage(response))
+                .caseWhen(ContentType.IMAGE_JPEG).then((request, response) -> jpegImage(response))
+                .orElse((request, response) -> respondJson(response, StatusCode.NOT_ACCEPTABLE, notAcceptableBody())));
     }
 
     /**

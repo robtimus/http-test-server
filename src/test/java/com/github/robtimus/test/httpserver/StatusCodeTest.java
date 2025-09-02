@@ -135,6 +135,16 @@ final class StatusCodeTest {
         }
     }
 
+    static final class SupportedErrorStatusCodeProvider implements ArgumentsProvider {
+
+        @Override
+        public Stream<? extends Arguments> provideArguments(ParameterDeclarations parameters, ExtensionContext context) {
+            return SupportedStatusCodeProvider.supportedStatusCodes()
+                    .filter(code -> code >= 400 && code <= 599)
+                    .map(Arguments::of);
+        }
+    }
+
     static final class UnsupportedStatusCodeProvider implements ArgumentsProvider {
 
         @Override

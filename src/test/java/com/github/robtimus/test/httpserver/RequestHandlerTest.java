@@ -17,7 +17,9 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -25,16 +27,22 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import java.io.IOException;
 import java.util.Set;
+import org.apache.hc.client5.http.classic.methods.HttpDelete;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
+import org.apache.hc.client5.http.classic.methods.HttpPut;
 import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.io.entity.StringEntity;
+import org.apache.hc.core5.http.message.BasicHttpResponse;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ArgumentsSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import com.github.robtimus.test.httpserver.RequestHandler.SwitchBuilder;
+import com.github.robtimus.test.httpserver.StatusCodeTest.SupportedErrorStatusCodeProvider;
 
 @SuppressWarnings("nls")
 class RequestHandlerTest extends HttpTestServerTestBase {
@@ -224,6 +232,339 @@ class RequestHandlerTest extends HttpTestServerTestBase {
 
                 verifyNoInteractions(handler);
             }
+        }
+    }
+
+    @Nested
+    class SetErrorCodeTest {
+
+        @ParameterizedTest
+        //@ValueSource(ints = { 200, 204, 302, 304, 400, 401, 500, 502 })
+        @ArgumentsSource(SupportedErrorStatusCodeProvider.class)
+        void testSupportedErrorCode(int statusCode) throws IOException {
+            addEndpoint(".*", RequestHandler.setErrorCode(statusCode));
+
+            ClassicHttpRequest request = new HttpGet(baseUri());
+            sendRequest(request, response -> {
+                assertEquals(statusCode, response.getCode());
+
+                String expected = new BasicHttpResponse(statusCode).getReasonPhrase();
+                expected = StatusCodeTest.REASON_PHRASE_MAPPING.getOrDefault(expected, expected);
+
+                assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), expected);
+            });
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = { 499, 599 })
+        void testUnknownErrorCode(int statusCode) throws IOException {
+            addEndpoint(".*", RequestHandler.setErrorCode(statusCode));
+
+            ClassicHttpRequest request = new HttpGet(baseUri());
+            sendRequest(request, response -> {
+                assertEquals(statusCode, response.getCode());
+
+                assertNoEntity(response);
+            });
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = { 100, 200, 299, 300, 399, 600 })
+        void testNonErrorCode(int statusCode) {
+            assertThrows(IllegalArgumentException.class, () -> RequestHandler.setErrorCode(statusCode));
+        }
+    }
+
+    @Nested
+    class SwitchMethodTest {
+
+        @Test
+        void testFirstMatches() throws IOException {
+            addEndpoint(".*", RequestHandler.switchMethod()
+                    .caseWhen("GET").then(this::handleGet)
+                    .caseWhen("PUT").then(this::handlePut)
+                    .caseWhen("DELETE").then(this::handleDelete)
+                    .orElse(RequestHandler.setErrorCode(StatusCode.METHOD_NOT_ALLOWED)));
+
+            ClassicHttpRequest request = new HttpGet(baseUri());
+            sendRequest(request, response -> {
+                assertEquals(200, response.getCode());
+
+                assertHeader(response, "X-Method", "GET");
+                assertHeader(response, "X-Path", notNullValue());
+                // The URI may or may not end with an additional slash, add the actual path from the X-Path header to the base URI
+                assertHeader(response, "X-URI", baseUri().resolve(response.getHeader("X-Path").getValue()).toString());
+            });
+        }
+
+        @Test
+        void testSecondMatches() throws IOException {
+            addEndpoint(".*", RequestHandler.switchMethod()
+                    .caseWhen("GET").then(this::handleGet)
+                    .caseWhen("PUT").then(this::handlePut)
+                    .caseWhen("DELETE").then(this::handleDelete)
+                    .orElse(RequestHandler.setErrorCode(StatusCode.METHOD_NOT_ALLOWED)));
+
+            ClassicHttpRequest request = new HttpPut(baseUri());
+            sendRequest(request, response -> {
+                assertEquals(200, response.getCode());
+
+                assertHeader(response, "X-Method", "PUT");
+                assertHeader(response, "X-Path", notNullValue());
+                // The URI may or may not end with an additional slash, add the actual path from the X-Path header to the base URI
+                assertHeader(response, "X-URI", baseUri().resolve(response.getHeader("X-Path").getValue()).toString());
+            });
+        }
+
+        @Test
+        void testThirdMatches() throws IOException {
+            addEndpoint(".*", RequestHandler.switchMethod()
+                    .caseWhen("GET").then(this::handleGet)
+                    .caseWhen("PUT").then(this::handlePut)
+                    .caseWhen("DELETE").then(this::handleDelete)
+                    .orElse(RequestHandler.setErrorCode(StatusCode.METHOD_NOT_ALLOWED)));
+
+            ClassicHttpRequest request = new HttpDelete(baseUri());
+            sendRequest(request, response -> {
+                assertEquals(200, response.getCode());
+
+                assertHeader(response, "X-Method", "DELETE");
+                assertHeader(response, "X-Path", notNullValue());
+                // The URI may or may not end with an additional slash, add the actual path from the X-Path header to the base URI
+                assertHeader(response, "X-URI", baseUri().resolve(response.getHeader("X-Path").getValue()).toString());
+            });
+        }
+
+        @Test
+        void testNoMatches() throws IOException {
+            addEndpoint(".*", RequestHandler.switchMethod()
+                    .caseWhen("GET").then(this::handleGet)
+                    .caseWhen("PUT").then(this::handlePut)
+                    .caseWhen("DELETE").then(this::handleDelete)
+                    .caseWhen(null).then(RequestHandler.setErrorCode(StatusCode.UNSUPPORTED_MEDIA_TYPE))
+                    .orElse(RequestHandler.setErrorCode(StatusCode.METHOD_NOT_ALLOWED)));
+
+            ClassicHttpRequest request = new HttpPost(baseUri());
+            sendRequest(request, response -> {
+                assertEquals(405, response.getCode());
+
+                assertNoHeader(response, "X-Method");
+                assertNoHeader(response, "X-Path");
+                assertNoHeader(response, "X-URI");
+
+                assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), StatusCode.reasonPhrase(405).orElseThrow());
+            });
+        }
+
+        private void handleGet(Request request, Response response) {
+            handle(request, response);
+        }
+
+        private void handlePut(Request request, Response response) {
+            handle(request, response);
+        }
+
+        private void handleDelete(Request request, Response response) {
+            handle(request, response);
+        }
+
+        private void handle(Request request, Response response) {
+            response.addHeader("X-Method", request.method());
+            response.addHeader("X-URI", request.uri().toString());
+            response.addHeader("X-Path", request.path());
+        }
+    }
+
+    @Nested
+    class SwitchAcceptTest {
+
+        private RequestHandler handler = RequestHandler.switchAccept()
+                .caseWhen(ContentType.IMAGE_WEBP).then((request, response) -> returnWebpImage(response))
+                .caseWhen(ContentType.IMAGE_PNG, ContentType.wildcard("image"), null).then((request, response) -> returnPngImage(response))
+                .caseWhen(ContentType.IMAGE_SVG).then((request, response) -> returnSvgImage(response))
+                .orElse(RequestHandler.setErrorCode(StatusCode.NOT_ACCEPTABLE));
+
+        @Test
+        void testHeaderMissing() throws IOException {
+            addEndpoint(".*", handler);
+
+            ClassicHttpRequest request = new HttpPost(baseUri());
+            sendRequest(request, response -> {
+                assertEquals(200, response.getCode());
+
+                assertHeader(response, "Content-Type", ContentType.IMAGE_PNG.toString());
+            });
+        }
+
+        @Test
+        void testWebpMatches() throws IOException {
+            testMatches("image/webp,image/png,image/svg+xml,image/*;q=0.8", ContentType.IMAGE_WEBP);
+        }
+
+        @Test
+        void testPngMatches() throws IOException {
+            testMatches("image/avif,image/png,image/svg+xml,image/*;q=0.8", ContentType.IMAGE_PNG);
+        }
+
+        @Test
+        void testSvgMatches() throws IOException {
+            testMatches("image/avif,image/bmp,image/svg+xml,image/*;q=0.8", ContentType.IMAGE_SVG);
+        }
+
+        @Test
+        void testWildcardMatches() throws IOException {
+            testMatches("image/avif,image/bmp,image/*;q=0.8", ContentType.IMAGE_PNG);
+        }
+
+        @Test
+        void testPreferSvg() throws IOException {
+            testMatches("image/avif,image/webp;q=0.9,image/png;q=0.94,image/svg+xml;q=0.95,image/*;q=0.8", ContentType.IMAGE_SVG);
+        }
+
+        private void testMatches(String accept, ContentType expectedContentType) throws IOException {
+            addEndpoint(".*", handler);
+
+            ClassicHttpRequest request = new HttpPost(baseUri());
+            request.addHeader("Accept", accept);
+            sendRequest(request, response -> {
+                assertEquals(200, response.getCode());
+
+                assertHeader(response, "Content-Type", expectedContentType.toString());
+            });
+        }
+
+        @Test
+        void testNoMatches() throws IOException {
+            addEndpoint(".*", handler);
+
+            ClassicHttpRequest request = new HttpPost(baseUri());
+            request.addHeader("Accept", "image/bmp,*/*;q=0.5");
+            sendRequest(request, response -> {
+                assertEquals(406, response.getCode());
+
+                assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), StatusCode.reasonPhrase(406).orElseThrow());
+            });
+        }
+
+        private void returnWebpImage(Response response) {
+            returnImage(response, ContentType.IMAGE_WEBP);
+        }
+
+        private void returnPngImage(Response response) {
+            returnImage(response, ContentType.IMAGE_PNG);
+        }
+
+        private void returnSvgImage(Response response) {
+            returnImage(response, ContentType.IMAGE_SVG);
+        }
+
+        private void returnImage(Response response, ContentType contentType) {
+            response.setStatusCode(200);
+            response.setBody(Response.Body.fromBytes(new byte[0], contentType));
+        }
+    }
+
+    @Nested
+    class SwitchBuilderTest {
+
+        @Test
+        void testFirstMatches() throws IOException {
+            addEndpoint(".*", RequestHandler.SwitchBuilder
+                    .<String>of(SwitchBuilder.Matcher.forPredicate((request, match) -> request.method().equalsIgnoreCase(match)))
+                    .caseWhen("GET").then(this::handleGet)
+                    .caseWhen("PUT").then(this::handlePut)
+                    .caseWhen("DELETE").then(this::handleDelete)
+                    .orElse(RequestHandler.setErrorCode(StatusCode.METHOD_NOT_ALLOWED)));
+
+            ClassicHttpRequest request = new HttpGet(baseUri());
+            sendRequest(request, response -> {
+                assertEquals(200, response.getCode());
+
+                assertHeader(response, "X-Method", "GET");
+                assertHeader(response, "X-Path", notNullValue());
+                // The URI may or may not end with an additional slash, add the actual path from the X-Path header to the base URI
+                assertHeader(response, "X-URI", baseUri().resolve(response.getHeader("X-Path").getValue()).toString());
+            });
+        }
+
+        @Test
+        void testSecondMatches() throws IOException {
+            addEndpoint(".*", RequestHandler.SwitchBuilder
+                    .<String>of(SwitchBuilder.Matcher.forPredicate((request, match) -> request.method().equalsIgnoreCase(match)))
+                    .caseWhen("GET").then(this::handleGet)
+                    .caseWhen("PUT").then(this::handlePut)
+                    .caseWhen("DELETE").then(this::handleDelete)
+                    .orElse(RequestHandler.setErrorCode(StatusCode.METHOD_NOT_ALLOWED)));
+
+            ClassicHttpRequest request = new HttpPut(baseUri());
+            sendRequest(request, response -> {
+                assertEquals(200, response.getCode());
+
+                assertHeader(response, "X-Method", "PUT");
+                assertHeader(response, "X-Path", notNullValue());
+                // The URI may or may not end with an additional slash, add the actual path from the X-Path header to the base URI
+                assertHeader(response, "X-URI", baseUri().resolve(response.getHeader("X-Path").getValue()).toString());
+            });
+        }
+
+        @Test
+        void testThirdMatches() throws IOException {
+            addEndpoint(".*", RequestHandler.SwitchBuilder
+                    .<String>of(SwitchBuilder.Matcher.forPredicate((request, match) -> request.method().equalsIgnoreCase(match)))
+                    .caseWhen("GET").then(this::handleGet)
+                    .caseWhen("PUT").then(this::handlePut)
+                    .caseWhen("DELETE").then(this::handleDelete)
+                    .orElse(RequestHandler.setErrorCode(StatusCode.METHOD_NOT_ALLOWED)));
+
+            ClassicHttpRequest request = new HttpDelete(baseUri());
+            sendRequest(request, response -> {
+                assertEquals(200, response.getCode());
+
+                assertHeader(response, "X-Method", "DELETE");
+                assertHeader(response, "X-Path", notNullValue());
+                // The URI may or may not end with an additional slash, add the actual path from the X-Path header to the base URI
+                assertHeader(response, "X-URI", baseUri().resolve(response.getHeader("X-Path").getValue()).toString());
+            });
+        }
+
+        @Test
+        void testNoMatches() throws IOException {
+            addEndpoint(".*", RequestHandler.SwitchBuilder
+                    .<String>of(SwitchBuilder.Matcher.forPredicate((request, match) -> request.method().equalsIgnoreCase(match)))
+                    .caseWhen("GET").then(this::handleGet)
+                    .caseWhen("PUT").then(this::handlePut)
+                    .caseWhen("DELETE").then(this::handleDelete)
+                    .caseWhen(null).then(RequestHandler.setErrorCode(StatusCode.UNSUPPORTED_MEDIA_TYPE))
+                    .orElse(RequestHandler.setErrorCode(StatusCode.METHOD_NOT_ALLOWED)));
+
+            ClassicHttpRequest request = new HttpPost(baseUri());
+            sendRequest(request, response -> {
+                assertEquals(405, response.getCode());
+
+                assertNoHeader(response, "X-Method");
+                assertNoHeader(response, "X-Path");
+                assertNoHeader(response, "X-URI");
+
+                assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), StatusCode.reasonPhrase(405).orElseThrow());
+            });
+        }
+
+        private void handleGet(Request request, Response response) {
+            handle(request, response);
+        }
+
+        private void handlePut(Request request, Response response) {
+            handle(request, response);
+        }
+
+        private void handleDelete(Request request, Response response) {
+            handle(request, response);
+        }
+
+        private void handle(Request request, Response response) {
+            response.addHeader("X-Method", request.method());
+            response.addHeader("X-URI", request.uri().toString());
+            response.addHeader("X-Path", request.path());
         }
     }
 }

@@ -250,7 +250,7 @@ public abstract class HttpTestServerTestBase {
         assertHeader(response, name, equalTo(expectedValue));
     }
 
-    protected static void assertHeader(HttpMessage response, String name, Matcher<String> valueMatcher) {
+    protected static void assertHeader(HttpMessage response, String name, Matcher<? super String> valueMatcher) {
         org.apache.hc.core5.http.Header[] headers = response.getHeaders(name);
         assertThat(headers, arrayWithSize(1));
         assertThat(headers[0].getValue(), valueMatcher);

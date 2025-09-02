@@ -19,13 +19,18 @@ package com.github.robtimus.test.httpserver;
 
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * A representation of an HTTP header.
  *
  * @author Rob Spoor
  */
+@SuppressWarnings("nls")
 public final class Header {
+
+    private static final Pattern COMMA_SPLIT_PATTERN = Pattern.compile("\\s*,\\s*");
 
     private final String name;
     private final String lowerCaseName;
@@ -85,8 +90,18 @@ public final class Header {
     }
 
     @Override
-    @SuppressWarnings("nls")
     public String toString() {
         return name + ": " + value;
+    }
+
+    /**
+     * Splits a possibly comma-separated header value into its separate parts. Each part will not start or end with whitespace.
+     *
+     * @param value The header value to split.
+     * @return A stream with the separate header value parts.
+     */
+    public static Stream<String> splitValue(String value) {
+        Objects.requireNonNull(value);
+        return COMMA_SPLIT_PATTERN.splitAsStream(value);
     }
 }
