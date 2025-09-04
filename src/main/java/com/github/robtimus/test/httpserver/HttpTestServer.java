@@ -20,18 +20,29 @@ package com.github.robtimus.test.httpserver;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URL;
+import java.security.KeyStore;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
+import javax.net.ssl.SSLContext;
 import org.eclipse.jetty.server.Handler;
+import org.eclipse.jetty.server.HttpConfiguration;
+import org.eclipse.jetty.server.HttpConnectionFactory;
+import org.eclipse.jetty.server.SecureRequestCustomizer;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
+import org.eclipse.jetty.server.SslConnectionFactory;
 import org.eclipse.jetty.util.Callback;
+import org.eclipse.jetty.util.resource.Resource;
+import org.eclipse.jetty.util.resource.ResourceFactory;
+import org.eclipse.jetty.util.ssl.SslContextFactory;
 import org.eclipse.jetty.util.thread.QueuedThreadPool;
 
 /**
@@ -45,11 +56,13 @@ public final class HttpTestServer implements AutoCloseable {
     private final Server server;
     private final DelegatingHandler delegatingHandler;
     private final URI baseUri;
+    private final Optional<SSLContext> sslContext;
 
-    private HttpTestServer(Server server, DelegatingHandler delegatingHandler, URI baseUri) {
+    private HttpTestServer(Server server, DelegatingHandler delegatingHandler, URI baseUri, SSLContext sslContext) {
         this.server = server;
         this.delegatingHandler = delegatingHandler;
         this.baseUri = baseUri;
+        this.sslContext = Optional.ofNullable(sslContext);
     }
 
     /**
@@ -65,13 +78,34 @@ public final class HttpTestServer implements AutoCloseable {
     @SuppressWarnings("resource")
     private static HttpTestServer start(Starter starter) throws Exception {
         int port = starter != null ? starter.port : 0;
+        HttpsConfig httpsConfig = starter != null ? starter.httpsConfig : null;
 
         QueuedThreadPool threadPool = new QueuedThreadPool();
         threadPool.setName("http-test-server");
 
         Server server = new Server(threadPool);
 
-        ServerConnector connector = new ServerConnector(server);
+        ServerConnector connector;
+        SslContextFactory.Server sslContextFactory;
+
+        if (httpsConfig == null) {
+            connector = new ServerConnector(server);
+            sslContextFactory = null;
+        } else {
+            HttpConfiguration httpsConfiguration = new HttpConfiguration();
+            httpsConfiguration.addCustomizer(new SecureRequestCustomizer());
+
+            HttpConnectionFactory http1 = new HttpConnectionFactory(httpsConfiguration);
+
+            sslContextFactory = new SslContextFactory.Server();
+            ResourceFactory.LifeCycle resourceFactory = ResourceFactory.lifecycle();
+
+            httpsConfig.configure(sslContextFactory, resourceFactory);
+
+            SslConnectionFactory tls = new SslConnectionFactory(sslContextFactory, http1.getProtocol());
+
+            connector = new ServerConnector(server, tls, http1);
+        }
         if (port != 0) {
             connector.setPort(port);
         }
@@ -83,9 +117,20 @@ public final class HttpTestServer implements AutoCloseable {
 
         server.start();
 
-        URI uri = createUri("http", "localhost", server.getURI().getPort());
+        String scheme;
+        SSLContext sslContext;
 
-        return new HttpTestServer(server, requestHandler, uri);
+        if (sslContextFactory == null) {
+            scheme = "http";
+            sslContext = null;
+        } else {
+            scheme = "https";
+            sslContext = sslContextFactory.getSslContext();
+        }
+
+        URI uri = createUri(scheme, "localhost", server.getURI().getPort());
+
+        return new HttpTestServer(server, requestHandler, uri, sslContext);
     }
 
     /**
@@ -104,6 +149,15 @@ public final class HttpTestServer implements AutoCloseable {
      */
     public URI baseUri() {
         return baseUri;
+    }
+
+    /**
+     * Returns the SSL context.
+     *
+     * @return An {@link Optional} describing the SSL context, or {@link Optional#empty()} if HTTPS is not enabled.
+     */
+    public Optional<SSLContext> sslContext() {
+        return sslContext;
     }
 
     /**
@@ -203,6 +257,7 @@ public final class HttpTestServer implements AutoCloseable {
     public static final class Starter {
 
         private int port;
+        private HttpsConfig httpsConfig;
 
         private Starter() {
             this.port = 0;
@@ -220,6 +275,27 @@ public final class HttpTestServer implements AutoCloseable {
         }
 
         /**
+         * Enables HTTPS, using a default {@link KeyStore} and {@link SSLContext}.
+         *
+         * @return This object.
+         */
+        public Starter withHttps() {
+            return withHttps(new HttpsConfig.WithDefaultKeyStore());
+        }
+
+        /**
+         * Enables HTTPS.
+         *
+         * @param httpsConfig An object describing the HTTPS config to use.
+         * @return This object.
+         * @throws NullPointerException If the given {@link HttpsConfig} object is {@code null}.
+         */
+        public Starter withHttps(HttpsConfig httpsConfig) {
+            this.httpsConfig = Objects.requireNonNull(httpsConfig);
+            return this;
+        }
+
+        /**
          * Starts a new HTTP test server with the settings from this starter.
          *
          * @return The started HTTP test server.
@@ -227,6 +303,100 @@ public final class HttpTestServer implements AutoCloseable {
          */
         public HttpTestServer start() throws Exception {
             return HttpTestServer.start(this);
+        }
+    }
+
+    /**
+     * Configuration for HTTPS.
+     *
+     * @author Rob Spoor
+     */
+    public abstract static sealed class HttpsConfig {
+
+        private HttpsConfig() {
+        }
+
+        /**
+         * Returns an {@code HttpsConfig} object that uses a custom {@link KeyStore}.
+         *
+         * @param keyStore The {@link KeyStore} to use.
+         * @param password The password to use to access keys in the {@link KeyStore}.
+         * @return An {@code HttpsConfig} object that uses the given {@link KeyStore}.
+         * @throws NullPointerException If the given {@link KeyStore} or password is {@code null}.
+         */
+        public static HttpsConfig usingKeyStore(KeyStore keyStore, String password) {
+            Objects.requireNonNull(keyStore);
+            Objects.requireNonNull(password);
+            return new UsingKeyStore(keyStore, password);
+        }
+
+        /**
+         * Returns an {@code HttpsConfig} object that uses a custom {@link SSLContext}.
+         *
+         * @param sslContext The {@link SSLContext} to use.
+         * @return An {@code HttpsConfig} object that uses the given {@link SSLContext}.
+         * @throws NullPointerException If the given {@link SSLContext} is {@code null}.
+         */
+        public static HttpsConfig usingSslContext(SSLContext sslContext) {
+            Objects.requireNonNull(sslContext);
+            return new UsingSslContext(sslContext);
+        }
+
+        abstract void configure(SslContextFactory.Server sslContextFactory, ResourceFactory resourceFactory);
+
+        private static final class WithDefaultKeyStore extends HttpsConfig {
+
+            @Override
+            void configure(SslContextFactory.Server sslContextFactory, ResourceFactory resourceFactory) {
+                URL keyStoreResourceUrl = HttpTestServer.class.getResource("localhost.p12");
+                Resource keyStoreResource = resourceFactory.newMemoryResource(keyStoreResourceUrl);
+                sslContextFactory.setKeyStoreResource(keyStoreResource);
+                sslContextFactory.setKeyStorePassword("localhost");
+            }
+
+            // No need to override toString(), instances of this class are not available externally
+        }
+
+        private static final class UsingKeyStore extends HttpsConfig {
+
+            private final KeyStore keyStore;
+            private final String password;
+
+            private UsingKeyStore(KeyStore keyStore, String password) {
+                this.keyStore = keyStore;
+                this.password = password;
+            }
+
+            @Override
+            void configure(SslContextFactory.Server sslContextFactory, ResourceFactory resourceFactory) {
+                sslContextFactory.setKeyStore(keyStore);
+                sslContextFactory.setTrustStore(keyStore);
+                sslContextFactory.setKeyManagerPassword(password);
+            }
+
+            @Override
+            public String toString() {
+                return HttpsConfig.class.getName() + "#usingKeyStore(" + keyStore + ", ***)";
+            }
+        }
+
+        private static final class UsingSslContext extends HttpsConfig {
+
+            private final SSLContext sslContext;
+
+            private UsingSslContext(SSLContext sslContext) {
+                this.sslContext = sslContext;
+            }
+
+            @Override
+            void configure(SslContextFactory.Server sslContextFactory, ResourceFactory resourceFactory) {
+                sslContextFactory.setSslContext(sslContext);
+            }
+
+            @Override
+            public String toString() {
+                return HttpsConfig.class.getName() + "#usingSslContext(" + sslContext + ")";
+            }
         }
     }
 

@@ -17,10 +17,13 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static com.github.robtimus.junit.support.OptionalAssertions.assertIsPresent;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -28,15 +31,27 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.security.KeyStore;
+import java.util.function.Consumer;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManagerFactory;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.client5.http.ssl.DefaultClientTlsStrategy;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import com.github.robtimus.test.httpserver.HttpTestServer.HttpsConfig;
 
 @SuppressWarnings("nls")
 class HttpTestServerTest extends HttpTestServerTestBase {
@@ -132,6 +147,96 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
                 ClassicHttpRequest request = new HttpGet(baseUri);
                 sendRequest(request, response -> assertEquals(200, response.getCode()));
+            }
+        }
+
+        @Nested
+        class HttpsTest {
+
+            @Test
+            void testDefaultKeyStore() throws Exception {
+
+                try (HttpTestServer customServer = HttpTestServer.custom().withHttps().start()) {
+                    testHttps(customServer);
+                }
+            }
+
+            @Test
+            void testUsingKeyStore() throws Exception {
+                KeyStore keyStore = loadKeyStore();
+
+                HttpsConfig httpsConfig = HttpsConfig.usingKeyStore(keyStore, "localhost");
+                assertEquals("%s#usingKeyStore(%s, ***)".formatted(HttpsConfig.class.getName(), keyStore), httpsConfig.toString());
+
+                try (HttpTestServer customServer = HttpTestServer.custom().withHttps(httpsConfig).start()) {
+                    testHttps(customServer);
+                }
+            }
+
+            @Test
+            void testUsingSslContext() throws Exception {
+                KeyStore keyStore = loadKeyStore();
+                SSLContext sslContext = createSslContext(keyStore);
+
+                HttpsConfig httpsConfig = HttpsConfig.usingSslContext(sslContext);
+                assertEquals("%s#usingSslContext(%s)".formatted(HttpsConfig.class.getName(), sslContext), httpsConfig.toString());
+
+                try (HttpTestServer customServer = HttpTestServer.custom().withHttps(httpsConfig).start()) {
+                    testHttps(customServer, context -> assertSame(sslContext, context));
+                }
+            }
+
+            private KeyStore loadKeyStore() {
+                return assertDoesNotThrow(() -> {
+                    KeyStore keyStore = KeyStore.getInstance("PKCS12");
+                    try (InputStream inputStream = getClass().getResourceAsStream("localhost.p12")) {
+                        keyStore.load(inputStream, "localhost".toCharArray());
+                    }
+                    return keyStore;
+                });
+            }
+
+            private SSLContext createSslContext(KeyStore keyStore) {
+                return assertDoesNotThrow(() -> {
+                    KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+                    keyManagerFactory.init(keyStore, "localhost".toCharArray());
+
+                    TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+                    trustManagerFactory.init(keyStore);
+
+                    SSLContext sslContext = SSLContext.getInstance("TLS");
+                    sslContext.init(keyManagerFactory.getKeyManagers(), trustManagerFactory.getTrustManagers(), null);
+                    return sslContext;
+                });
+            }
+
+            private void testHttps(HttpTestServer customServer) throws IOException {
+                testHttps(customServer, null);
+            }
+
+            private void testHttps(HttpTestServer customServer, Consumer<SSLContext> sslContextAsserter) throws IOException {
+                URI baseUri = customServer.baseUri();
+                assertEquals("https", baseUri.getScheme());
+
+                SSLContext sslContext = assertIsPresent(customServer.sslContext());
+
+                if (sslContextAsserter != null) {
+                    sslContextAsserter.accept(sslContext);
+                }
+
+                customServer.addEndpoint(".*", (request, response) -> response.setStatusCode(200));
+
+                ClassicHttpRequest request = new HttpGet(baseUri);
+                try (PoolingHttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
+                        .setTlsSocketStrategy(new DefaultClientTlsStrategy(sslContext))
+                        .build();
+
+                        CloseableHttpClient httpClient = HttpClients.custom()
+                                .setConnectionManager(connectionManager)
+                                .build()) {
+
+                    sendRequest(httpClient, request, response -> assertEquals(200, response.getCode()));
+                }
             }
         }
     }
