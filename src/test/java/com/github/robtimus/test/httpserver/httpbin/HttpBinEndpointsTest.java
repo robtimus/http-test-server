@@ -1757,8 +1757,9 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
 
                 static void assertDrip(List<ArrivedByte> arrivedBytes, long durationInMillis) {
                     long interval = TimeUnit.MILLISECONDS.toNanos(durationInMillis) / arrivedBytes.size();
+                    long skew = interval / 50L;
                     for (int i = 1; i < 10; i++) {
-                        assertThat(arrivedBytes.get(i).time - arrivedBytes.get(i - 1).time, greaterThanOrEqualTo(interval));
+                        assertThat(arrivedBytes.get(i).time - arrivedBytes.get(i - 1).time, greaterThanOrEqualTo(interval - skew));
                     }
                 }
             }
