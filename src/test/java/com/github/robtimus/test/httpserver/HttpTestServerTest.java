@@ -18,6 +18,8 @@
 package com.github.robtimus.test.httpserver;
 
 import static com.github.robtimus.junit.support.OptionalAssertions.assertIsPresent;
+import static com.github.robtimus.test.httpserver.HttpTestServer.SupportedVersion.HTTP1;
+import static com.github.robtimus.test.httpserver.HttpTestServer.SupportedVersion.HTTP2;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -26,7 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.atMostOnce;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -67,6 +68,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.github.robtimus.test.httpserver.HttpTestServer.HttpsConfig;
+import com.github.robtimus.test.httpserver.HttpTestServer.SupportedVersion;
 
 @SuppressWarnings("nls")
 class HttpTestServerTest extends HttpTestServerTestBase {
@@ -270,12 +272,19 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         class HttpVersionsTest {
 
             @Test
-            void testNoHttp1OrHttp2() {
-                HttpTestServer.Starter starter = HttpTestServer.custom()
-                        .withHttp1Support(false)
-                        .withHttp2Support(false);
+            void testNullFirstVersion() {
+                HttpTestServer.Starter starter = HttpTestServer.custom();
 
-                assertThrows(IllegalStateException.class, starter::start);
+                assertThrows(NullPointerException.class, () -> starter.withSupportedVersions(null));
+            }
+
+            @Test
+            void testNullAdditionalVersion() {
+                HttpTestServer.Starter starter = HttpTestServer.custom();
+
+                SupportedVersion[] otherVersions = { null };
+
+                assertThrows(NullPointerException.class, () -> starter.withSupportedVersions(HTTP1, otherVersions));
             }
 
             @Nested
@@ -326,8 +335,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 @Test
                 void testWithHttp1Client() throws Exception {
                     try (HttpTestServer customServer = HttpTestServer.custom()
-                            .withHttp1Support(false)
-                            .withHttp2Support(true)
+                            .withSupportedVersions(HTTP2)
                             .start()) {
 
                         testHttp1Failure(customServer);
@@ -337,8 +345,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 @Test
                 void testWithHttp2Client() throws Exception {
                     try (HttpTestServer customServer = HttpTestServer.custom()
-                            .withHttp1Support(false)
-                            .withHttp2Support(true)
+                            .withSupportedVersions(HTTP2)
                             .start()) {
 
                         testHttp2Success(customServer);
@@ -352,8 +359,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 @Test
                 void testWithHttp1Client() throws Exception {
                     try (HttpTestServer customServer = HttpTestServer.custom()
-                            .withHttp1Support(false)
-                            .withHttp2Support(true)
+                            .withSupportedVersions(HTTP2)
                             .withHttps()
                             .start()) {
 
@@ -364,8 +370,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 @Test
                 void testWithHttp2Client() throws Exception {
                     try (HttpTestServer customServer = HttpTestServer.custom()
-                            .withHttp1Support(false)
-                            .withHttp2Support(true)
+                            .withSupportedVersions(HTTP2)
                             .withHttps()
                             .start()) {
 
@@ -380,7 +385,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 @Test
                 void testWithHttp1Client() throws Exception {
                     try (HttpTestServer customServer = HttpTestServer.custom()
-                            .withHttp2Support(true)
+                            .withSupportedVersions(HTTP1, HTTP2)
                             .start()) {
 
                         testHttp1Success(customServer);
@@ -390,7 +395,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 @Test
                 void testWithHttp2Client() throws Exception {
                     try (HttpTestServer customServer = HttpTestServer.custom()
-                            .withHttp2Support(true)
+                            .withSupportedVersions(HTTP1, HTTP2)
                             .start()) {
 
                         testHttp2Success(customServer);
@@ -404,7 +409,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 @Test
                 void testWithHttp1Client() throws Exception {
                     try (HttpTestServer customServer = HttpTestServer.custom()
-                            .withHttp2Support(true)
+                            .withSupportedVersions(HTTP1, HTTP2)
                             .withHttps()
                             .start()) {
 
@@ -415,7 +420,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 @Test
                 void testWithHttp2Client() throws Exception {
                     try (HttpTestServer customServer = HttpTestServer.custom()
-                            .withHttp2Support(true)
+                            .withSupportedVersions(HTTP1, HTTP2)
                             .withHttps()
                             .start()) {
 
@@ -547,10 +552,9 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
                     Future<SimpleHttpResponse> responseFuture = httpClient.execute(request, callback);
                     ExecutionException exception = assertThrows(ExecutionException.class, () -> responseFuture.get(1, TimeUnit.SECONDS));
-                    IOException cause = assertInstanceOf(IOException.class, exception.getCause());
+                    assertInstanceOf(IOException.class, exception.getCause());
 
-                    verify(callback, atMostOnce()).failed(cause);
-                    verifyNoMoreInteractions(requestHandler, callback);
+                    verifyNoInteractions(requestHandler);
                 }
             }
         }

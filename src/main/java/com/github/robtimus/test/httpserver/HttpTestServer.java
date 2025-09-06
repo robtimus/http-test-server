@@ -23,11 +23,13 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.security.KeyStore;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -81,10 +83,19 @@ public final class HttpTestServer implements AutoCloseable {
 
     @SuppressWarnings("resource")
     private static HttpTestServer start(Starter starter) throws Exception {
-        int port = starter != null ? starter.port : 0;
-        HttpsConfig httpsConfig = starter != null ? starter.httpsConfig : null;
-        boolean http1Support = starter == null || starter.http1Support;
-        boolean http2Support = starter != null && starter.http2Support;
+        int port;
+        HttpsConfig httpsConfig;
+        Set<SupportedVersion> supportedVersions;
+
+        if (starter == null) {
+            port = 0;
+            httpsConfig = null;
+            supportedVersions = EnumSet.of(SupportedVersion.HTTP1);
+        } else {
+            port = starter.port;
+            httpsConfig = starter.httpsConfig;
+            supportedVersions = starter.supportedVersions;
+        }
 
         QueuedThreadPool threadPool = new QueuedThreadPool();
         threadPool.setName("http-test-server");
@@ -96,7 +107,7 @@ public final class HttpTestServer implements AutoCloseable {
 
         if (httpsConfig == null) {
             sslContextFactory = null;
-            connectionFactories = getHttpConnectionFactories(http1Support, http2Support);
+            connectionFactories = getHttpConnectionFactories(supportedVersions);
         } else {
             sslContextFactory = new SslContextFactory.Server();
             ResourceFactory.LifeCycle resourceFactory = ResourceFactory.lifecycle();
@@ -104,7 +115,7 @@ public final class HttpTestServer implements AutoCloseable {
 
             httpsConfig.configure(sslContextFactory, resourceFactory);
 
-            connectionFactories = getHttpsConnectionFactories(http1Support, http2Support, sslContextFactory);
+            connectionFactories = getHttpsConnectionFactories(supportedVersions, sslContextFactory);
         }
         ServerConnector connector = new ServerConnector(server, connectionFactories);
 
@@ -135,21 +146,23 @@ public final class HttpTestServer implements AutoCloseable {
         return new HttpTestServer(server, requestHandler, uri, sslContext);
     }
 
-    private static ConnectionFactory[] getHttpConnectionFactories(boolean http1Support, boolean http2Support) {
+    private static ConnectionFactory[] getHttpConnectionFactories(Set<SupportedVersion> supportedVersions) {
         HttpConfiguration httpConfiguration = new HttpConfiguration();
 
+        // For HTTP, HTTP/1.1 should come before HTTP/2, see https://jetty.org/docs/jetty/12.1/programming-guide/server/http.html#connector-protocol
+
         List<ConnectionFactory> connectionFactories = new ArrayList<>(2);
-        if (http1Support) {
+        if (supportedVersions.contains(SupportedVersion.HTTP1)) {
             connectionFactories.add(new HttpConnectionFactory(httpConfiguration));
         }
-        if (http2Support) {
+        if (supportedVersions.contains(SupportedVersion.HTTP2)) {
             // Clear-text HTTP/2
             connectionFactories.add(new HTTP2CServerConnectionFactory(httpConfiguration));
         }
         return connectionFactories.toArray(ConnectionFactory[]::new);
     }
 
-    private static ConnectionFactory[] getHttpsConnectionFactories(boolean http1Support, boolean http2Support,
+    private static ConnectionFactory[] getHttpsConnectionFactories(Set<SupportedVersion> supportedVersions,
                                                                    SslContextFactory.Server sslContextFactory) {
 
         HttpConfiguration httpsConfiguration = new HttpConfiguration();
@@ -160,12 +173,16 @@ public final class HttpTestServer implements AutoCloseable {
         ALPNServerConnectionFactory alpn = new ALPNServerConnectionFactory();
         connectionFactories.add(alpn);
 
-        if (http2Support) {
+        // Prefer HTTP/2 over HTTP/1.1, like on https://jetty.org/docs/jetty/12.1/programming-guide/server/http.html#connector-protocol
+        // Default to the lowest version if ALPN is not supported by the client
+
+        if (supportedVersions.contains(SupportedVersion.HTTP2)) {
             HTTP2ServerConnectionFactory http2 = new HTTP2ServerConnectionFactory(httpsConfiguration);
             connectionFactories.add(http2);
             alpn.setDefaultProtocol(http2.getProtocol());
         }
-        if (http1Support) {
+
+        if (supportedVersions.contains(SupportedVersion.HTTP1)) {
             HttpConnectionFactory http1 = new HttpConnectionFactory(httpsConfiguration);
             connectionFactories.add(http1);
             alpn.setDefaultProtocol(http1.getProtocol());
@@ -302,14 +319,12 @@ public final class HttpTestServer implements AutoCloseable {
 
         private int port;
         private HttpsConfig httpsConfig;
-        private boolean http1Support;
-        private boolean http2Support;
+        private Set<SupportedVersion> supportedVersions;
 
         private Starter() {
             this.port = 0;
             this.httpsConfig = null;
-            this.http1Support = true;
-            this.http2Support = false;
+            this.supportedVersions = EnumSet.of(SupportedVersion.HTTP1);
         }
 
         /**
@@ -345,24 +360,15 @@ public final class HttpTestServer implements AutoCloseable {
         }
 
         /**
-         * Enables or disables support for HTTP/1. The default is enabled.
+         * Sets the supported HTTP versions. The default is only HTTP/1.1.
          *
-         * @param http1Support {@code true} to enable support, or {@code false} to disable it.
+         * @param firstVersion The first version.
+         * @param additionalVersions Zero or more additional versions.
          * @return This object.
+         * @throws NullPointerException If any of the given versions is {@code null}.
          */
-        public Starter withHttp1Support(boolean http1Support) {
-            this.http1Support = http1Support;
-            return this;
-        }
-
-        /**
-         * Enables or disables support for HTTP/2. The default is disabled.
-         *
-         * @param http2Support {@code true} to enable support, or {@code false} to disable it.
-         * @return This object.
-         */
-        public Starter withHttp2Support(boolean http2Support) {
-            this.http2Support = http2Support;
+        public Starter withSupportedVersions(SupportedVersion firstVersion, SupportedVersion... additionalVersions) {
+            this.supportedVersions = EnumSet.of(firstVersion, additionalVersions);
             return this;
         }
 
@@ -370,14 +376,9 @@ public final class HttpTestServer implements AutoCloseable {
          * Starts a new HTTP test server with the settings from this starter.
          *
          * @return The started HTTP test server.
-         * @throws IllegalStateException If both {@linkplain #withHttp1Support(boolean) HTTP/1} and {@linkplain #withHttp2Support(boolean) HTTP/2}
-         *         are disabled.
          * @throws Exception If the HTTP test server could not be started.
          */
         public HttpTestServer start() throws Exception {
-            if (!http1Support && !http2Support) {
-                throw new IllegalStateException("Both HTTP/1 and HTTP/2 are disabled");
-            }
             return HttpTestServer.start(this);
         }
     }
@@ -474,6 +475,19 @@ public final class HttpTestServer implements AutoCloseable {
                 return HttpsConfig.class.getName() + "#usingSslContext(" + sslContext + ")";
             }
         }
+    }
+
+    /**
+     * The possible supported HTTP versions.
+     *
+     * @author Rob Spoor
+     */
+    public enum SupportedVersion {
+        /** Represents HTTP/1.1. */
+        HTTP1,
+
+        /** Represents HTTP/2. */
+        HTTP2,
     }
 
     private static final class DelegatingHandler extends Handler.Abstract {
