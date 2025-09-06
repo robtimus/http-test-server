@@ -26,9 +26,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atMostOnce;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import java.io.IOException;
 import java.io.InputStream;
@@ -36,17 +38,30 @@ import java.net.ServerSocket;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.security.KeyStore;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
+import org.apache.hc.client5.http.async.methods.SimpleHttpRequest;
+import org.apache.hc.client5.http.async.methods.SimpleHttpResponse;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.impl.async.CloseableHttpAsyncClient;
+import org.apache.hc.client5.http.impl.async.HttpAsyncClients;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManager;
+import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManagerBuilder;
 import org.apache.hc.client5.http.ssl.DefaultClientTlsStrategy;
+import org.apache.hc.client5.http.ssl.TlsSocketStrategy;
+import org.apache.hc.core5.concurrent.FutureCallback;
 import org.apache.hc.core5.http.ClassicHttpRequest;
+import org.apache.hc.core5.http.io.HttpClientResponseHandler;
+import org.apache.hc.core5.http.nio.ssl.TlsStrategy;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -139,7 +154,10 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 port = socket.getLocalPort();
             }
 
-            try (HttpTestServer customServer = HttpTestServer.custom().withPort(port).start()) {
+            try (HttpTestServer customServer = HttpTestServer.custom()
+                    .withPort(port)
+                    .start()) {
+
                 URI baseUri = customServer.baseUri();
                 assertEquals(port, baseUri.getPort());
 
@@ -155,8 +173,10 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
             @Test
             void testDefaultKeyStore() throws Exception {
+                try (HttpTestServer customServer = HttpTestServer.custom()
+                        .withHttps()
+                        .start()) {
 
-                try (HttpTestServer customServer = HttpTestServer.custom().withHttps().start()) {
                     testHttps(customServer);
                 }
             }
@@ -168,7 +188,10 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 HttpsConfig httpsConfig = HttpsConfig.usingKeyStore(keyStore, "localhost");
                 assertEquals("%s#usingKeyStore(%s, ***)".formatted(HttpsConfig.class.getName(), keyStore), httpsConfig.toString());
 
-                try (HttpTestServer customServer = HttpTestServer.custom().withHttps(httpsConfig).start()) {
+                try (HttpTestServer customServer = HttpTestServer.custom()
+                        .withHttps(httpsConfig)
+                        .start()) {
+
                     testHttps(customServer);
                 }
             }
@@ -181,7 +204,10 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 HttpsConfig httpsConfig = HttpsConfig.usingSslContext(sslContext);
                 assertEquals("%s#usingSslContext(%s)".formatted(HttpsConfig.class.getName(), sslContext), httpsConfig.toString());
 
-                try (HttpTestServer customServer = HttpTestServer.custom().withHttps(httpsConfig).start()) {
+                try (HttpTestServer customServer = HttpTestServer.custom()
+                        .withHttps(httpsConfig)
+                        .start()) {
+
                     testHttps(customServer, context -> assertSame(sslContext, context));
                 }
             }
@@ -236,6 +262,295 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                                 .build()) {
 
                     sendRequest(httpClient, request, response -> assertEquals(200, response.getCode()));
+                }
+            }
+        }
+
+        @Nested
+        class HttpVersionsTest {
+
+            @Test
+            void testNoHttp1OrHttp2() {
+                HttpTestServer.Starter starter = HttpTestServer.custom()
+                        .withHttp1Support(false)
+                        .withHttp2Support(false);
+
+                assertThrows(IllegalStateException.class, starter::start);
+            }
+
+            @Nested
+            class Http1WithoutHttpsTest {
+
+                @Test
+                void testWithHttp1Client() throws Exception {
+                    try (HttpTestServer customServer = HttpTestServer.start()) {
+                        testHttp1Success(customServer);
+                    }
+                }
+
+                @Test
+                void testWithHttp2Client() throws Exception {
+                    try (HttpTestServer customServer = HttpTestServer.start()) {
+                        testHttp2Failure(customServer);
+                    }
+                }
+            }
+
+            @Nested
+            class Http1WithHttpsTest {
+
+                @Test
+                void testWithHttp1Client() throws Exception {
+                    try (HttpTestServer customServer = HttpTestServer.custom()
+                            .withHttps()
+                            .start()) {
+
+                        testHttp1Success(customServer);
+                    }
+                }
+
+                @Test
+                void testWithHttp2Client() throws Exception {
+                    try (HttpTestServer customServer = HttpTestServer.custom()
+                            .withHttps()
+                            .start()) {
+
+                        testHttp2Failure(customServer);
+                    }
+                }
+            }
+
+            @Nested
+            class Http2WithoutHttpsTest {
+
+                @Test
+                void testWithHttp1Client() throws Exception {
+                    try (HttpTestServer customServer = HttpTestServer.custom()
+                            .withHttp1Support(false)
+                            .withHttp2Support(true)
+                            .start()) {
+
+                        testHttp1Failure(customServer);
+                    }
+                }
+
+                @Test
+                void testWithHttp2Client() throws Exception {
+                    try (HttpTestServer customServer = HttpTestServer.custom()
+                            .withHttp1Support(false)
+                            .withHttp2Support(true)
+                            .start()) {
+
+                        testHttp2Success(customServer);
+                    }
+                }
+            }
+
+            @Nested
+            class Http2WithHttpsTest {
+
+                @Test
+                void testWithHttp1Client() throws Exception {
+                    try (HttpTestServer customServer = HttpTestServer.custom()
+                            .withHttp1Support(false)
+                            .withHttp2Support(true)
+                            .withHttps()
+                            .start()) {
+
+                        testHttp1Failure(customServer);
+                    }
+                }
+
+                @Test
+                void testWithHttp2Client() throws Exception {
+                    try (HttpTestServer customServer = HttpTestServer.custom()
+                            .withHttp1Support(false)
+                            .withHttp2Support(true)
+                            .withHttps()
+                            .start()) {
+
+                        testHttp2Success(customServer);
+                    }
+                }
+            }
+
+            @Nested
+            class Http1AndHttp2WithoutHttpsTest {
+
+                @Test
+                void testWithHttp1Client() throws Exception {
+                    try (HttpTestServer customServer = HttpTestServer.custom()
+                            .withHttp2Support(true)
+                            .start()) {
+
+                        testHttp1Success(customServer);
+                    }
+                }
+
+                @Test
+                void testWithHttp2Client() throws Exception {
+                    try (HttpTestServer customServer = HttpTestServer.custom()
+                            .withHttp2Support(true)
+                            .start()) {
+
+                        testHttp2Success(customServer);
+                    }
+                }
+            }
+
+            @Nested
+            class Http1AndHttp2WithHttpsTest {
+
+                @Test
+                void testWithHttp1Client() throws Exception {
+                    try (HttpTestServer customServer = HttpTestServer.custom()
+                            .withHttp2Support(true)
+                            .withHttps()
+                            .start()) {
+
+                        testHttp1Success(customServer);
+                    }
+                }
+
+                @Test
+                void testWithHttp2Client() throws Exception {
+                    try (HttpTestServer customServer = HttpTestServer.custom()
+                            .withHttp2Support(true)
+                            .withHttps()
+                            .start()) {
+
+                        testHttp2Success(customServer);
+                    }
+                }
+            }
+
+            private void testHttp1Success(HttpTestServer customServer) throws IOException {
+                URI baseUri = customServer.baseUri();
+
+                TlsSocketStrategy tlsSocketStrategy = customServer.sslContext()
+                        .map(DefaultClientTlsStrategy::new)
+                        .orElse(null);
+
+                FailureCaptor failureCaptor = FailureCaptor.create();
+
+                customServer.addEndpoint(".*", failureCaptor.captureFailure((request, response) -> {
+                    HttpVersion httpVersion = request.httpVersion();
+                    assertEquals(1, httpVersion.major());
+                    assertEquals(1, httpVersion.minor());
+
+                    response.setStatusCode(200);
+                }));
+
+                ClassicHttpRequest request = new HttpGet(baseUri);
+                try (PoolingHttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
+                        .setTlsSocketStrategy(tlsSocketStrategy)
+                        .build();
+
+                        CloseableHttpClient httpClient = HttpClients.custom()
+                                .setConnectionManager(connectionManager)
+                                .build()) {
+
+                    sendRequest(httpClient, request, response -> {
+                        failureCaptor.throwFailure();
+
+                        assertEquals(200, response.getCode());
+                    });
+                }
+            }
+
+            private void testHttp1Failure(HttpTestServer customServer) throws IOException {
+                URI baseUri = customServer.baseUri();
+
+                TlsSocketStrategy tlsSocketStrategy = customServer.sslContext()
+                        .map(DefaultClientTlsStrategy::new)
+                        .orElse(null);
+
+                RequestHandler requestHandler = mock();
+                HttpClientResponseHandler<Void> responseHandler = mock();
+
+                customServer.addEndpoint(".*", requestHandler);
+
+                ClassicHttpRequest request = new HttpGet(baseUri);
+                try (PoolingHttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
+                        .setTlsSocketStrategy(tlsSocketStrategy)
+                        .build();
+
+                        CloseableHttpClient httpClient = HttpClients.custom()
+                                .setConnectionManager(connectionManager)
+                                .build()) {
+
+                    assertThrows(IOException.class, () -> httpClient.execute(request, responseHandler));
+
+                    verifyNoInteractions(requestHandler, responseHandler);
+                }
+            }
+
+            private void testHttp2Success(HttpTestServer customServer) throws IOException {
+                URI baseUri = customServer.baseUri();
+
+                TlsStrategy tlsStrategy = customServer.sslContext()
+                        .map(DefaultClientTlsStrategy::new)
+                        .orElse(null);
+
+                FailureCaptor failureCaptor = FailureCaptor.create();
+
+                customServer.addEndpoint(".*", failureCaptor.captureFailure((request, response) -> {
+                    HttpVersion httpVersion = request.httpVersion();
+                    assertEquals(2, httpVersion.major());
+                    assertEquals(0, httpVersion.minor());
+
+                    response.setStatusCode(200);
+                }));
+
+                SimpleHttpRequest request = new SimpleHttpRequest("GET", baseUri);
+                try (PoolingAsyncClientConnectionManager connectionManager = PoolingAsyncClientConnectionManagerBuilder.create()
+                        .setTlsStrategy(tlsStrategy)
+                        .build();
+
+                        CloseableHttpAsyncClient httpClient = HttpAsyncClients.customHttp2()
+                                .setTlsStrategy(tlsStrategy)
+                                .build()) {
+
+                    httpClient.start();
+
+                    Future<SimpleHttpResponse> responseFuture = httpClient.execute(request, null);
+                    SimpleHttpResponse response = assertDoesNotThrow(() -> responseFuture.get(1, TimeUnit.SECONDS));
+
+                    failureCaptor.throwFailure();
+
+                    assertEquals(200, response.getCode());
+                }
+            }
+
+            private void testHttp2Failure(HttpTestServer customServer) throws IOException {
+                URI baseUri = customServer.baseUri();
+
+                TlsStrategy tlsStrategy = customServer.sslContext()
+                        .map(DefaultClientTlsStrategy::new)
+                        .orElse(null);
+
+                RequestHandler requestHandler = mock();
+                FutureCallback<SimpleHttpResponse> callback = mock();
+
+                customServer.addEndpoint(".*", requestHandler);
+
+                SimpleHttpRequest request = new SimpleHttpRequest("GET", baseUri);
+                try (PoolingAsyncClientConnectionManager connectionManager = PoolingAsyncClientConnectionManagerBuilder.create()
+                        .setTlsStrategy(tlsStrategy)
+                        .build();
+
+                        CloseableHttpAsyncClient httpClient = HttpAsyncClients.customHttp2()
+                                .setTlsStrategy(tlsStrategy)
+                                .build()) {
+
+                    httpClient.start();
+
+                    Future<SimpleHttpResponse> responseFuture = httpClient.execute(request, callback);
+                    ExecutionException exception = assertThrows(ExecutionException.class, () -> responseFuture.get(1, TimeUnit.SECONDS));
+                    IOException cause = assertInstanceOf(IOException.class, exception.getCause());
+
+                    verify(callback, atMostOnce()).failed(cause);
+                    verifyNoMoreInteractions(requestHandler, callback);
                 }
             }
         }

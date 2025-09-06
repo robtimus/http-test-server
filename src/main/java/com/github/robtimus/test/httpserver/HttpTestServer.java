@@ -32,6 +32,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import javax.net.ssl.SSLContext;
+import org.eclipse.jetty.alpn.server.ALPNServerConnectionFactory;
+import org.eclipse.jetty.http2.server.HTTP2CServerConnectionFactory;
+import org.eclipse.jetty.http2.server.HTTP2ServerConnectionFactory;
+import org.eclipse.jetty.server.ConnectionFactory;
 import org.eclipse.jetty.server.Handler;
 import org.eclipse.jetty.server.HttpConfiguration;
 import org.eclipse.jetty.server.HttpConnectionFactory;
@@ -79,33 +83,31 @@ public final class HttpTestServer implements AutoCloseable {
     private static HttpTestServer start(Starter starter) throws Exception {
         int port = starter != null ? starter.port : 0;
         HttpsConfig httpsConfig = starter != null ? starter.httpsConfig : null;
+        boolean http1Support = starter == null || starter.http1Support;
+        boolean http2Support = starter != null && starter.http2Support;
 
         QueuedThreadPool threadPool = new QueuedThreadPool();
         threadPool.setName("http-test-server");
 
         Server server = new Server(threadPool);
 
-        ServerConnector connector;
         SslContextFactory.Server sslContextFactory;
+        ConnectionFactory[] connectionFactories;
 
         if (httpsConfig == null) {
-            connector = new ServerConnector(server);
             sslContextFactory = null;
+            connectionFactories = getHttpConnectionFactories(http1Support, http2Support);
         } else {
-            HttpConfiguration httpsConfiguration = new HttpConfiguration();
-            httpsConfiguration.addCustomizer(new SecureRequestCustomizer());
-
-            HttpConnectionFactory http1 = new HttpConnectionFactory(httpsConfiguration);
-
             sslContextFactory = new SslContextFactory.Server();
             ResourceFactory.LifeCycle resourceFactory = ResourceFactory.lifecycle();
+            server.addBean(resourceFactory);
 
             httpsConfig.configure(sslContextFactory, resourceFactory);
 
-            SslConnectionFactory tls = new SslConnectionFactory(sslContextFactory, http1.getProtocol());
-
-            connector = new ServerConnector(server, tls, http1);
+            connectionFactories = getHttpsConnectionFactories(http1Support, http2Support, sslContextFactory);
         }
+        ServerConnector connector = new ServerConnector(server, connectionFactories);
+
         if (port != 0) {
             connector.setPort(port);
         }
@@ -131,6 +133,48 @@ public final class HttpTestServer implements AutoCloseable {
         URI uri = createUri(scheme, "localhost", server.getURI().getPort());
 
         return new HttpTestServer(server, requestHandler, uri, sslContext);
+    }
+
+    private static ConnectionFactory[] getHttpConnectionFactories(boolean http1Support, boolean http2Support) {
+        HttpConfiguration httpConfiguration = new HttpConfiguration();
+
+        List<ConnectionFactory> connectionFactories = new ArrayList<>(2);
+        if (http1Support) {
+            connectionFactories.add(new HttpConnectionFactory(httpConfiguration));
+        }
+        if (http2Support) {
+            // Clear-text HTTP/2
+            connectionFactories.add(new HTTP2CServerConnectionFactory(httpConfiguration));
+        }
+        return connectionFactories.toArray(ConnectionFactory[]::new);
+    }
+
+    private static ConnectionFactory[] getHttpsConnectionFactories(boolean http1Support, boolean http2Support,
+                                                                   SslContextFactory.Server sslContextFactory) {
+
+        HttpConfiguration httpsConfiguration = new HttpConfiguration();
+        httpsConfiguration.addCustomizer(new SecureRequestCustomizer());
+
+        List<ConnectionFactory> connectionFactories = new ArrayList<>(4);
+
+        ALPNServerConnectionFactory alpn = new ALPNServerConnectionFactory();
+        connectionFactories.add(alpn);
+
+        if (http2Support) {
+            HTTP2ServerConnectionFactory http2 = new HTTP2ServerConnectionFactory(httpsConfiguration);
+            connectionFactories.add(http2);
+            alpn.setDefaultProtocol(http2.getProtocol());
+        }
+        if (http1Support) {
+            HttpConnectionFactory http1 = new HttpConnectionFactory(httpsConfiguration);
+            connectionFactories.add(http1);
+            alpn.setDefaultProtocol(http1.getProtocol());
+        }
+
+        SslConnectionFactory tls = new SslConnectionFactory(sslContextFactory, alpn.getProtocol());
+        connectionFactories.add(0, tls);
+
+        return connectionFactories.toArray(ConnectionFactory[]::new);
     }
 
     /**
@@ -258,9 +302,14 @@ public final class HttpTestServer implements AutoCloseable {
 
         private int port;
         private HttpsConfig httpsConfig;
+        private boolean http1Support;
+        private boolean http2Support;
 
         private Starter() {
             this.port = 0;
+            this.httpsConfig = null;
+            this.http1Support = true;
+            this.http2Support = false;
         }
 
         /**
@@ -296,12 +345,39 @@ public final class HttpTestServer implements AutoCloseable {
         }
 
         /**
+         * Enables or disables support for HTTP/1. The default is enabled.
+         *
+         * @param http1Support {@code true} to enable support, or {@code false} to disable it.
+         * @return This object.
+         */
+        public Starter withHttp1Support(boolean http1Support) {
+            this.http1Support = http1Support;
+            return this;
+        }
+
+        /**
+         * Enables or disables support for HTTP/2. The default is disabled.
+         *
+         * @param http2Support {@code true} to enable support, or {@code false} to disable it.
+         * @return This object.
+         */
+        public Starter withHttp2Support(boolean http2Support) {
+            this.http2Support = http2Support;
+            return this;
+        }
+
+        /**
          * Starts a new HTTP test server with the settings from this starter.
          *
          * @return The started HTTP test server.
+         * @throws IllegalStateException If both {@linkplain #withHttp1Support(boolean) HTTP/1} and {@linkplain #withHttp2Support(boolean) HTTP/2}
+         *         are disabled.
          * @throws Exception If the HTTP test server could not be started.
          */
         public HttpTestServer start() throws Exception {
+            if (!http1Support && !http2Support) {
+                throw new IllegalStateException("Both HTTP/1 and HTTP/2 are disabled");
+            }
             return HttpTestServer.start(this);
         }
     }

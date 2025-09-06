@@ -59,6 +59,7 @@ public final class Request {
     private final org.eclipse.jetty.server.Request jettyRequest;
     private final PathMatchResult pathMatchResult;
 
+    private final HttpVersion httpVersion;
     private final URI uri;
     private final Parameters queryParameters;
     private final Headers headers;
@@ -69,12 +70,27 @@ public final class Request {
         this.jettyRequest = jettyRequest;
         this.pathMatchResult = pathMatchResult;
 
+        this.httpVersion = getHttpVersion(jettyRequest);
         this.uri = jettyRequest.getHttpURI().toURI();
         // Don't use Request.extractQueryParameters, as that a) combines parameters, and b) turns no values into empty values
         this.queryParameters = Parameters.parse(jettyRequest.getHttpURI().getQuery());
         this.headers = new Headers(jettyRequest.getHeaders());
         this.cookies = new Cookies(org.eclipse.jetty.server.Request.getCookies(jettyRequest));
         this.body = Optional.ofNullable(toBody(jettyRequest));
+    }
+
+    private static HttpVersion getHttpVersion(org.eclipse.jetty.server.Request jettyRequest) {
+        int version = jettyRequest.getConnectionMetaData().getHttpVersion().getVersion();
+        return new HttpVersion(version / 10, version % 10);
+    }
+
+    /**
+     * Returns the HTTP version.
+     *
+     * @return The HTTP version.
+     */
+    public HttpVersion httpVersion() {
+        return httpVersion;
     }
 
     /**
