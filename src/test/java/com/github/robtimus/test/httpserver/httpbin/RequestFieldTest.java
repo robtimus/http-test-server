@@ -110,6 +110,7 @@ class RequestFieldTest extends HttpBinTestBase {
                         .addBinaryBody("file1", file1, ContentType.APPLICATION_PDF, "file1.pdf")
                         .addBinaryBody("file2", file2, ContentType.APPLICATION_OCTET_STREAM, "file2.pdf")
                         .addBinaryBody("file1", file1a, ContentType.APPLICATION_OCTET_STREAM, "file1a.pdf")
+                        .addBinaryBody("textFile", "Hello World".getBytes(), ContentType.TEXT_PLAIN, "file.txt")
                         .build()) {
 
                     request.setEntity(entity);
@@ -135,7 +136,8 @@ class RequestFieldTest extends HttpBinTestBase {
                                 .put("file1", new JSONArray()
                                         .put("data:application/pdf;base64," + Base64.getEncoder().encodeToString(file1))
                                         .put("data:application/octet-stream;base64," + Base64.getEncoder().encodeToString(file1a)))
-                                .put("file2", "data:application/octet-stream;base64," + Base64.getEncoder().encodeToString(file2)));
+                                .put("file2", "data:application/octet-stream;base64," + Base64.getEncoder().encodeToString(file2))
+                                .put("textFile", "Hello World"));
                         assertJson(responseJson, null);
                     });
                 }
@@ -210,6 +212,13 @@ class RequestFieldTest extends HttpBinTestBase {
 
                 entityContent.write(doubleDash);
                 entityContent.write(boundaryBytes);
+                entityContent.write(eol);
+                entityContent.write("Content-Disposition: form-data; name=\"textFile\"; filename=\"file.txt\"\r\n\r\n".getBytes(UTF_8));
+                entityContent.write("Hello World".getBytes());
+                entityContent.write(eol);
+
+                entityContent.write(doubleDash);
+                entityContent.write(boundaryBytes);
                 entityContent.write(doubleDash);
                 entityContent.write(eol);
 
@@ -239,7 +248,8 @@ class RequestFieldTest extends HttpBinTestBase {
                                 .put("file1", new JSONArray()
                                         .put("data:application/pdf;base64," + Base64.getEncoder().encodeToString(file1))
                                         .put("data:application/octet-stream;base64," + Base64.getEncoder().encodeToString(file1a)))
-                                .put("file2", "data:application/octet-stream;base64," + Base64.getEncoder().encodeToString(file2)));
+                                .put("file2", "data:application/octet-stream;base64," + Base64.getEncoder().encodeToString(file2))
+                                .put("textFile", "Hello World"));
                         assertJson(responseJson, null);
                     });
                 }
