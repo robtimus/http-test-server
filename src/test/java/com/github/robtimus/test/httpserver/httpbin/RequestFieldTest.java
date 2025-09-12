@@ -164,32 +164,32 @@ class RequestFieldTest extends HttpBinTestBase {
                 entityContent.write(doubleDash);
                 entityContent.write(boundaryBytes);
                 entityContent.write(eol);
-                entityContent.write("Content-Disposition: name=\"param1\"\r\n\r\nvalue1\r\n".getBytes(UTF_8));
+                entityContent.write("Content-Disposition: form-data; name=\"param1\"\r\n\r\nvalue1\r\n".getBytes(UTF_8));
 
                 entityContent.write(doubleDash);
                 entityContent.write(boundaryBytes);
                 entityContent.write(eol);
-                entityContent.write("Content-Disposition: name=\"param2\"\r\n\r\nvalue2\r\n".getBytes(UTF_8));
+                entityContent.write("Content-Disposition: form-data; name=\"param2\"\r\n\r\nvalue2\r\n".getBytes(UTF_8));
 
                 entityContent.write(doubleDash);
                 entityContent.write(boundaryBytes);
                 entityContent.write(eol);
-                entityContent.write("Content-Disposition: name=\"param3\"\r\n\r\n\r\n".getBytes(UTF_8));
+                entityContent.write("Content-Disposition: form-data; name=\"param3\"\r\n\r\n\r\n".getBytes(UTF_8));
 
                 entityContent.write(doubleDash);
                 entityContent.write(boundaryBytes);
                 entityContent.write(eol);
-                entityContent.write("Content-Disposition: name=\"param2\"\r\n\r\nvalue2a\r\n".getBytes(UTF_8));
+                entityContent.write("Content-Disposition: form-data; name=\"param2\"\r\n\r\nvalue2a\r\n".getBytes(UTF_8));
 
                 entityContent.write(doubleDash);
                 entityContent.write(boundaryBytes);
                 entityContent.write(eol);
-                entityContent.write("Content-Disposition: name=\"PARAM1\"\r\n\r\nVALUE1\r\n".getBytes(UTF_8));
+                entityContent.write("Content-Disposition: form-data; name=\"PARAM1\"\r\n\r\nVALUE1\r\n".getBytes(UTF_8));
 
                 entityContent.write(doubleDash);
                 entityContent.write(boundaryBytes);
                 entityContent.write(eol);
-                entityContent.write("Content-Disposition: name=\"file1\"; filename=\"file1.pdf\"\r\n".getBytes(UTF_8));
+                entityContent.write("Content-Disposition: form-data; name=\"file1\"; filename=\"file1.pdf\"\r\n".getBytes(UTF_8));
                 entityContent.write("Content-Type: application/pdf\r\n\r\n".getBytes(UTF_8));
                 entityContent.write(file1);
                 entityContent.write(eol);
@@ -197,14 +197,14 @@ class RequestFieldTest extends HttpBinTestBase {
                 entityContent.write(doubleDash);
                 entityContent.write(boundaryBytes);
                 entityContent.write(eol);
-                entityContent.write("Content-Disposition: name=\"file2\"; filename=\"file2.pdf\"\r\n\r\n".getBytes(UTF_8));
+                entityContent.write("Content-Disposition: form-data; name=\"file2\"; filename=\"file2.pdf\"\r\n\r\n".getBytes(UTF_8));
                 entityContent.write(file2);
                 entityContent.write(eol);
 
                 entityContent.write(doubleDash);
                 entityContent.write(boundaryBytes);
                 entityContent.write(eol);
-                entityContent.write("Content-Disposition: name=\"file1\"; filename=\"file1a.pdf\"\r\n\r\n".getBytes(UTF_8));
+                entityContent.write("Content-Disposition: form-data; name=\"file1\"; filename=\"file1a.pdf\"\r\n\r\n".getBytes(UTF_8));
                 entityContent.write(file1a);
                 entityContent.write(eol);
 
