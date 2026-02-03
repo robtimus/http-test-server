@@ -66,6 +66,7 @@
 
     <version.httpclient>5.5</version.httpclient>
     <version.jetty>12.1.0</version.jetty>
+    <version.junit>6.0.2</version.junit>
     <version.junit-support>3.1</version.junit-support>
     <version.json>20250517</version.json>
     <version.pioneer>2.3.0</version.pioneer>
