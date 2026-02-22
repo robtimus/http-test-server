@@ -18,13 +18,11 @@
 package com.github.robtimus.test.httpserver;
 
 import static com.github.robtimus.junit.support.OptionalAssertions.assertIsPresent;
-import static com.github.robtimus.test.httpserver.HttpTestServer.SupportedVersion.HTTP1;
-import static com.github.robtimus.test.httpserver.HttpTestServer.SupportedVersion.HTTP2;
+import static com.github.robtimus.test.httpserver.HttpServer.SupportedVersion.HTTP1;
+import static com.github.robtimus.test.httpserver.HttpServer.SupportedVersion.HTTP2;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -37,7 +35,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.ServerSocket;
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.security.KeyStore;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -67,8 +64,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import com.github.robtimus.test.httpserver.HttpTestServer.HttpsConfig;
-import com.github.robtimus.test.httpserver.HttpTestServer.SupportedVersion;
+import com.github.robtimus.junit.support.test.CovariantReturnTests;
+import com.github.robtimus.test.httpserver.HttpServer.HttpsConfig;
+import com.github.robtimus.test.httpserver.HttpServer.SupportedVersion;
 
 @SuppressWarnings("nls")
 class HttpTestServerTest extends HttpTestServerTestBase {
@@ -147,7 +145,12 @@ class HttpTestServerTest extends HttpTestServerTestBase {
     }
 
     @Nested
-    class StarterTest {
+    class StarterTest implements CovariantReturnTests<HttpTestServer.Starter> {
+
+        @Override
+        public Class<HttpTestServer.Starter> objectType() {
+            return HttpTestServer.Starter.class;
+        }
 
         @Test
         void testCustomPort() throws Exception {
@@ -664,62 +667,6 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
                 assertNoEntity(response);
             });
-        }
-    }
-
-    @Nested
-    class CreateUriTest {
-
-        @Test
-        void testValid() {
-            // Valid URLs are created for baseUri(), use that
-
-            URI baseUri = baseUri();
-
-            assertEquals("http", baseUri.getScheme());
-            assertEquals("localhost", baseUri.getHost());
-            assertNotEquals(0, baseUri.getPort());
-            assertNotEquals(-1, baseUri.getPort());
-
-            assertNull(baseUri.getUserInfo());
-            assertEquals("", baseUri.getPath());
-            assertNull(baseUri.getQuery());
-            assertNull(baseUri.getFragment());
-        }
-
-        @Test
-        void testFromIPv4() {
-            URI uri = HttpTestServer.createUri("http", "192.168.1.1", -1);
-
-            assertEquals("http", uri.getScheme());
-            assertEquals("192.168.1.1", uri.getHost());
-            assertEquals(-1, uri.getPort());
-
-            assertNull(uri.getUserInfo());
-            assertEquals("", uri.getPath());
-            assertNull(uri.getQuery());
-            assertNull(uri.getFragment());
-        }
-
-        @Test
-        void testFromIPv6() {
-            URI uri = HttpTestServer.createUri("http", "::1", -1);
-
-            assertEquals("http", uri.getScheme());
-            assertEquals("[::1]", uri.getHost());
-            assertEquals(-1, uri.getPort());
-
-            assertNull(uri.getUserInfo());
-            assertEquals("", uri.getPath());
-            assertNull(uri.getQuery());
-            assertNull(uri.getFragment());
-        }
-
-        @Test
-        void testInvalid() {
-            IllegalStateException exception = assertThrows(IllegalStateException.class, () -> HttpTestServer.createUri("http", ":", 1));
-
-            assertInstanceOf(URISyntaxException.class, exception.getCause());
         }
     }
 }

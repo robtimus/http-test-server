@@ -64,11 +64,11 @@
   <properties>
     <version.java>17</version.java>
 
-    <version.httpclient>5.5</version.httpclient>
-    <version.jetty>12.1.0</version.jetty>
-    <version.junit>6.0.2</version.junit>
+    <version.httpclient>5.6</version.httpclient>
+    <version.jetty>12.1.6</version.jetty>
+    <version.junit>6.0.3</version.junit>
     <version.junit-support>3.1</version.junit-support>
-    <version.json>20250517</version.json>
+    <version.json>20251224</version.json>
     <version.pioneer>2.3.0</version.pioneer>
   </properties>
 
@@ -94,6 +94,12 @@
     <dependency>
       <groupId>org.eclipse.jetty</groupId>
       <artifactId>jetty-alpn-java-server</artifactId>
+      <version>${version.jetty}</version>
+    </dependency>
+
+    <dependency>
+      <groupId>org.eclipse.jetty</groupId>
+      <artifactId>jetty-proxy</artifactId>
       <version>${version.jetty}</version>
     </dependency>
 

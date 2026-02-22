@@ -22,6 +22,7 @@ module com.github.robtimus.test.httpserver {
     requires org.eclipse.jetty.server;
     requires org.eclipse.jetty.http2.server;
     requires org.eclipse.jetty.alpn.server;
+    requires org.eclipse.jetty.proxy;
     requires org.json;
 
     exports com.github.robtimus.test.httpserver;
