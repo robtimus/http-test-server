@@ -53,6 +53,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.GZIPOutputStream;
+import org.eclipse.jetty.http.HttpHeader;
 import org.eclipse.jetty.http.HttpHeaderValue;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -166,7 +167,7 @@ public final class HttpBinEndpoints {
     public static Endpoint bearer() {
         return createEndpoint("/bearer", "GET", (request, response) -> {
             String token = request.headers()
-                    .firstValue("Authorization")
+                    .firstValue(HttpHeader.AUTHORIZATION.asString())
                     .filter(authorization -> authorization.startsWith("Bearer "))
                     .map(authorization -> authorization.substring(7))
                     .orElse(null);
@@ -212,7 +213,7 @@ public final class HttpBinEndpoints {
         String expectedAuthorization = "Basic " + Base64.getEncoder().encodeToString(expectedCredentials.getBytes(UTF_8));
 
         return request.headers()
-                .firstValue("Authorization")
+                .firstValue(HttpHeader.AUTHORIZATION.asString())
                 .filter(expectedAuthorization::equals)
                 .isPresent();
     }
@@ -295,7 +296,7 @@ public final class HttpBinEndpoints {
     public static Endpoint userAgent() {
         return createEndpoint("/user-agent", "GET", (request, response) -> {
             String userAgent = request.headers()
-                    .firstValue("User-Agent")
+                    .firstValue(HttpHeader.USER_AGENT.asString())
                     .orElse(null);
 
             respondJson(response, new JSONObject().put("user-agent", userAgent != null ? userAgent : JSONObject.NULL));
@@ -312,10 +313,10 @@ public final class HttpBinEndpoints {
     public static Endpoint cache() {
         return createEndpoint("/cache", "GET", (request, response) -> {
             boolean isConditional = request.headers()
-                    .firstValue("If-Modified-Since")
+                    .firstValue(HttpHeader.IF_MODIFIED_SINCE.asString())
                     .filter(Predicate.not(String::isEmpty))
                     .or(() -> request.headers()
-                            .firstValue("If-None-Match")
+                            .firstValue(HttpHeader.IF_NONE_MATCH.asString())
                             .filter(Predicate.not(String::isEmpty)))
                     .isPresent();
 
@@ -770,7 +771,7 @@ public final class HttpBinEndpoints {
     }
 
     private static RequestRange getRequestRange(Headers headers, int upperBound) {
-        String rangeHeader = headers.firstValue("Range").orElse(null);
+        String rangeHeader = headers.firstValue(HttpHeader.RANGE.asString()).orElse(null);
 
         OptionalInt optionalFirstBytePosition = OptionalInt.empty();
         OptionalInt optionalLastBytePosition = OptionalInt.empty();

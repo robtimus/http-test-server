@@ -30,6 +30,7 @@ import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import org.eclipse.jetty.http.HttpHeader;
 
 /**
  * A handler for requests.
@@ -267,7 +268,7 @@ public interface RequestHandler {
      */
     static SwitchBuilder<ContentType> switchAccept() {
         Function<Request, List<ContentType>> acceptExtractor = request -> request.headers()
-                .firstValue("Accept")
+                .firstValue(HttpHeader.ACCEPT.asString())
                 .stream()
                 .flatMap(Header::splitValue)
                 .map(ContentType::parseLenient)

@@ -18,15 +18,13 @@
 package com.github.robtimus.test.httpserver;
 
 import static com.github.robtimus.junit.support.OptionalAssertions.assertIsPresent;
-import static java.nio.charset.StandardCharsets.UTF_8;
+import static com.github.robtimus.test.httpserver.HttpAuthenticatorTest.getBasicAuthorization;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -35,11 +33,7 @@ import java.net.Proxy;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.security.KeyStore;
-import java.util.Base64;
-import java.util.TreeMap;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
@@ -57,11 +51,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junitpioneer.jupiter.params.IntRangeSource;
 import com.github.robtimus.junit.support.test.CovariantReturnTests;
 import com.github.robtimus.test.httpserver.HttpServer.HttpsConfig;
-import com.github.robtimus.test.httpserver.HttpTestProxy.Authenticator;
 
 @SuppressWarnings("nls")
 class HttpTestProxyTest extends HttpTestServerTestBase {
@@ -336,7 +327,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                 @BeforeAll
                 static void startServer() {
                     customProxy = assertDoesNotThrow(() -> customProxy = HttpTestProxy.custom()
-                            .withAuthenticator(Authenticator.Basic.withCredentials("test-user", "test-pass"))
+                            .withAuthenticator(HttpAuthenticator.Basic.withCredentials("test-user", "test-pass"))
                             .start());
                 }
 
@@ -399,7 +390,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                 @BeforeAll
                 static void startServer() {
                     customProxy = assertDoesNotThrow(() -> customProxy = HttpTestProxy.custom()
-                            .withAuthenticator(Authenticator.Basic.withCredentials("test-user", "test-pass").optional())
+                            .withAuthenticator(HttpAuthenticator.Basic.withCredentials("test-user", "test-pass").optional())
                             .start());
                 }
 
@@ -458,181 +449,5 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                 }
             }
         }
-    }
-
-    @Nested
-    class AuthenticatorTest {
-
-        @Test
-        void testBasic() {
-            Authenticator.Basic authenticator = Authenticator.basic(Object::equals);
-            assertTrue(authenticator.authenticate(getBasicAuthorization("test", "test")));
-            assertFalse(authenticator.authenticate(getBasicAuthorization("test", "TEST")));
-        }
-
-        @Test
-        void testBearer() {
-            Authenticator.Bearer authenticator = Authenticator.bearer("12345"::equals);
-            assertTrue(authenticator.authenticate("Bearer 12345"));
-            assertFalse(authenticator.authenticate("Bearer 1234"));
-        }
-
-        @Nested
-        class BasicTest {
-
-            @Test
-            void testNull() {
-                Authenticator.Basic authenticator = Authenticator.Basic.withCredentials("test-user", "test-pass");
-
-                assertFalse(authenticator.authenticate(null));
-            }
-
-            @Test
-            void testNonBasic() {
-                Authenticator.Basic authenticator = Authenticator.Basic.withCredentials("test-user", "test-pass");
-
-                assertFalse(authenticator.authenticate("Bearer 12345"));
-            }
-
-            @Test
-            void testUpperCase() {
-                Authenticator.Basic authenticator = Authenticator.Basic.withCredentials("test-user", "test-pass");
-
-                String authorization = getBasicAuthorization("test-user", "test-pass").replaceFirst("Basic", "BASIC");
-
-                assertTrue(authenticator.authenticate(authorization));
-            }
-
-            @Test
-            void testNoPasswordGiven() {
-                Authenticator.Basic authenticator = Authenticator.Basic.withCredentials("test-user", "");
-
-                String authorization = "Basic " + Base64.getEncoder().encodeToString("test-user".getBytes(UTF_8));
-
-                assertFalse(authenticator.authenticate(authorization));
-            }
-
-            @Nested
-            class WithCredentials {
-
-                @Nested
-                class FromUsernameAndPassword {
-
-                    private static Authenticator.Basic authenticator = Authenticator.Basic.withCredentials("test-user", "test-pass");
-
-                    @Test
-                    void testValidCredentials() {
-                        testAuthenticate("test-user", "test-pass", true);
-                    }
-
-                    @Test
-                    void testInvalidUsername() {
-                        testAuthenticate("TEST-USER", "test-pass", false);
-                    }
-
-                    @Test
-                    void testInvalidPassword() {
-                        testAuthenticate("test-user", "TEST-PASS", false);
-                    }
-
-                    private void testAuthenticate(String username, String password, boolean expected) {
-
-                        String authorization = getBasicAuthorization(username, password);
-
-                        assertEquals(expected, authenticator.authenticate(authorization));
-                    }
-                }
-
-                @Nested
-                class FromMap {
-
-                    private static Authenticator.Basic authenticator = Authenticator.Basic.withCredentials(IntStream.range(0, 5)
-                            .boxed()
-                            .collect(Collectors.toMap(
-                                    i -> "test-user" + i,
-                                    i -> "test-pass" + i,
-                                    (t, u) -> t,
-                                    () -> new TreeMap<>(String.CASE_INSENSITIVE_ORDER))));
-
-                    @ParameterizedTest
-                    @IntRangeSource(from = 0, to = 5)
-                    void testValidCredentials(int i) {
-                        testAuthenticate("test-user" + i, "test-pass" + i, true);
-                        testAuthenticate("TEST-USER" + i, "test-pass" + i, true);
-                    }
-
-                    @Test
-                    void testInvalidUsername() {
-                        testAuthenticate("test-user" + 5, "test-pass" + 5, false);
-                    }
-
-                    @ParameterizedTest
-                    @IntRangeSource(from = 0, to = 5)
-                    void testInvalidPassword(int i) {
-                        testAuthenticate("test-user" + i, "TEST-PASS" + i, false);
-                    }
-
-                    private void testAuthenticate(String username, String password, boolean expected) {
-                        String authorization = getBasicAuthorization(username, password);
-
-                        assertEquals(expected, authenticator.authenticate(authorization));
-                    }
-                }
-            }
-        }
-
-        @Nested
-        class BearerTest {
-
-            @Test
-            void testNull() {
-                Authenticator.Bearer authenticator = Authenticator.Bearer.withToken("12345");
-
-                assertFalse(authenticator.authenticate(null));
-            }
-
-            @Test
-            void testNonBearer() {
-                Authenticator.Bearer authenticator = Authenticator.Bearer.withToken("12345");
-
-                assertFalse(authenticator.authenticate(getBasicAuthorization("test-user", "test-pass")));
-            }
-
-            @Test
-            void testLowerCase() {
-                Authenticator.Bearer authenticator = Authenticator.Bearer.withToken("12345");
-
-                String authorization = "BEARER 12345";
-
-                assertTrue(authenticator.authenticate(authorization));
-            }
-
-            @Nested
-            class WithToken {
-
-                private static Authenticator.Bearer authenticator = Authenticator.Bearer.withToken("12345");
-
-                @Test
-                void testValidToken() {
-                    testAuthenticate("12345", true);
-                }
-
-                @Test
-                void testInvalidToken() {
-                    testAuthenticate("123456", false);
-                }
-
-                private void testAuthenticate(String token, boolean expected) {
-                    String authorization = "Bearer " + token;
-
-                    assertEquals(expected, authenticator.authenticate(authorization));
-                }
-            }
-        }
-    }
-
-    private String getBasicAuthorization(String username, String password) {
-        String rawValue = username + ":" + password;
-        return "Basic " + Base64.getEncoder().encodeToString(rawValue.getBytes(UTF_8));
     }
 }

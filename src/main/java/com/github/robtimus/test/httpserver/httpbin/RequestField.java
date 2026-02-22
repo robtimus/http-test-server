@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.Set;
+import org.eclipse.jetty.http.HttpHeader;
 import org.json.JSONException;
 import org.json.JSONObject;
 import com.github.robtimus.test.httpserver.ContentType;
@@ -101,7 +102,7 @@ enum RequestField {
 
     private static void addOrigin(JSONObject responseJson, Request request) {
         Object origin = request.headers()
-                .firstValue("X-Forwarded-For")
+                .firstValue(HttpHeader.X_FORWARDED_FOR.asString())
                 .or(request::remoteAddress)
                 .map(Object.class::cast)
                 .orElse(JSONObject.NULL);
