@@ -20,8 +20,10 @@ package com.github.robtimus.test.httpserver;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -29,57 +31,67 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junitpioneer.jupiter.params.IntRangeSource;
+import com.github.robtimus.test.httpserver.HttpAuthenticator.AuthenticationResult;
+import com.github.robtimus.test.httpserver.HttpAuthenticator.BasicChallenge;
+import com.github.robtimus.test.httpserver.HttpAuthenticator.Challenge;
 
 @SuppressWarnings("nls")
-class HttpAuthenticatorTest {
+final class HttpAuthenticatorTest {
 
-    @Test
-    void testBasic() {
-        HttpAuthenticator.Basic authenticator = HttpAuthenticator.basic(Object::equals);
-        assertTrue(authenticator.authenticate(getBasicAuthorization("test", "test")));
-        assertFalse(authenticator.authenticate(getBasicAuthorization("test", "TEST")));
-    }
-
-    @Test
-    void testBearer() {
-        HttpAuthenticator.Bearer authenticator = HttpAuthenticator.bearer("12345"::equals);
-        assertTrue(authenticator.authenticate("Bearer 12345"));
-        assertFalse(authenticator.authenticate("Bearer 1234"));
+    private HttpAuthenticatorTest() {
     }
 
     @Nested
-    class BasicTest {
+    class Basic {
 
         @Test
         void testNull() {
-            HttpAuthenticator.Basic authenticator = HttpAuthenticator.Basic.withCredentials("test-user", "test-pass");
+            HttpAuthenticator authenticator = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
 
-            assertFalse(authenticator.authenticate(null));
+            AuthenticationResult authenticationResult = authenticator.authenticate(null);
+
+            assertAuthenticationFailure(authenticationResult);
         }
 
         @Test
         void testNonBasic() {
-            HttpAuthenticator.Basic authenticator = HttpAuthenticator.Basic.withCredentials("test-user", "test-pass");
+            HttpAuthenticator authenticator = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
 
-            assertFalse(authenticator.authenticate("Bearer 12345"));
+            AuthenticationResult authenticationResult = authenticator.authenticate("Bearer 12345");
+
+            assertAuthenticationFailure(authenticationResult);
         }
 
         @Test
         void testUpperCase() {
-            HttpAuthenticator.Basic authenticator = HttpAuthenticator.Basic.withCredentials("test-user", "test-pass");
+            HttpAuthenticator authenticator = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
 
             String authorization = getBasicAuthorization("test-user", "test-pass").replaceFirst("Basic", "BASIC");
 
-            assertTrue(authenticator.authenticate(authorization));
+            AuthenticationResult authenticationResult = authenticator.authenticate(authorization);
+
+            assertAuthenticationSuccess(authenticationResult);
         }
 
         @Test
         void testNoPasswordGiven() {
-            HttpAuthenticator.Basic authenticator = HttpAuthenticator.Basic.withCredentials("test-user", "");
+            HttpAuthenticator authenticator = HttpAuthenticator.basic("test-user", "", () -> new BasicChallenge("test"));
 
             String authorization = "Basic " + Base64.getEncoder().encodeToString("test-user".getBytes(UTF_8));
 
-            assertFalse(authenticator.authenticate(authorization));
+            AuthenticationResult authenticationResult = authenticator.authenticate(authorization);
+
+            assertAuthenticationFailure(authenticationResult);
+        }
+
+        private void assertAuthenticationSuccess(AuthenticationResult authenticationResult) {
+            assertTrue(authenticationResult.isSuccess());
+            assertEquals(Optional.empty(), authenticationResult.challenge());
+        }
+
+        private void assertAuthenticationFailure(AuthenticationResult authenticationResult) {
+            assertFalse(authenticationResult.isSuccess());
+            assertEquals("Basic realm=\"test\"", authenticationResult.challenge().map(Challenge::value).orElse(null));
         }
 
         @Nested
@@ -88,7 +100,7 @@ class HttpAuthenticatorTest {
             @Nested
             class FromUsernameAndPassword {
 
-                private static HttpAuthenticator.Basic authenticator = HttpAuthenticator.Basic.withCredentials("test-user", "test-pass");
+                private static HttpAuthenticator authenticator = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
 
                 @Test
                 void testValidCredentials() {
@@ -106,23 +118,29 @@ class HttpAuthenticatorTest {
                 }
 
                 private void testAuthenticate(String username, String password, boolean expected) {
-
                     String authorization = getBasicAuthorization(username, password);
 
-                    assertEquals(expected, authenticator.authenticate(authorization));
+                    AuthenticationResult authenticationResult = authenticator.authenticate(authorization);
+
+                    if (expected) {
+                        assertAuthenticationSuccess(authenticationResult);
+                    } else {
+                        assertAuthenticationFailure(authenticationResult);
+                    }
                 }
             }
 
             @Nested
             class FromMap {
 
-                private static HttpAuthenticator.Basic authenticator = HttpAuthenticator.Basic.withCredentials(IntStream.range(0, 5)
+                private static HttpAuthenticator authenticator = HttpAuthenticator.basic(IntStream.range(0, 5)
                         .boxed()
                         .collect(Collectors.toMap(
                                 i -> "test-user" + i,
                                 i -> "test-pass" + i,
                                 (t, u) -> t,
-                                () -> new TreeMap<>(String.CASE_INSENSITIVE_ORDER))));
+                                () -> new TreeMap<>(String.CASE_INSENSITIVE_ORDER))),
+                        () -> new BasicChallenge("test"));
 
                 @ParameterizedTest
                 @IntRangeSource(from = 0, to = 5)
@@ -145,57 +163,94 @@ class HttpAuthenticatorTest {
                 private void testAuthenticate(String username, String password, boolean expected) {
                     String authorization = getBasicAuthorization(username, password);
 
-                    assertEquals(expected, authenticator.authenticate(authorization));
+                    AuthenticationResult authenticationResult = authenticator.authenticate(authorization);
+
+                    if (expected) {
+                        assertAuthenticationSuccess(authenticationResult);
+                    } else {
+                        assertAuthenticationFailure(authenticationResult);
+                    }
                 }
             }
         }
     }
 
     @Nested
-    class BearerTest {
+    class BasicChallengeTest {
 
-        @Test
-        void testNull() {
-            HttpAuthenticator.Bearer authenticator = HttpAuthenticator.Bearer.withToken("12345");
+        @Nested
+        class WithoutCharset {
 
-            assertFalse(authenticator.authenticate(null));
-        }
+            @Test
+            void testNullRealm() {
+                assertThrows(NullPointerException.class, () -> new BasicChallenge(null));
+            }
 
-        @Test
-        void testNonBearer() {
-            HttpAuthenticator.Bearer authenticator = HttpAuthenticator.Bearer.withToken("12345");
+            @Test
+            void testNonNullRealm() {
+                BasicChallenge challenge = new BasicChallenge("test");
 
-            assertFalse(authenticator.authenticate(getBasicAuthorization("test-user", "test-pass")));
-        }
-
-        @Test
-        void testLowerCase() {
-            HttpAuthenticator.Bearer authenticator = HttpAuthenticator.Bearer.withToken("12345");
-
-            String authorization = "BEARER 12345";
-
-            assertTrue(authenticator.authenticate(authorization));
+                assertEquals("test", challenge.realm());
+                assertEquals(Optional.empty(), challenge.charset());
+                assertEquals("Basic realm=\"test\"", challenge.value());
+                assertEquals("Basic realm=\"test\"", challenge.toString());
+            }
         }
 
         @Nested
-        class WithToken {
-
-            private static HttpAuthenticator.Bearer authenticator = HttpAuthenticator.Bearer.withToken("12345");
+        class WithCharset {
 
             @Test
-            void testValidToken() {
-                testAuthenticate("12345", true);
+            void testNullRealm() {
+                assertThrows(NullPointerException.class, () -> new BasicChallenge(null, UTF_8));
             }
 
             @Test
-            void testInvalidToken() {
-                testAuthenticate("123456", false);
+            void testNullCharset() {
+                assertThrows(NullPointerException.class, () -> new BasicChallenge("test", null));
             }
 
-            private void testAuthenticate(String token, boolean expected) {
-                String authorization = "Bearer " + token;
+            @Test
+            void testNonNullArguments() {
+                BasicChallenge challenge = new BasicChallenge("test", UTF_8);
 
-                assertEquals(expected, authenticator.authenticate(authorization));
+                assertEquals("test", challenge.realm());
+                assertEquals(Optional.of(UTF_8), challenge.charset());
+                assertEquals("Basic realm=\"test\", charset=\"UTF-8\"", challenge.value());
+                assertEquals("Basic realm=\"test\", charset=\"UTF-8\"", challenge.toString());
+            }
+        }
+    }
+
+    @Nested
+    class AuthenticationResultTest {
+
+        @Test
+        void testSuccess() {
+            AuthenticationResult authenticationResult = AuthenticationResult.success();
+
+            assertTrue(authenticationResult.isSuccess());
+            assertEquals(Optional.empty(), authenticationResult.challenge());
+            assertEquals("AuthenticationResult[challenge=null]", authenticationResult.toString());
+        }
+
+        @Nested
+        class Failed {
+
+            @Test
+            void testNullChallenge() {
+                assertThrows(NullPointerException.class, () -> AuthenticationResult.failed(null));
+            }
+
+            @Test
+            void testNonNullChallenge() {
+                Challenge challenge = new BasicChallenge("test");
+
+                AuthenticationResult authenticationResult = AuthenticationResult.failed(challenge);
+
+                assertFalse(authenticationResult.isSuccess());
+                assertEquals(Optional.of(challenge), authenticationResult.challenge());
+                assertEquals("AuthenticationResult[challenge=Basic realm=\"test\"]", authenticationResult.toString());
             }
         }
     }

@@ -26,7 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
@@ -34,14 +33,17 @@ import java.net.ServerSocket;
 import java.net.URI;
 import java.security.KeyStore;
 import java.util.function.Consumer;
-import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManagerFactory;
+import org.apache.hc.client5.http.auth.AuthCache;
+import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.impl.auth.BasicAuthCache;
+import org.apache.hc.client5.http.impl.auth.BasicScheme;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.client5.http.ssl.DefaultClientTlsStrategy;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.HttpHost;
@@ -52,6 +54,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import com.github.robtimus.junit.support.test.CovariantReturnTests;
+import com.github.robtimus.test.httpserver.HttpAuthenticator.BasicChallenge;
 import com.github.robtimus.test.httpserver.HttpServer.HttpsConfig;
 
 @SuppressWarnings("nls")
@@ -71,7 +74,11 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
 
     @BeforeEach
     void setupEchoResponse() {
-        addEndpoint(".*", (request, response) -> {
+        addEndpoint(".*", echoHandler());
+    }
+
+    private RequestHandler echoHandler() {
+        return (request, response) -> {
             request.headers().forEach((name, value) -> {
                 if (name.startsWith("X-Forwarded-") || name.startsWith("Forwarded")) {
                     response.addHeader(name, value);
@@ -79,7 +86,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
             });
 
             response.setStatusCode(200);
-        });
+        };
     }
 
     @Test
@@ -111,19 +118,6 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                 assertHeader(response, HttpHeader.X_FORWARDED_HOST.asString(), baseUri().getAuthority());
                 assertNull(response.getHeader(HttpHeader.FORWARDED.asString()));
             });
-        }
-    }
-
-    @Test
-    void testProxyAuthorizationNotAllowed() throws IOException {
-        HttpHost proxyHost = HttpHost.create(proxy.proxyUri());
-        ClassicHttpRequest request = new HttpGet(baseUri());
-        request.addHeader(HttpHeader.PROXY_AUTHORIZATION.asString(), getBasicAuthorization("user", "pass"));
-        try (CloseableHttpClient httpClient = HttpClients.custom()
-                .setProxy(proxyHost)
-                .build()) {
-
-            sendRequest(httpClient, request, response -> assertEquals(407, response.getCode()));
         }
     }
 
@@ -164,6 +158,19 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
             }
         }
 
+        private HttpClientContext newProxyContext(HttpHost proxyHost, String username, String password) {
+            BasicScheme authScheme = new BasicScheme();
+            authScheme.initPreemptive(new UsernamePasswordCredentials(username, password.toCharArray()));
+
+            AuthCache authCache = new BasicAuthCache();
+            authCache.put(proxyHost, authScheme);
+
+            HttpClientContext context = new HttpClientContext();
+            context.setAuthCache(authCache);
+
+            return context;
+        }
+
         @Nested
         class HttpsTest {
 
@@ -190,7 +197,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                                     .withHttps(HttpsConfig.usingKeyStore(loadKeyStore(), "localhost"))
                                     .start()) {
 
-                        customServer.addEndpoint(".*", (request, response) -> response.setStatusCode(200));
+                        customServer.addEndpoint(".*", echoHandler());
 
                         testHttps(customProxy, customServer.baseUri());
                     }
@@ -226,30 +233,6 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
 
                     testHttps(customProxy, baseUri(), context -> assertSame(sslContext, context));
                 }
-            }
-
-            private KeyStore loadKeyStore() {
-                return assertDoesNotThrow(() -> {
-                    KeyStore keyStore = KeyStore.getInstance("PKCS12");
-                    try (InputStream inputStream = getClass().getResourceAsStream("localhost.p12")) {
-                        keyStore.load(inputStream, "localhost".toCharArray());
-                    }
-                    return keyStore;
-                });
-            }
-
-            private SSLContext createSslContext(KeyStore keyStore) {
-                return assertDoesNotThrow(() -> {
-                    KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-                    keyManagerFactory.init(keyStore, "localhost".toCharArray());
-
-                    TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-                    trustManagerFactory.init(keyStore);
-
-                    SSLContext sslContext = SSLContext.getInstance("TLS");
-                    sslContext.init(keyManagerFactory.getKeyManagers(), trustManagerFactory.getTrustManagers(), null);
-                    return sslContext;
-                });
             }
 
             private void testHttps(HttpTestProxy customProxy, URI targetUri) throws IOException {
@@ -327,7 +310,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                 @BeforeAll
                 static void startServer() {
                     customProxy = assertDoesNotThrow(() -> customProxy = HttpTestProxy.custom()
-                            .withAuthenticator(HttpAuthenticator.Basic.withCredentials("test-user", "test-pass"))
+                            .withAuthenticator(HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test")))
                             .start());
                 }
 
@@ -354,12 +337,13 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                     HttpHost proxyHost = HttpHost.create(customProxy.proxyUri());
 
                     ClassicHttpRequest request = new HttpGet(baseUri());
-                    request.addHeader(HttpHeader.PROXY_AUTHORIZATION.asString(), getBasicAuthorization("test-user", "test-pass"));
                     try (CloseableHttpClient httpClient = HttpClients.custom()
                             .setProxy(proxyHost)
                             .build()) {
 
-                        sendRequest(httpClient, request, response -> {
+                        HttpClientContext context = newProxyContext(proxyHost, "test-user", "test-pass");
+
+                        sendRequest(httpClient, request, context, response -> {
                             assertEquals(200, response.getCode());
                             assertHeader(response, HttpHeader.X_FORWARDED_FOR.asString(), notNullValue());
                             assertHeader(response, HttpHeader.X_FORWARDED_PROTO.asString(), "http");
@@ -372,12 +356,113 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                     HttpHost proxyHost = HttpHost.create(customProxy.proxyUri());
 
                     ClassicHttpRequest request = new HttpGet(baseUri());
-                    request.addHeader(HttpHeader.PROXY_AUTHORIZATION.asString(), getBasicAuthorization("test-user", "wrong-password"));
                     try (CloseableHttpClient httpClient = HttpClients.custom()
                             .setProxy(proxyHost)
                             .build()) {
 
-                        sendRequest(httpClient, request, response -> assertEquals(407, response.getCode()));
+                        HttpClientContext context = newProxyContext(proxyHost, "test-user", "wrong-password");
+
+                        sendRequest(httpClient, request, context, response -> assertEquals(407, response.getCode()));
+                    }
+                }
+
+                @Nested
+                class Https {
+
+                    private static HttpTestProxy httpsProxy;
+                    private static HttpTestServer httpsServer;
+
+                    @BeforeAll
+                    static void startServers() {
+                        httpsProxy = assertDoesNotThrow(() -> HttpTestProxy.custom()
+                                .withHttps()
+                                .withAuthenticator(HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test")))
+                                .start());
+
+                        httpsServer = assertDoesNotThrow(() -> HttpTestServer.custom()
+                                .withHttps(HttpsConfig.usingKeyStore(loadKeyStore(), "localhost"))
+                                .start());
+                    }
+
+                    @AfterAll
+                    static void closeServers() throws Exception {
+                        httpsProxy.close();
+
+                        httpsServer.close();
+                    }
+
+                    @BeforeEach
+                    void setupEchoResponse() {
+                        httpsServer.addEndpoint(".*", echoHandler());
+                    }
+
+                    @Test
+                    void testNoAuthorizationGiven() throws Exception {
+                        HttpHost proxyHost = HttpHost.create(httpsProxy.proxyUri());
+
+                        SSLContext sslContext = assertIsPresent(httpsProxy.sslContext());
+
+                        ClassicHttpRequest request = new HttpGet(httpsServer.baseUri());
+                        try (PoolingHttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
+                                .setTlsSocketStrategy(new DefaultClientTlsStrategy(sslContext))
+                                .build();
+
+                                CloseableHttpClient httpClient = HttpClients.custom()
+                                        .setConnectionManager(connectionManager)
+                                        .setProxy(proxyHost)
+                                        .build()) {
+
+                            sendRequest(httpClient, request, response -> assertEquals(407, response.getCode()));
+                        }
+                    }
+
+                    @Test
+                    void testValidAuthorizationGiven() throws Exception {
+                        HttpHost proxyHost = HttpHost.create(httpsProxy.proxyUri());
+
+                        SSLContext sslContext = assertIsPresent(httpsProxy.sslContext());
+
+                        ClassicHttpRequest request = new HttpGet(httpsServer.baseUri());
+                        try (PoolingHttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
+                                .setTlsSocketStrategy(new DefaultClientTlsStrategy(sslContext))
+                                .build();
+
+                                CloseableHttpClient httpClient = HttpClients.custom()
+                                        .setConnectionManager(connectionManager)
+                                        .setProxy(proxyHost)
+                                        .build()) {
+
+                            HttpClientContext context = newProxyContext(proxyHost, "test-user", "test-pass");
+
+                            sendRequest(httpClient, request, context, response -> {
+                                assertEquals(200, response.getCode());
+                                // For https target URLs, ConnectHandler will go through the ConnectHandler and not the ProxyHandler
+                                assertNull(response.getHeader(HttpHeader.X_FORWARDED_FOR.asString()));
+                                assertNull(response.getHeader(HttpHeader.X_FORWARDED_PROTO.asString()));
+                            });
+                        }
+                    }
+
+                    @Test
+                    void testInvalidAuthorizationGiven() throws Exception {
+                        HttpHost proxyHost = HttpHost.create(httpsProxy.proxyUri());
+
+                        SSLContext sslContext = assertIsPresent(httpsProxy.sslContext());
+
+                        ClassicHttpRequest request = new HttpGet(httpsServer.baseUri());
+                        try (PoolingHttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
+                                .setTlsSocketStrategy(new DefaultClientTlsStrategy(sslContext))
+                                .build();
+
+                                CloseableHttpClient httpClient = HttpClients.custom()
+                                        .setConnectionManager(connectionManager)
+                                        .setProxy(proxyHost)
+                                        .build()) {
+
+                            HttpClientContext context = newProxyContext(proxyHost, "test-user", "wrong-password");
+
+                            sendRequest(httpClient, request, context, response -> assertEquals(407, response.getCode()));
+                        }
                     }
                 }
             }
@@ -390,7 +475,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                 @BeforeAll
                 static void startServer() {
                     customProxy = assertDoesNotThrow(() -> customProxy = HttpTestProxy.custom()
-                            .withAuthenticator(HttpAuthenticator.Basic.withCredentials("test-user", "test-pass").optional())
+                            .withAuthenticator(HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test")).optional())
                             .start());
                 }
 
@@ -445,6 +530,111 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                             .build()) {
 
                         sendRequest(httpClient, request, response -> assertEquals(407, response.getCode()));
+                    }
+                }
+
+                @Nested
+                class Https {
+
+                    private static HttpTestProxy httpsProxy;
+                    private static HttpTestServer httpsServer;
+
+                    @BeforeAll
+                    static void startServers() {
+                        httpsProxy = assertDoesNotThrow(() -> HttpTestProxy.custom()
+                                .withHttps()
+                                .withAuthenticator(HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test")).optional())
+                                .start());
+
+                        httpsServer = assertDoesNotThrow(() -> HttpTestServer.custom()
+                                .withHttps(HttpsConfig.usingKeyStore(loadKeyStore(), "localhost"))
+                                .start());
+                    }
+
+                    @AfterAll
+                    static void closeServers() throws Exception {
+                        httpsProxy.close();
+
+                        httpsServer.close();
+                    }
+
+                    @BeforeEach
+                    void setupEchoResponse() {
+                        httpsServer.addEndpoint(".*", echoHandler());
+                    }
+
+                    @Test
+                    void testNoAuthorizationGiven() throws Exception {
+                        HttpHost proxyHost = HttpHost.create(httpsProxy.proxyUri());
+
+                        SSLContext sslContext = assertIsPresent(httpsProxy.sslContext());
+
+                        ClassicHttpRequest request = new HttpGet(httpsServer.baseUri());
+                        try (PoolingHttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
+                                .setTlsSocketStrategy(new DefaultClientTlsStrategy(sslContext))
+                                .build();
+
+                                CloseableHttpClient httpClient = HttpClients.custom()
+                                        .setConnectionManager(connectionManager)
+                                        .setProxy(proxyHost)
+                                        .build()) {
+
+                            sendRequest(httpClient, request, response -> {
+                                assertEquals(200, response.getCode());
+                                // For https target URLs, ConnectHandler will go through the ConnectHandler and not the ProxyHandler
+                                assertNull(response.getHeader(HttpHeader.X_FORWARDED_FOR.asString()));
+                                assertNull(response.getHeader(HttpHeader.X_FORWARDED_PROTO.asString()));
+                            });
+                        }
+                    }
+
+                    @Test
+                    void testValidAuthorizationGiven() throws Exception {
+                        HttpHost proxyHost = HttpHost.create(httpsProxy.proxyUri());
+
+                        SSLContext sslContext = assertIsPresent(httpsProxy.sslContext());
+
+                        ClassicHttpRequest request = new HttpGet(httpsServer.baseUri());
+                        try (PoolingHttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
+                                .setTlsSocketStrategy(new DefaultClientTlsStrategy(sslContext))
+                                .build();
+
+                                CloseableHttpClient httpClient = HttpClients.custom()
+                                        .setConnectionManager(connectionManager)
+                                        .setProxy(proxyHost)
+                                        .build()) {
+
+                            HttpClientContext context = newProxyContext(proxyHost, "test-user", "test-pass");
+
+                            sendRequest(httpClient, request, context, response -> {
+                                assertEquals(200, response.getCode());
+                                // For https target URLs, ConnectHandler will go through the ConnectHandler and not the ProxyHandler
+                                assertNull(response.getHeader(HttpHeader.X_FORWARDED_FOR.asString()));
+                                assertNull(response.getHeader(HttpHeader.X_FORWARDED_PROTO.asString()));
+                            });
+                        }
+                    }
+
+                    @Test
+                    void testInvalidAuthorizationGiven() throws Exception {
+                        HttpHost proxyHost = HttpHost.create(httpsProxy.proxyUri());
+
+                        SSLContext sslContext = assertIsPresent(httpsProxy.sslContext());
+
+                        ClassicHttpRequest request = new HttpGet(httpsServer.baseUri());
+                        try (PoolingHttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
+                                .setTlsSocketStrategy(new DefaultClientTlsStrategy(sslContext))
+                                .build();
+
+                                CloseableHttpClient httpClient = HttpClients.custom()
+                                        .setConnectionManager(connectionManager)
+                                        .setProxy(proxyHost)
+                                        .build()) {
+
+                            HttpClientContext context = newProxyContext(proxyHost, "test-user", "wrong-password");
+
+                            sendRequest(httpClient, request, context, response -> assertEquals(407, response.getCode()));
+                        }
                     }
                 }
             }

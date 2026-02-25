@@ -29,6 +29,7 @@ import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.handler.ConnectHandler;
 import org.eclipse.jetty.util.Callback;
+import com.github.robtimus.test.httpserver.HttpAuthenticator.AuthenticationResult;
 
 /**
  * An HTTP proxy that can be used in unit tests.
@@ -83,7 +84,7 @@ public final class HttpTestProxy extends HttpServer {
     public static final class Starter extends HttpServer.Starter<HttpTestProxy> {
 
         private boolean useForwardedHeader = false;
-        private HttpAuthenticator authenticator = HttpAuthenticator.notAllowed();
+        private HttpAuthenticator authenticator = authorization -> AuthenticationResult.success();
 
         private Starter() {
             super("http-test-proxy");
@@ -128,7 +129,7 @@ public final class HttpTestProxy extends HttpServer {
         }
 
         /**
-         * Sets the authenticator to use. The default is {@link HttpAuthenticator#notAllowed()}.
+         * Sets the authenticator to use. The default is to not validate any proxy authorization at all.
          *
          * @param authenticator The authenticator to use.
          * @return This object.
@@ -160,8 +161,14 @@ public final class HttpTestProxy extends HttpServer {
 
         @Override
         protected boolean handleAuthentication(Request request, Response response, String address) {
-            String authorization = request.getHeaders().get(HttpHeader.PROXY_AUTHORIZATION);
-            return authenticator.authenticate(authorization);
+            String proxyAuthorization = request.getHeaders().get(HttpHeader.PROXY_AUTHORIZATION);
+            AuthenticationResult authenticationResult = authenticator.authenticate(proxyAuthorization);
+            if (authenticationResult.isSuccess()) {
+                return true;
+            }
+            authenticationResult.challenge()
+                    .ifPresent(challenge -> response.getHeaders().add(HttpHeader.PROXY_AUTHENTICATE, challenge.value()));
+            return false;
         }
     }
 
@@ -178,12 +185,14 @@ public final class HttpTestProxy extends HttpServer {
         @Override
         public boolean handle(Request clientToProxyRequest, Response proxyToClientResponse, Callback proxyToClientCallback) {
             String proxyAuthorization = clientToProxyRequest.getHeaders().get(HttpHeader.PROXY_AUTHORIZATION);
-            if (!authenticator.authenticate(proxyAuthorization)) {
-                proxyToClientResponse.setStatus(HttpStatus.PROXY_AUTHENTICATION_REQUIRED_407);
-                proxyToClientCallback.succeeded();
-                return true;
+            AuthenticationResult authenticationResult = authenticator.authenticate(proxyAuthorization);
+            if (authenticationResult.isSuccess()) {
+                return super.handle(clientToProxyRequest, proxyToClientResponse, proxyToClientCallback);
             }
-            return super.handle(clientToProxyRequest, proxyToClientResponse, proxyToClientCallback);
+            authenticationResult.challenge()
+                    .ifPresent(challenge -> proxyToClientResponse.getHeaders().add(HttpHeader.PROXY_AUTHENTICATE, challenge.value()));
+            Response.writeError(clientToProxyRequest, proxyToClientResponse, proxyToClientCallback, HttpStatus.PROXY_AUTHENTICATION_REQUIRED_407);
+            return true;
         }
 
         @Override

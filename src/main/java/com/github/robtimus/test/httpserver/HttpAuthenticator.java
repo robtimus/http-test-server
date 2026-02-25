@@ -18,10 +18,14 @@
 package com.github.robtimus.test.httpserver;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import java.nio.charset.Charset;
 import java.util.Base64;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * An authenticator for {@code Authorization} and {@code Proxy-Authorization} header values.
@@ -36,31 +40,9 @@ public interface HttpAuthenticator {
      * Authenticates the value of an {@code Authorization} or {@code Proxy-Authorization} header.
      *
      * @param authorization The possibly {@code null} value of an {@code Authorization} or {@code Proxy-Authorization} header.
-     * @return {@code true} If the value is valid, or {@code false} otherwise.
+     * @return An object representing the authentication result.
      */
-    boolean authenticate(String authorization);
-
-    /**
-     * Factory method for turning {@link Basic}-shaped lambdas into {@code Basics}.
-     *
-     * @param authenticator The lambda to return as {@link Basic}.
-     * @return The given lambda as {@link Basic}.
-     * @throws NullPointerException If the given authenticator is {@code null}.
-     */
-    static Basic basic(Basic authenticator) {
-        return Objects.requireNonNull(authenticator);
-    }
-
-    /**
-     * Factory method for turning {@link Bearer}-shaped lambdas into {@code Bearers}.
-     *
-     * @param authenticator The lambda to return as {@link Bearer}.
-     * @return The given lambda as {@link Bearer}.
-     * @throws NullPointerException If the given authenticator is {@code null}.
-     */
-    static Bearer bearer(Bearer authenticator) {
-        return Objects.requireNonNull(authenticator);
-    }
+    AuthenticationResult authenticate(String authorization);
 
     /**
      * Returns an authenticator that delegates to this authenticator if an {@code Authorization} or {@code Proxy-Authorization} header is found.
@@ -85,134 +67,237 @@ public interface HttpAuthenticator {
     static HttpAuthenticator optional(HttpAuthenticator authenticator) {
         Objects.requireNonNull(authenticator);
 
-        return auth -> auth == null || authenticator.authenticate(auth);
+        return auth -> auth == null
+                ? AuthenticationResult.success()
+                : authenticator.authenticate(auth);
     }
 
     /**
-     * Returns an authenticator that does not allow any Authorization or Proxy-Authorization headers.
+     * Returns an authenticator that requires Basic authentication.
      *
-     * @return An authenticator that does not allow any Authorization or Proxy-Authorization headers.
+     * @param credentialPredicate A predicate that determines whether a Basic authorization's username and password combination is valid.
+     * @param challengeSupplier A supplier for the challenge in case authentication fails.
+     * @return An authenticator that requires Basic authentication that matches the given credential predicate.
+     * @throws NullPointerException If the given predicate or supplier is {@code null}.
      */
-    static HttpAuthenticator notAllowed() {
-        return Objects::isNull;
-    }
+    static HttpAuthenticator basic(BiPredicate<? super String, ? super String> credentialPredicate, Supplier<BasicChallenge> challengeSupplier) {
+        Objects.requireNonNull(credentialPredicate);
+        Objects.requireNonNull(challengeSupplier);
 
-    /**
-     * An authenticator of {@code Authorization} and {@code Proxy-Authorization} header values that requires basic authentication.
-     *
-     * @author Rob Spoor
-     */
-    @FunctionalInterface
-    interface Basic extends HttpAuthenticator {
-
-        @Override
-        default boolean authenticate(String authorization) {
+        return authorization -> {
             if (authorization == null || !authorization.regionMatches(true, 0, "Basic ", 0, 6)) {
-                return false;
+                return AuthenticationResult.failed(challengeSupplier.get());
             }
             String credentials = new String(Base64.getDecoder().decode(authorization.substring(6).strip()), UTF_8);
 
             int index = credentials.indexOf(':');
             if (index == -1) {
-                return false;
+                return AuthenticationResult.failed(challengeSupplier.get());
             }
             String username = credentials.substring(0, index);
             String password = credentials.substring(index + 1);
-            return authenticateUsernamePassword(username, password);
+
+            return credentialPredicate.test(username, password)
+                    ? AuthenticationResult.success()
+                    : AuthenticationResult.failed(challengeSupplier.get());
+        };
+    }
+
+    /**
+     * Returns an authenticator that requires Basic authentication.
+     *
+     * @param passwordLookup A function that returns the password when given a username, or {@code null} if the username is not known.
+     * @param challengeSupplier A supplier for the challenge in case authentication fails.
+     * @return An authenticator that requires Basic authentication using the given function.
+     * @throws NullPointerException If the given function or supplier is {@code null}.
+     */
+    static HttpAuthenticator basic(Function<? super String, String> passwordLookup, Supplier<BasicChallenge> challengeSupplier) {
+        Objects.requireNonNull(passwordLookup);
+
+        return basic((u, p) -> {
+            String password = passwordLookup.apply(u);
+            return password != null && password.equals(p);
+        }, challengeSupplier);
+    }
+
+    /**
+     * Returns an authenticator that requires Basic authentication.
+     *
+     * @param username The username to allow.
+     * @param password The password for the given username.
+     * @param challengeSupplier A supplier for the challenge in case authentication fails.
+     * @return An authenticator that requires Basic authentication using the given username and password combination.
+     * @throws NullPointerException If the given username, password or supplier is {@code null}.
+     */
+    static HttpAuthenticator basic(String username, String password, Supplier<BasicChallenge> challengeSupplier) {
+        Objects.requireNonNull(username);
+        Objects.requireNonNull(password);
+
+        return basic((u, p) -> username.equals(u) && password.equals(p), challengeSupplier);
+    }
+
+    /**
+     * Returns an authenticator that requires Basic authentication.
+     * The given map determines whether the username lookup is case sensitive or not.
+     *
+     * @param credentials A map with the username and password combinations to allow.
+     * @param challengeSupplier A supplier for the challenge in case authentication fails.
+     * @return An authenticator that requires Basic authentication using the username and password combinations from the given map.
+     * @throws NullPointerException If the given map or supplier is {@code null}.
+     */
+    static HttpAuthenticator basic(Map<String, String> credentials, Supplier<BasicChallenge> challengeSupplier) {
+        Objects.requireNonNull(credentials);
+
+        return basic(credentials::get, challengeSupplier);
+    }
+
+    /**
+     * Represents a challenge as sent in {@code WWW-Authenticate} and {@code Proxy-Authenticate} headers.
+     *
+     * @author Rob Spoor
+     */
+    abstract class Challenge {
+
+        private final String value;
+
+        /**
+         * Creates a new challenge.
+         *
+         * @param value The challenge's header value.
+         */
+        protected Challenge(String value) {
+            this.value = Objects.requireNonNull(value);
         }
 
         /**
-         * Authenticates the username and password as retrieved from an {@code Authorization} or {@code Proxy-Authorization} header value.
+         * Returns the challenge's header value.
          *
-         * @param username The username to authenticate.
-         * @param password The password to authenticate.
-         * @return {@code true} If the username and password combination is valid, or {@code false} otherwise.
+         * @return The challenge's header value.
          */
-        boolean authenticateUsernamePassword(String username, String password);
-
-        /**
-         * Returns a basic authenticator that only allows a single username and password combination.
-         *
-         * @param username The username to allow.
-         * @param password The password for the given username.
-         * @return A basic authenticator that only allows the given username and password combination.
-         * @throws NullPointerException If the given username or password is {@code null}.
-         */
-        static Basic withCredentials(String username, String password) {
-            Objects.requireNonNull(username);
-            Objects.requireNonNull(password);
-
-            return (u, p) -> username.equals(u) && password.equals(p);
+        public final String value() {
+            return value;
         }
 
-        /**
-         * Returns a basic authenticator that only allows username and password combinations for which a given map contains an entry.
-         * The map determines whether the username lookup is case sensitive or not.
-         *
-         * @param credentials A map with the username and password combinations to allow.
-         * @return A basic authenticator that only allows username and password combinations for which the given map contains an entry.
-         * @throws NullPointerException If the given map is {@code null}.
-         */
-        static Basic withCredentials(Map<String, String> credentials) {
-            Objects.requireNonNull(credentials);
-
-            return withPasswordLookup(credentials::get);
-        }
-
-        /**
-         * Returns a basic authenticator that only allows usernames for which a given function provides a matching password.
-         *
-         * @param passwordLookup A function that takes a given username and returns the expected password,
-         *                       or {@code null} if the username is invalid.
-         * @return A basic authenticator that only allows usernames for which the given function provides a matching password.
-         * @throws NullPointerException If the given function is {@code null}.
-         */
-        static Basic withPasswordLookup(Function<? super String, String> passwordLookup) {
-            Objects.requireNonNull(passwordLookup);
-
-            return (u, p) -> {
-                String password = passwordLookup.apply(u);
-                return password != null && password.equals(p);
-            };
+        @Override
+        public final String toString() {
+            return value;
         }
     }
 
     /**
-     * An authenticator of {@code Authorization} and {@code Proxy-Authorization} header values that requires bearer token authentication.
+     * Represents a challenge for Basic authentication.
      *
      * @author Rob Spoor
      */
-    @FunctionalInterface
-    interface Bearer extends HttpAuthenticator {
+    final class BasicChallenge extends Challenge {
 
-        @Override
-        default boolean authenticate(String authorization) {
-            if (authorization == null || !authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
-                return false;
-            }
-            String token = authorization.substring(7).strip();
-            return authenticateToken(token);
+        private final String realm;
+        private final Optional<Charset> charset;
+
+        /**
+         * Creates a new Basic challenge.
+         *
+         * @param realm The realm for the Basic authentication challenge.
+         * @throws NullPointerException If the given realm is {@code null}.
+         */
+        public BasicChallenge(String realm) {
+            super("Basic realm=\"%s\"".formatted(realm));
+            this.realm = Objects.requireNonNull(realm);
+            this.charset = Optional.empty();
         }
 
         /**
-         * Authenticates the bearer token as retrieved from an {@code Authorization} or {@code Proxy-Authorization} header value.
+         * Creates a new Basic challenge.
          *
-         * @param token The bearer token to authenticate.
-         * @return {@code true} If the bearer token is valid, or {@code false} otherwise.
+         * @param realm The realm for the Basic authentication challenge.
+         * @param charset The charset for the Basic authentication challenge.
+         * @throws NullPointerException If the given realm or charset is {@code null}.
          */
-        boolean authenticateToken(String token);
+        public BasicChallenge(String realm, Charset charset) {
+            super("Basic realm=\"%s\", charset=\"%s\"".formatted(realm, charset));
+            this.realm = Objects.requireNonNull(realm);
+            this.charset = Optional.of(charset);
+        }
 
         /**
-         * Returns a bearer token authenticator that only allows a single token.
+         * Returns the realm for the Basic authentication challenge.
          *
-         * @param token The token to allow.
-         * @return A bearer token authenticator that only allows the given token.
-         * @throws NullPointerException If the given token is {@code null}.
+         * @return The realm for the Basic authentication challenge.
          */
-        static Bearer withToken(String token) {
-            Objects.requireNonNull(token);
+        public String realm() {
+            return realm;
+        }
 
-            return token::equals;
+        /**
+         * Returns the charset for the Basic authentication challenge.
+         *
+         * @return An {@link Optional} describing the charset for the Basic authentication challenge,
+         *         or {@link Optional#empty()} if no charset is available.
+         */
+        public Optional<Charset> charset() {
+            return charset;
+        }
+    }
+
+    /**
+     * Represents the result of authenticating an {@code Authorization} or {@code Proxy-Authorization} header value.
+     *
+     * @author Rob Spoor
+     */
+    final class AuthenticationResult {
+
+        private static final AuthenticationResult SUCCESS = new AuthenticationResult(null);
+
+        private final Optional<Challenge> challenge;
+
+        private AuthenticationResult(Challenge challenge) {
+            this.challenge = Optional.ofNullable(challenge);
+        }
+
+        /**
+         * Returns whether authentication was successful.
+         *
+         * @return {@code true} if authentication was successful, or {@code false} otherwise.
+         */
+        public boolean isSuccess() {
+            return challenge.isEmpty();
+        }
+
+        /**
+         * Returns the challenge that should be used for a {@code WWW-Authenticate} or {@code Proxy-Authenticate} header.
+         *
+         * @return An {@link Optional} describing the challenge that should be used for a {@code WWW-Authenticate} or {@code Proxy-Authenticate}
+         *         header, or {@link Optional#empty()} if authentication was successful.
+         */
+        public Optional<Challenge> challenge() {
+            return challenge;
+        }
+
+        @Override
+        public String toString() {
+            return "AuthenticationResult[challenge=" + challenge.orElse(null) + "]";
+        }
+
+        /**
+         * Returns an authentication result that represents successful authentication.
+         *
+         * @return An authentication result that represents successful authentication.
+         */
+        public static AuthenticationResult success() {
+            return SUCCESS;
+        }
+
+        /**
+         * Returns an authentication result that represents failed authentication.
+         *
+         * @param challenge The challenge that should be used for a {@code WWW-Authenticate} or {@code Proxy-Authenticate} header.
+         * @return An authentication result that represents failed authentication.
+         * @throws NullPointerException If the given challenge is {@code null}.
+         */
+        public static AuthenticationResult failed(Challenge challenge) {
+            Objects.requireNonNull(challenge);
+
+            return new AuthenticationResult(challenge);
         }
     }
 }

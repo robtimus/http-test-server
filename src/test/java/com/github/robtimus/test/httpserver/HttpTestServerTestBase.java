@@ -34,6 +34,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.security.KeyStore;
 import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -51,9 +52,13 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManagerFactory;
 import org.apache.hc.client5.http.classic.HttpClient;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ContentType;
@@ -116,6 +121,32 @@ public abstract class HttpTestServerTestBase {
         return server.baseUri();
     }
 
+    // HTTPS support
+
+    protected static KeyStore loadKeyStore() {
+        return assertDoesNotThrow(() -> {
+            KeyStore keyStore = KeyStore.getInstance("PKCS12");
+            try (InputStream inputStream = HttpTestServerTestBase.class.getResourceAsStream("localhost.p12")) {
+                keyStore.load(inputStream, "localhost".toCharArray());
+            }
+            return keyStore;
+        });
+    }
+
+    protected static SSLContext createSslContext(KeyStore keyStore) {
+        return assertDoesNotThrow(() -> {
+            KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+            keyManagerFactory.init(keyStore, "localhost".toCharArray());
+
+            TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+            trustManagerFactory.init(keyStore);
+
+            SSLContext sslContext = SSLContext.getInstance("TLS");
+            sslContext.init(keyManagerFactory.getKeyManagers(), trustManagerFactory.getTrustManagers(), null);
+            return sslContext;
+        });
+    }
+
     // Sending requests
 
     protected static void sendRequest(ClassicHttpRequest request, ResponseAsserter responseAsserter) throws IOException {
@@ -131,6 +162,15 @@ public abstract class HttpTestServerTestBase {
 
     protected static void sendRequest(HttpClient httpClient, ClassicHttpRequest request, ResponseAsserter responseAsserter) throws IOException {
         httpClient.execute(request, response -> {
+            responseAsserter.assertResponse(response);
+            return null;
+        });
+    }
+
+    protected static void sendRequest(HttpClient httpClient, ClassicHttpRequest request, HttpClientContext context,
+                                      ResponseAsserter responseAsserter) throws IOException {
+
+        httpClient.execute(request, context, response -> {
             responseAsserter.assertResponse(response);
             return null;
         });

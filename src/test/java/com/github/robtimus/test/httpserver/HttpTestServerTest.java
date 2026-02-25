@@ -32,7 +32,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.security.KeyStore;
@@ -40,9 +39,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManagerFactory;
 import org.apache.hc.client5.http.async.methods.SimpleHttpRequest;
 import org.apache.hc.client5.http.async.methods.SimpleHttpResponse;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
@@ -215,30 +212,6 @@ class HttpTestServerTest extends HttpTestServerTestBase {
 
                     testHttps(customServer, context -> assertSame(sslContext, context));
                 }
-            }
-
-            private KeyStore loadKeyStore() {
-                return assertDoesNotThrow(() -> {
-                    KeyStore keyStore = KeyStore.getInstance("PKCS12");
-                    try (InputStream inputStream = getClass().getResourceAsStream("localhost.p12")) {
-                        keyStore.load(inputStream, "localhost".toCharArray());
-                    }
-                    return keyStore;
-                });
-            }
-
-            private SSLContext createSslContext(KeyStore keyStore) {
-                return assertDoesNotThrow(() -> {
-                    KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-                    keyManagerFactory.init(keyStore, "localhost".toCharArray());
-
-                    TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-                    trustManagerFactory.init(keyStore);
-
-                    SSLContext sslContext = SSLContext.getInstance("TLS");
-                    sslContext.init(keyManagerFactory.getKeyManagers(), trustManagerFactory.getTrustManagers(), null);
-                    return sslContext;
-                });
             }
 
             private void testHttps(HttpTestServer customServer) throws IOException {
