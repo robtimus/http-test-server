@@ -17,6 +17,7 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -26,6 +27,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import java.io.IOException;
+import java.util.Base64;
 import java.util.Set;
 import org.apache.hc.client5.http.classic.methods.HttpDelete;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
@@ -43,9 +45,68 @@ import org.junit.jupiter.params.provider.ArgumentsSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.github.robtimus.test.httpserver.RequestHandler.SwitchBuilder;
 import com.github.robtimus.test.httpserver.StatusCodeTest.SupportedErrorStatusCodeProvider;
+import com.github.robtimus.test.httpserver.auth.BasicChallenge;
+import com.github.robtimus.test.httpserver.auth.HttpAuthenticator;
 
 @SuppressWarnings("nls")
 class RequestHandlerTest extends HttpTestServerTestBase {
+
+    @Nested
+    class RequireAuthorizationTest {
+
+        @Test
+        void testAuthorizationMissing() throws IOException {
+            RequestHandler handler = mock(RequestHandler.class);
+
+            HttpAuthenticator authenticator = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
+            addEndpoint(".*", RequestHandler.requireAuthorization(authenticator, handler));
+
+            ClassicHttpRequest request = new HttpGet(baseUri());
+            sendRequest(request, response -> {
+                assertEquals(401, response.getCode());
+                assertHeader(response, "WWW-Authenticate", "Basic realm=\"test\"");
+                assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Unauthorized");
+            });
+
+            verifyNoInteractions(handler);
+        }
+
+        @Test
+        void testValidAuthorization() throws IOException {
+            RequestHandler handler = mock(RequestHandler.class);
+
+            HttpAuthenticator authenticator = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
+            addEndpoint(".*", RequestHandler.requireAuthorization(authenticator, handler));
+
+            ClassicHttpRequest request = new HttpGet(baseUri());
+            request.addHeader("Authorization", "Basic " + Base64.getEncoder().encodeToString("test-user:test-pass".getBytes(UTF_8)));
+            sendRequest(request, response -> {
+                assertEquals(200, response.getCode());
+                assertNoHeader(response, "WWW-Authenticate");
+            });
+
+            verify(handler).handle(any(), any());
+            verifyNoMoreInteractions(handler);
+        }
+
+        @Test
+        void testInvalidAuthorization() throws IOException {
+            RequestHandler handler = mock(RequestHandler.class);
+
+            HttpAuthenticator authenticator = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
+            addEndpoint(".*", RequestHandler.requireAuthorization(authenticator, handler));
+
+            ClassicHttpRequest request = new HttpGet(baseUri());
+            request.addHeader("Authorization", "Basic " + Base64.getEncoder().encodeToString("test-user:test-pass2".getBytes(UTF_8)));
+            sendRequest(request, response -> {
+                assertEquals(401, response.getCode());
+                assertHeader(response, "WWW-Authenticate", "Basic realm=\"test\"");
+                assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Unauthorized");
+            });
+
+            verifyNoInteractions(handler);
+        }
+    }
 
     @Nested
     class RequireMethodTest {

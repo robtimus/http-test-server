@@ -31,6 +31,8 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.eclipse.jetty.http.HttpHeader;
+import com.github.robtimus.test.httpserver.auth.AuthenticationResult;
+import com.github.robtimus.test.httpserver.auth.HttpAuthenticator;
 
 /**
  * A handler for requests.
@@ -49,6 +51,51 @@ public interface RequestHandler {
      * @throws IOException If an I/O error occurs.
      */
     void handle(Request request, Response response) throws IOException;
+
+    /**
+     * Returns a {@code RequestHandler} that checks that requests have an allowed {@code Authorization} header value. If not the handler will set a
+     * 401 status code and a plain text {@code "Unauthorized"} body.
+     *
+     * @param authenticator The authenticator for {@code Authorization} header values.
+     * @param handler The handler to delegate to if the request has an allowed method.
+     * @return A {@code RequestHandler} that checks that requests have an allowed {@code Authorization} header value.
+     * @throws NullPointerException If the given authenticator or request handler is {@code null}.
+     */
+    static RequestHandler requireAuthorization(HttpAuthenticator authenticator, RequestHandler handler) {
+        return requireAuthorization(authenticator, handler, unauthorizedBody());
+    }
+
+    /**
+     * Returns a {@code RequestHandler} that checks that requests have an allowed {@code Authorization} header value. If not the handler will set a
+     * 401 status code.
+     *
+     * @param authenticator The authenticator for {@code Authorization} header values.
+     * @param handler The handler to delegate to if the request has an allowed method.
+     * @param bodySupplier A supplier for the response body.
+     * @return A {@code RequestHandler} that checks that requests have an allowed {@code Authorization} header value.
+     * @throws NullPointerException If the given authenticator, request handler or body supplier is {@code null}.
+     */
+    static RequestHandler requireAuthorization(HttpAuthenticator authenticator, RequestHandler handler, Supplier<Response.Body> bodySupplier) {
+        Objects.requireNonNull(authenticator);
+        Objects.requireNonNull(handler);
+        Objects.requireNonNull(bodySupplier);
+
+        return (request, response) -> {
+            String authorization = request.headers().firstValue(HttpHeader.AUTHORIZATION.asString()).orElse(null);
+            AuthenticationResult authenticationResult = authenticator.authenticate(authorization);
+            if (authenticationResult instanceof AuthenticationResult.Failure failure) {
+                response.setStatusCode(StatusCode.UNAUTHORIZED);
+                response.addHeader(HttpHeader.WWW_AUTHENTICATE.asString(), failure.challenge().value());
+                response.setBody(bodySupplier.get());
+            } else {
+                handler.handle(request, response);
+            }
+        };
+    }
+
+    private static Supplier<Response.Body> unauthorizedBody() {
+        return () -> Response.Body.fromString(StatusCode.internalReasonPhrase(StatusCode.UNAUTHORIZED), ContentType.TEXT_PLAIN).build();
+    }
 
     /**
      * Returns a {@code RequestHandler} that checks that requests have an allowed method. If not the handler will set a 405 status code and a plain
