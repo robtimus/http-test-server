@@ -18,7 +18,7 @@
 package com.github.robtimus.test.httpserver;
 
 import static com.github.robtimus.junit.support.OptionalAssertions.assertIsPresent;
-import static com.github.robtimus.test.httpserver.HttpAuthenticatorTest.getBasicAuthorization;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -32,6 +32,7 @@ import java.net.Proxy;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.security.KeyStore;
+import java.util.Base64;
 import java.util.function.Consumer;
 import javax.net.ssl.SSLContext;
 import org.apache.hc.client5.http.auth.AuthCache;
@@ -54,8 +55,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import com.github.robtimus.junit.support.test.CovariantReturnTests;
-import com.github.robtimus.test.httpserver.HttpAuthenticator.BasicChallenge;
 import com.github.robtimus.test.httpserver.HttpServer.HttpsConfig;
+import com.github.robtimus.test.httpserver.auth.BasicChallenge;
+import com.github.robtimus.test.httpserver.auth.HttpAuthenticator;
 
 @SuppressWarnings("nls")
 class HttpTestProxyTest extends HttpTestServerTestBase {
@@ -301,6 +303,11 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
 
         @Nested
         class BasicAuthentication {
+
+            private String getBasicAuthorization(String username, String password) {
+                String rawValue = username + ":" + password;
+                return "Basic " + Base64.getEncoder().encodeToString(rawValue.getBytes(UTF_8));
+            }
 
             @Nested
             class Required {

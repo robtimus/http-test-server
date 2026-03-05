@@ -29,7 +29,8 @@ import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.handler.ConnectHandler;
 import org.eclipse.jetty.util.Callback;
-import com.github.robtimus.test.httpserver.HttpAuthenticator.AuthenticationResult;
+import com.github.robtimus.test.httpserver.auth.AuthenticationResult;
+import com.github.robtimus.test.httpserver.auth.HttpAuthenticator;
 
 /**
  * An HTTP proxy that can be used in unit tests.

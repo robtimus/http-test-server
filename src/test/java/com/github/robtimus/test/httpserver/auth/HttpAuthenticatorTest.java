@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-package com.github.robtimus.test.httpserver;
+package com.github.robtimus.test.httpserver.auth;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import java.util.Base64;
-import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -32,9 +31,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junitpioneer.jupiter.params.IntRangeSource;
-import com.github.robtimus.test.httpserver.HttpAuthenticator.AuthenticationResult;
-import com.github.robtimus.test.httpserver.HttpAuthenticator.BasicChallenge;
-import com.github.robtimus.test.httpserver.HttpAuthenticator.Challenge;
 
 @SuppressWarnings("nls")
 final class HttpAuthenticatorTest {
@@ -215,85 +211,6 @@ final class HttpAuthenticatorTest {
         }
     }
 
-    @Nested
-    class BasicChallengeTest {
-
-        @Nested
-        class WithoutCharset {
-
-            @Test
-            void testNullRealm() {
-                assertThrows(NullPointerException.class, () -> new BasicChallenge(null));
-            }
-
-            @Test
-            void testNonNullRealm() {
-                BasicChallenge challenge = new BasicChallenge("test");
-
-                assertEquals("test", challenge.realm());
-                assertEquals(Optional.empty(), challenge.charset());
-                assertEquals("Basic realm=\"test\"", challenge.value());
-                assertEquals("Basic realm=\"test\"", challenge.toString());
-            }
-        }
-
-        @Nested
-        class WithCharset {
-
-            @Test
-            void testNullRealm() {
-                assertThrows(NullPointerException.class, () -> new BasicChallenge(null, UTF_8));
-            }
-
-            @Test
-            void testNullCharset() {
-                assertThrows(NullPointerException.class, () -> new BasicChallenge("test", null));
-            }
-
-            @Test
-            void testNonNullArguments() {
-                BasicChallenge challenge = new BasicChallenge("test", UTF_8);
-
-                assertEquals("test", challenge.realm());
-                assertEquals(Optional.of(UTF_8), challenge.charset());
-                assertEquals("Basic realm=\"test\", charset=\"UTF-8\"", challenge.value());
-                assertEquals("Basic realm=\"test\", charset=\"UTF-8\"", challenge.toString());
-            }
-        }
-    }
-
-    @Nested
-    class AuthenticationResultTest {
-
-        @Test
-        void testSuccess() {
-            AuthenticationResult authenticationResult = AuthenticationResult.success();
-
-            assertInstanceOf(AuthenticationResult.Success.class, authenticationResult);
-            assertEquals("AuthenticationResult.Success", authenticationResult.toString());
-        }
-
-        @Nested
-        class Failed {
-
-            @Test
-            void testNullChallenge() {
-                assertThrows(NullPointerException.class, () -> AuthenticationResult.failed(null));
-            }
-
-            @Test
-            void testNonNullChallenge() {
-                Challenge challenge = new BasicChallenge("test");
-
-                AuthenticationResult authenticationResult = AuthenticationResult.failed(challenge);
-
-                AuthenticationResult.Failure failure = assertInstanceOf(AuthenticationResult.Failure.class, authenticationResult);
-                assertEquals(challenge, failure.challenge());
-                assertEquals("AuthenticationResult.Failure[challenge=Basic realm=\"test\"]", authenticationResult.toString());
-            }
-        }
-    }
-
     private void assertAuthenticationSuccess(AuthenticationResult authenticationResult) {
         assertInstanceOf(AuthenticationResult.Success.class, authenticationResult);
     }
@@ -307,7 +224,7 @@ final class HttpAuthenticatorTest {
         assertEquals("Basic realm=\"%s\"".formatted(expectedRealm), failure.challenge().value());
     }
 
-    static String getBasicAuthorization(String username, String password) {
+    private String getBasicAuthorization(String username, String password) {
         String rawValue = username + ":" + password;
         return "Basic " + Base64.getEncoder().encodeToString(rawValue.getBytes(UTF_8));
     }

@@ -15,14 +15,12 @@
  * limitations under the License.
  */
 
-package com.github.robtimus.test.httpserver;
+package com.github.robtimus.test.httpserver.auth;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import java.nio.charset.Charset;
 import java.util.Base64;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -162,172 +160,5 @@ public interface HttpAuthenticator {
         Objects.requireNonNull(credentials);
 
         return basic(credentials::get, challengeSupplier);
-    }
-
-    /**
-     * Represents a challenge as sent in {@code WWW-Authenticate} and {@code Proxy-Authenticate} headers.
-     *
-     * @author Rob Spoor
-     */
-    abstract class Challenge {
-
-        private final String value;
-
-        /**
-         * Creates a new challenge.
-         *
-         * @param value The challenge's header value.
-         */
-        protected Challenge(String value) {
-            this.value = Objects.requireNonNull(value);
-        }
-
-        /**
-         * Returns the challenge's header value.
-         *
-         * @return The challenge's header value.
-         */
-        public final String value() {
-            return value;
-        }
-
-        @Override
-        public final String toString() {
-            return value;
-        }
-    }
-
-    /**
-     * Represents a challenge for Basic authentication.
-     *
-     * @author Rob Spoor
-     */
-    final class BasicChallenge extends Challenge {
-
-        private final String realm;
-        private final Optional<Charset> charset;
-
-        /**
-         * Creates a new Basic challenge.
-         *
-         * @param realm The realm for the Basic authentication challenge.
-         * @throws NullPointerException If the given realm is {@code null}.
-         */
-        public BasicChallenge(String realm) {
-            super("Basic realm=\"%s\"".formatted(realm));
-            this.realm = Objects.requireNonNull(realm);
-            this.charset = Optional.empty();
-        }
-
-        /**
-         * Creates a new Basic challenge.
-         *
-         * @param realm The realm for the Basic authentication challenge.
-         * @param charset The charset for the Basic authentication challenge.
-         * @throws NullPointerException If the given realm or charset is {@code null}.
-         */
-        public BasicChallenge(String realm, Charset charset) {
-            super("Basic realm=\"%s\", charset=\"%s\"".formatted(realm, charset));
-            this.realm = Objects.requireNonNull(realm);
-            this.charset = Optional.of(charset);
-        }
-
-        /**
-         * Returns the realm for the Basic authentication challenge.
-         *
-         * @return The realm for the Basic authentication challenge.
-         */
-        public String realm() {
-            return realm;
-        }
-
-        /**
-         * Returns the charset for the Basic authentication challenge.
-         *
-         * @return An {@link Optional} describing the charset for the Basic authentication challenge,
-         *         or {@link Optional#empty()} if no charset is available.
-         */
-        public Optional<Charset> charset() {
-            return charset;
-        }
-    }
-
-    /**
-     * Represents the result of authenticating an {@code Authorization} or {@code Proxy-Authorization} header value.
-     *
-     * @author Rob Spoor
-     */
-    abstract sealed class AuthenticationResult {
-
-        private static final AuthenticationResult SUCCESS = new Success();
-
-        private AuthenticationResult() {
-        }
-
-        /**
-         * Returns an authentication result that represents successful authentication.
-         *
-         * @return An authentication result that represents successful authentication.
-         */
-        public static AuthenticationResult success() {
-            return SUCCESS;
-        }
-
-        /**
-         * Returns an authentication result that represents failed authentication.
-         *
-         * @param challenge The challenge that should be used for a {@code WWW-Authenticate} or {@code Proxy-Authenticate} header.
-         * @return An authentication result that represents failed authentication.
-         * @throws NullPointerException If the given challenge is {@code null}.
-         */
-        public static AuthenticationResult failed(Challenge challenge) {
-            Objects.requireNonNull(challenge);
-
-            return new Failure(challenge);
-        }
-
-        /**
-         * Represents a success result of authenticating an {@code Authorization} or {@code Proxy-Authorization} header value.
-         *
-         * @author Rob Spoor
-         */
-        public static final class Success extends AuthenticationResult {
-
-            private Success() {
-            }
-
-            @Override
-            public String toString() {
-                return "AuthenticationResult.Success";
-            }
-        }
-
-        /**
-         * Represents a failure result of authenticating an {@code Authorization} or {@code Proxy-Authorization} header value.
-         *
-         * @author Rob Spoor
-         */
-        public static final class Failure extends AuthenticationResult {
-
-            private final Challenge challenge;
-
-            private Failure(Challenge challenge) {
-                this.challenge = challenge;
-            }
-
-            /**
-             * Returns the challenge that should be used for a {@code WWW-Authenticate} or {@code Proxy-Authenticate} header.
-             *
-             * @return The challenge that should be used for a {@code WWW-Authenticate} or {@code Proxy-Authenticate}.
-             */
-            public Challenge challenge() {
-                return challenge;
-            }
-
-            @Override
-            public String toString() {
-                return "AuthenticationResult.Failure[challenge=" + challenge + "]";
-            }
-        }
     }
 }

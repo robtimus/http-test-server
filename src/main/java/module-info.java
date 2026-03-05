@@ -26,5 +26,6 @@ module com.github.robtimus.test.httpserver {
     requires org.json;
 
     exports com.github.robtimus.test.httpserver;
+    exports com.github.robtimus.test.httpserver.auth;
     exports com.github.robtimus.test.httpserver.httpbin;
 }
