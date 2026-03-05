@@ -475,7 +475,8 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                 @BeforeAll
                 static void startServer() {
                     customProxy = assertDoesNotThrow(() -> customProxy = HttpTestProxy.custom()
-                            .withAuthenticator(HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test")).optional())
+                            .withAuthenticator(HttpAuthenticator.optional(HttpAuthenticator.basic("test-user", "test-pass",
+                                    () -> new BasicChallenge("test"))))
                             .start());
                 }
 
@@ -543,7 +544,8 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                     static void startServers() {
                         httpsProxy = assertDoesNotThrow(() -> HttpTestProxy.custom()
                                 .withHttps()
-                                .withAuthenticator(HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test")).optional())
+                                .withAuthenticator(HttpAuthenticator.optional(HttpAuthenticator.basic("test-user", "test-pass",
+                                        () -> new BasicChallenge("test"))))
                                 .start());
 
                         httpsServer = assertDoesNotThrow(() -> HttpTestServer.custom()

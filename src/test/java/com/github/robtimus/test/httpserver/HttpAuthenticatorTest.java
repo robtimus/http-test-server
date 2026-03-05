@@ -22,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -39,6 +41,55 @@ import com.github.robtimus.test.httpserver.HttpAuthenticator.Challenge;
 final class HttpAuthenticatorTest {
 
     private HttpAuthenticatorTest() {
+    }
+
+    @Nested
+    class Or {
+
+        @Test
+        void testNullAuthenticator() {
+            HttpAuthenticator authenticator = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
+
+            assertThrows(NullPointerException.class, () -> authenticator.or(null));
+        }
+
+        @Test
+        void testThisSucceeds() {
+            HttpAuthenticator first = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
+            HttpAuthenticator second = mock();
+
+            HttpAuthenticator combined = first.or(second);
+
+            AuthenticationResult authenticationResult = combined.authenticate(getBasicAuthorization("test-user", "test-pass"));
+
+            assertAuthenticationSuccess(authenticationResult);
+
+            verifyNoInteractions(second);
+        }
+
+        @Test
+        void testThisFails() {
+            HttpAuthenticator first = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
+            HttpAuthenticator second = HttpAuthenticator.basic("test-user2", "test-pass2", () -> new BasicChallenge("test2"));
+
+            HttpAuthenticator combined = first.or(second);
+
+            AuthenticationResult authenticationResult = combined.authenticate(getBasicAuthorization("test-user2", "test-pass2"));
+
+            assertAuthenticationSuccess(authenticationResult);
+        }
+
+        @Test
+        void testBothFail() {
+            HttpAuthenticator first = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
+            HttpAuthenticator second = HttpAuthenticator.basic("test-user2", "test-pass2", () -> new BasicChallenge("test2"));
+
+            HttpAuthenticator combined = first.or(second);
+
+            AuthenticationResult authenticationResult = combined.authenticate(getBasicAuthorization("test-user3", "test-pass3"));
+
+            assertAuthenticationFailure(authenticationResult, "test");
+        }
     }
 
     @Nested
@@ -82,16 +133,6 @@ final class HttpAuthenticatorTest {
             AuthenticationResult authenticationResult = authenticator.authenticate(authorization);
 
             assertAuthenticationFailure(authenticationResult);
-        }
-
-        private void assertAuthenticationSuccess(AuthenticationResult authenticationResult) {
-            assertTrue(authenticationResult.isSuccess());
-            assertEquals(Optional.empty(), authenticationResult.challenge());
-        }
-
-        private void assertAuthenticationFailure(AuthenticationResult authenticationResult) {
-            assertFalse(authenticationResult.isSuccess());
-            assertEquals("Basic realm=\"test\"", authenticationResult.challenge().map(Challenge::value).orElse(null));
         }
 
         @Nested
@@ -253,6 +294,20 @@ final class HttpAuthenticatorTest {
                 assertEquals("AuthenticationResult[challenge=Basic realm=\"test\"]", authenticationResult.toString());
             }
         }
+    }
+
+    private void assertAuthenticationSuccess(AuthenticationResult authenticationResult) {
+        assertTrue(authenticationResult.isSuccess());
+        assertEquals(Optional.empty(), authenticationResult.challenge());
+    }
+
+    private void assertAuthenticationFailure(AuthenticationResult authenticationResult) {
+        assertAuthenticationFailure(authenticationResult, "test");
+    }
+
+    private void assertAuthenticationFailure(AuthenticationResult authenticationResult, String expectedRealm) {
+        assertFalse(authenticationResult.isSuccess());
+        assertEquals("Basic realm=\"%s\"".formatted(expectedRealm), authenticationResult.challenge().map(Challenge::value).orElse(null));
     }
 
     static String getBasicAuthorization(String username, String password) {

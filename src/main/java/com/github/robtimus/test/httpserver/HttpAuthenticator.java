@@ -45,14 +45,27 @@ public interface HttpAuthenticator {
     AuthenticationResult authenticate(String authorization);
 
     /**
-     * Returns an authenticator that delegates to this authenticator if an {@code Authorization} or {@code Proxy-Authorization} header is found.
-     * Otherwise it will not fail authentication.
+     * Returns an authenticator that will delegate to this authenticator, and if authentication fails to another authenticator.
+     * If both authenticators fail to authenticate the value of an {@code Authorization} or {@code Proxy-Authorization} header the failure result
+     * of this authenticator is returned.
      *
-     * @return An authenticator that delegates to another authenticator if an {@code Authorization} or {@code Proxy-Authorization} header is found,
-     *         or returns {@code true} otherwise.
+     * @param other The authenticator to delegate to if authentication with this authenticator fails.
+     * @return An authenticator that will delegate to this authenticator, and if authentication fails to the given authenticator.
+     * @throws NullPointerException If the given authenticator is {@code null}.
      */
-    default HttpAuthenticator optional() {
-        return optional(this);
+    default HttpAuthenticator or(HttpAuthenticator other) {
+        Objects.requireNonNull(other);
+
+        return auth -> {
+            AuthenticationResult authenticationResult = authenticate(auth);
+            if (!authenticationResult.isSuccess()) {
+                AuthenticationResult otherAuthenticationResult = other.authenticate(auth);
+                if (otherAuthenticationResult.isSuccess()) {
+                    return otherAuthenticationResult;
+                }
+            }
+            return authenticationResult;
+        };
     }
 
     /**
