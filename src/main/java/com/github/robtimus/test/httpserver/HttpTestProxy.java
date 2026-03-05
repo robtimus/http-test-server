@@ -163,12 +163,11 @@ public final class HttpTestProxy extends HttpServer {
         protected boolean handleAuthentication(Request request, Response response, String address) {
             String proxyAuthorization = request.getHeaders().get(HttpHeader.PROXY_AUTHORIZATION);
             AuthenticationResult authenticationResult = authenticator.authenticate(proxyAuthorization);
-            if (authenticationResult.isSuccess()) {
-                return true;
+            if (authenticationResult instanceof AuthenticationResult.Failure failure) {
+                response.getHeaders().add(HttpHeader.PROXY_AUTHENTICATE, failure.challenge().value());
+                return false;
             }
-            authenticationResult.challenge()
-                    .ifPresent(challenge -> response.getHeaders().add(HttpHeader.PROXY_AUTHENTICATE, challenge.value()));
-            return false;
+            return true;
         }
     }
 
@@ -186,13 +185,12 @@ public final class HttpTestProxy extends HttpServer {
         public boolean handle(Request clientToProxyRequest, Response proxyToClientResponse, Callback proxyToClientCallback) {
             String proxyAuthorization = clientToProxyRequest.getHeaders().get(HttpHeader.PROXY_AUTHORIZATION);
             AuthenticationResult authenticationResult = authenticator.authenticate(proxyAuthorization);
-            if (authenticationResult.isSuccess()) {
-                return super.handle(clientToProxyRequest, proxyToClientResponse, proxyToClientCallback);
+            if (authenticationResult instanceof AuthenticationResult.Failure failure) {
+                proxyToClientResponse.getHeaders().add(HttpHeader.PROXY_AUTHENTICATE, failure.challenge().value());
+                Response.writeError(clientToProxyRequest, proxyToClientResponse, proxyToClientCallback, HttpStatus.PROXY_AUTHENTICATION_REQUIRED_407);
+                return true;
             }
-            authenticationResult.challenge()
-                    .ifPresent(challenge -> proxyToClientResponse.getHeaders().add(HttpHeader.PROXY_AUTHENTICATE, challenge.value()));
-            Response.writeError(clientToProxyRequest, proxyToClientResponse, proxyToClientCallback, HttpStatus.PROXY_AUTHENTICATION_REQUIRED_407);
-            return true;
+            return super.handle(clientToProxyRequest, proxyToClientResponse, proxyToClientCallback);
         }
 
         @Override

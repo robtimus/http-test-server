@@ -58,9 +58,9 @@ public interface HttpAuthenticator {
 
         return auth -> {
             AuthenticationResult authenticationResult = authenticate(auth);
-            if (!authenticationResult.isSuccess()) {
+            if (authenticationResult instanceof AuthenticationResult.Failure) {
                 AuthenticationResult otherAuthenticationResult = other.authenticate(auth);
-                if (otherAuthenticationResult.isSuccess()) {
+                if (otherAuthenticationResult instanceof AuthenticationResult.Success) {
                     return otherAuthenticationResult;
                 }
             }
@@ -257,38 +257,11 @@ public interface HttpAuthenticator {
      *
      * @author Rob Spoor
      */
-    final class AuthenticationResult {
+    abstract sealed class AuthenticationResult {
 
-        private static final AuthenticationResult SUCCESS = new AuthenticationResult(null);
+        private static final AuthenticationResult SUCCESS = new Success();
 
-        private final Optional<Challenge> challenge;
-
-        private AuthenticationResult(Challenge challenge) {
-            this.challenge = Optional.ofNullable(challenge);
-        }
-
-        /**
-         * Returns whether authentication was successful.
-         *
-         * @return {@code true} if authentication was successful, or {@code false} otherwise.
-         */
-        public boolean isSuccess() {
-            return challenge.isEmpty();
-        }
-
-        /**
-         * Returns the challenge that should be used for a {@code WWW-Authenticate} or {@code Proxy-Authenticate} header.
-         *
-         * @return An {@link Optional} describing the challenge that should be used for a {@code WWW-Authenticate} or {@code Proxy-Authenticate}
-         *         header, or {@link Optional#empty()} if authentication was successful.
-         */
-        public Optional<Challenge> challenge() {
-            return challenge;
-        }
-
-        @Override
-        public String toString() {
-            return "AuthenticationResult[challenge=" + challenge.orElse(null) + "]";
+        private AuthenticationResult() {
         }
 
         /**
@@ -310,7 +283,51 @@ public interface HttpAuthenticator {
         public static AuthenticationResult failed(Challenge challenge) {
             Objects.requireNonNull(challenge);
 
-            return new AuthenticationResult(challenge);
+            return new Failure(challenge);
+        }
+
+        /**
+         * Represents a success result of authenticating an {@code Authorization} or {@code Proxy-Authorization} header value.
+         *
+         * @author Rob Spoor
+         */
+        public static final class Success extends AuthenticationResult {
+
+            private Success() {
+            }
+
+            @Override
+            public String toString() {
+                return "AuthenticationResult.Success";
+            }
+        }
+
+        /**
+         * Represents a failure result of authenticating an {@code Authorization} or {@code Proxy-Authorization} header value.
+         *
+         * @author Rob Spoor
+         */
+        public static final class Failure extends AuthenticationResult {
+
+            private final Challenge challenge;
+
+            private Failure(Challenge challenge) {
+                this.challenge = challenge;
+            }
+
+            /**
+             * Returns the challenge that should be used for a {@code WWW-Authenticate} or {@code Proxy-Authenticate} header.
+             *
+             * @return The challenge that should be used for a {@code WWW-Authenticate} or {@code Proxy-Authenticate}.
+             */
+            public Challenge challenge() {
+                return challenge;
+            }
+
+            @Override
+            public String toString() {
+                return "AuthenticationResult.Failure[challenge=" + challenge + "]";
+            }
         }
     }
 }

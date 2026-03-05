@@ -19,9 +19,8 @@ package com.github.robtimus.test.httpserver;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import java.util.Base64;
@@ -270,9 +269,8 @@ final class HttpAuthenticatorTest {
         void testSuccess() {
             AuthenticationResult authenticationResult = AuthenticationResult.success();
 
-            assertTrue(authenticationResult.isSuccess());
-            assertEquals(Optional.empty(), authenticationResult.challenge());
-            assertEquals("AuthenticationResult[challenge=null]", authenticationResult.toString());
+            assertInstanceOf(AuthenticationResult.Success.class, authenticationResult);
+            assertEquals("AuthenticationResult.Success", authenticationResult.toString());
         }
 
         @Nested
@@ -289,16 +287,15 @@ final class HttpAuthenticatorTest {
 
                 AuthenticationResult authenticationResult = AuthenticationResult.failed(challenge);
 
-                assertFalse(authenticationResult.isSuccess());
-                assertEquals(Optional.of(challenge), authenticationResult.challenge());
-                assertEquals("AuthenticationResult[challenge=Basic realm=\"test\"]", authenticationResult.toString());
+                AuthenticationResult.Failure failure = assertInstanceOf(AuthenticationResult.Failure.class, authenticationResult);
+                assertEquals(challenge, failure.challenge());
+                assertEquals("AuthenticationResult.Failure[challenge=Basic realm=\"test\"]", authenticationResult.toString());
             }
         }
     }
 
     private void assertAuthenticationSuccess(AuthenticationResult authenticationResult) {
-        assertTrue(authenticationResult.isSuccess());
-        assertEquals(Optional.empty(), authenticationResult.challenge());
+        assertInstanceOf(AuthenticationResult.Success.class, authenticationResult);
     }
 
     private void assertAuthenticationFailure(AuthenticationResult authenticationResult) {
@@ -306,8 +303,8 @@ final class HttpAuthenticatorTest {
     }
 
     private void assertAuthenticationFailure(AuthenticationResult authenticationResult, String expectedRealm) {
-        assertFalse(authenticationResult.isSuccess());
-        assertEquals("Basic realm=\"%s\"".formatted(expectedRealm), authenticationResult.challenge().map(Challenge::value).orElse(null));
+        AuthenticationResult.Failure failure = assertInstanceOf(AuthenticationResult.Failure.class, authenticationResult);
+        assertEquals("Basic realm=\"%s\"".formatted(expectedRealm), failure.challenge().value());
     }
 
     static String getBasicAuthorization(String username, String password) {
