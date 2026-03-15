@@ -36,6 +36,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.security.SecureRandom;
@@ -80,6 +84,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junitpioneer.jupiter.cartesian.CartesianTest;
 import com.github.robtimus.junit.support.extension.testresource.Encoding;
+import com.github.robtimus.junit.support.extension.testresource.ResourceLoader;
 import com.github.robtimus.junit.support.extension.testresource.TestResource;
 import com.github.robtimus.test.httpserver.Cookie;
 import com.github.robtimus.test.httpserver.Header;
@@ -2439,6 +2444,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
     }
 
     @Nested
+    @TestResource.Loader(LocalResourceLoader.class)
     class ImagesTest {
 
         @Nested
@@ -2457,7 +2463,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             }
 
             @Test
-            void testNoAccept() throws IOException {
+            void testNoAccept(@PngImageResource byte[] image) throws IOException {
                 addEndpoint(HttpBinEndpoints.image());
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.image(baseUri()));
@@ -2465,12 +2471,12 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertEquals(200, response.getCode());
 
                     byte[] content = assertBinaryEntity(response, ContentType.IMAGE_PNG);
-                    assertArrayEquals(readPngImageResource(), content);
+                    assertArrayEquals(image, content);
                 });
             }
 
             @Test
-            void testAcceptWebp() throws IOException {
+            void testAcceptWebp(@WebpImageResource byte[] image) throws IOException {
                 addEndpoint(HttpBinEndpoints.image());
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.image(baseUri()));
@@ -2479,12 +2485,12 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertEquals(200, response.getCode());
 
                     byte[] content = assertBinaryEntity(response, ContentType.IMAGE_WEBP);
-                    assertArrayEquals(readWebpImageResource(), content);
+                    assertArrayEquals(image, content);
                 });
             }
 
             @Test
-            void testAcceptSvg() throws IOException {
+            void testAcceptSvg(@SvgImageResource byte[] image) throws IOException {
                 addEndpoint(HttpBinEndpoints.image());
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.image(baseUri()));
@@ -2493,12 +2499,12 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertEquals(200, response.getCode());
 
                     byte[] content = assertBinaryEntity(response, ContentType.IMAGE_SVG);
-                    assertArrayEquals(readSvgImageResource(), content);
+                    assertArrayEquals(image, content);
                 });
             }
 
             @Test
-            void testAcceptJpeg() throws IOException {
+            void testAcceptJpeg(@JpegImageResource byte[] image) throws IOException {
                 addEndpoint(HttpBinEndpoints.image());
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.image(baseUri()));
@@ -2507,12 +2513,12 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertEquals(200, response.getCode());
 
                     byte[] content = assertBinaryEntity(response, ContentType.IMAGE_JPEG);
-                    assertArrayEquals(readJpegImageResource(), content);
+                    assertArrayEquals(image, content);
                 });
             }
 
             @Test
-            void testAcceptPng() throws IOException {
+            void testAcceptPng(@PngImageResource byte[] image) throws IOException {
                 addEndpoint(HttpBinEndpoints.image());
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.image(baseUri()));
@@ -2521,12 +2527,12 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertEquals(200, response.getCode());
 
                     byte[] content = assertBinaryEntity(response, ContentType.IMAGE_PNG);
-                    assertArrayEquals(readPngImageResource(), content);
+                    assertArrayEquals(image, content);
                 });
             }
 
             @Test
-            void testAcceptAllImages() throws IOException {
+            void testAcceptAllImages(@PngImageResource byte[] image) throws IOException {
                 addEndpoint(HttpBinEndpoints.image());
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.image(baseUri()));
@@ -2535,7 +2541,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertEquals(200, response.getCode());
 
                     byte[] content = assertBinaryEntity(response, ContentType.IMAGE_PNG);
-                    assertArrayEquals(readPngImageResource(), content);
+                    assertArrayEquals(image, content);
                 });
             }
 
@@ -2577,7 +2583,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             }
 
             @Test
-            void testJpegImage() throws IOException {
+            void testJpegImage(@JpegImageResource byte[] image) throws IOException {
                 addEndpoint(HttpBinEndpoints.jpegImage());
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.jpegImage(baseUri()));
@@ -2585,7 +2591,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertEquals(200, response.getCode());
 
                     byte[] content = assertBinaryEntity(response, ContentType.IMAGE_JPEG);
-                    assertArrayEquals(readJpegImageResource(), content);
+                    assertArrayEquals(image, content);
                 });
             }
         }
@@ -2606,7 +2612,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             }
 
             @Test
-            void testPngImage() throws IOException {
+            void testPngImage(@PngImageResource byte[] image) throws IOException {
                 addEndpoint(HttpBinEndpoints.pngImage());
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.pngImage(baseUri()));
@@ -2614,7 +2620,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertEquals(200, response.getCode());
 
                     byte[] content = assertBinaryEntity(response, ContentType.IMAGE_PNG);
-                    assertArrayEquals(readPngImageResource(), content);
+                    assertArrayEquals(image, content);
                 });
             }
         }
@@ -2635,7 +2641,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             }
 
             @Test
-            void testSvgImage() throws IOException {
+            void testSvgImage(@SvgImageResource byte[] image) throws IOException {
                 addEndpoint(HttpBinEndpoints.svgImage());
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.svgImage(baseUri()));
@@ -2643,7 +2649,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertEquals(200, response.getCode());
 
                     byte[] content = assertBinaryEntity(response, ContentType.IMAGE_SVG);
-                    assertArrayEquals(readSvgImageResource(), content);
+                    assertArrayEquals(image, content);
                 });
             }
         }
@@ -2664,7 +2670,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
             }
 
             @Test
-            void testWebpImage() throws IOException {
+            void testWebpImage(@WebpImageResource byte[] image) throws IOException {
                 addEndpoint(HttpBinEndpoints.webpImage());
 
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.webpImage(baseUri()));
@@ -2672,34 +2678,37 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                     assertEquals(200, response.getCode());
 
                     byte[] content = assertBinaryEntity(response, ContentType.IMAGE_WEBP);
-                    assertArrayEquals(readWebpImageResource(), content);
+                    assertArrayEquals(image, content);
                 });
             }
         }
 
-        private byte[] readJpegImageResource() throws IOException {
-            return readResource("images/jackal.jpg");
+        @Target(ElementType.PARAMETER)
+        @Retention(RetentionPolicy.RUNTIME)
+        @TestResource("images/jackal.jpg")
+        @interface JpegImageResource {
+            // No content necessary
         }
 
-        private byte[] readPngImageResource() throws IOException {
-            return readResource("images/pig_icon.png");
+        @Target(ElementType.PARAMETER)
+        @Retention(RetentionPolicy.RUNTIME)
+        @TestResource("images/pig_icon.png")
+        @interface PngImageResource {
+            // No content necessary
         }
 
-        private byte[] readSvgImageResource() throws IOException {
-            return readResource("images/svg_logo.svg");
+        @Target(ElementType.PARAMETER)
+        @Retention(RetentionPolicy.RUNTIME)
+        @TestResource("images/svg_logo.svg")
+        @interface SvgImageResource {
+            // No content necessary
         }
 
-        private byte[] readWebpImageResource() throws IOException {
-            return readResource("images/wolf_1.webp");
-        }
-
-        // @TestResource does not work for images in non-exported "packages"
-        private byte[] readResource(String resource) throws IOException {
-            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            try (InputStream inputStream = getClass().getResourceAsStream(resource)) {
-                inputStream.transferTo(outputStream);
-            }
-            return outputStream.toByteArray();
+        @Target(ElementType.PARAMETER)
+        @Retention(RetentionPolicy.RUNTIME)
+        @TestResource("images/wolf_1.webp")
+        @interface WebpImageResource {
+            // No content necessary
         }
     }
 
@@ -3161,5 +3170,13 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
         assertTrue(interrupted.get());
 
         assertThat(end - start, lessThan(TimeUnit.MILLISECONDS.toNanos(1000)));
+    }
+
+    private static final class LocalResourceLoader implements ResourceLoader {
+
+        @Override
+        public InputStream loadResource(Class<?> c, String path) {
+            return c.getResourceAsStream(path);
+        }
     }
 }
