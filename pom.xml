@@ -65,7 +65,7 @@
     <version.java>17</version.java>
 
     <version.httpclient>5.6.1</version.httpclient>
-    <version.jetty>12.1.6</version.jetty>
+    <version.jetty>12.1.9</version.jetty>
     <version.junit>6.0.3</version.junit>
     <version.junit-support>3.2</version.junit-support>
     <version.json>20251224</version.json>
