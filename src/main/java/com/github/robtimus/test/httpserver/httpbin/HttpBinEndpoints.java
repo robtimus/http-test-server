@@ -310,6 +310,7 @@ public final class HttpBinEndpoints {
      *
      * @return An endpoint similar to <code>GET /cache</code>.
      */
+    @SuppressWarnings("squid:S8688")
     public static Endpoint cache() {
         return createEndpoint("/cache", "GET", (request, response) -> {
             boolean isConditional = request.headers()
