@@ -66,6 +66,17 @@ public final class Response {
     }
 
     /**
+     * Sets the status code.
+     *
+     * @param statusCode The status code to set.
+     * @return This object.
+     * @throws NullPointerException If the given status code is {@code null}.
+     */
+    public Response setStatusCode(StatusCode statusCode) {
+        return setStatusCode(statusCode.value());
+    }
+
+    /**
      * Returns the status code.
      *
      * @return The status code; 200 if not {@linkplain #setStatusCode(int) set} yet.
@@ -492,9 +503,19 @@ public final class Response {
          *         or {@link Optional#empty()} if the reason phrase for the given status code could not be determined.
          */
         public static Optional<Body> forStatusCode(int statusCode) {
-            return StatusCode.reasonPhrase(statusCode)
-                    .map(reason -> fromString(reason, ContentType.TEXT_PLAIN))
-                    .map(Builder::build);
+            return StatusCode.ofValue(statusCode)
+                    .map(Body::forStatusCode);
+        }
+
+        /**
+         * Creates a body with as body the reason phrase for an HTTP status code.
+         *
+         * @param statusCode The HTTP status code for which to use the reason phrase as body.
+         * @return The created body.
+         */
+        public static Body forStatusCode(StatusCode statusCode) {
+            return fromString(statusCode.reasonPhrase(), ContentType.TEXT_PLAIN)
+                    .build();
         }
 
         /**

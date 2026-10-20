@@ -43,7 +43,7 @@ public interface ErrorHandler<X extends Throwable> {
     static ErrorHandler<Throwable> internalServerError() {
         return (throwable, request, response) -> {
             response.setStatusCode(StatusCode.INTERNAL_SERVER_ERROR);
-            response.setBody(Response.Body.fromString(StatusCode.internalReasonPhrase(StatusCode.INTERNAL_SERVER_ERROR), ContentType.TEXT_PLAIN));
+            response.setBody(Response.Body.forStatusCode(StatusCode.INTERNAL_SERVER_ERROR));
         };
     }
 }

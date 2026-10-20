@@ -25,7 +25,7 @@ import java.util.Optional;
  * @author Rob Spoor
  */
 @SuppressWarnings("nls")
-public final class StatusCode {
+public enum StatusCode {
 
     // 1xx
 
@@ -34,28 +34,28 @@ public final class StatusCode {
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.2.1">HTTP Semantics, section 15.2.1</a>
      */
-    public static final int CONTINUE = 100;
+    CONTINUE(100, "Continue"),
 
     /**
      * {@code 101 Switching Protocols}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.2.2">HTTP Semantics, section 15.2.2</a>
      */
-    public static final int SWITCHING_PROTOCOLS = 101;
+    SWITCHING_PROTOCOLS(101, "Switching Protocols"),
 
     /**
      * {@code 102 Processing}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc2518#section-10.1">WebDAV, section 10.1</a>
      */
-    public static final int PROCESSING = 102;
+    PROCESSING(102, "Processing"),
 
     /**
      * {@code 103 Early Hints}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc8297#section-2">An HTTP Status Code for Indicating Hints, section 2</a>
      */
-    public static final int EARLY_HINTS = 103;
+    EARLY_HINTS(103, "Early Hints"),
 
     // 2xx
 
@@ -64,70 +64,70 @@ public final class StatusCode {
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.3.1">HTTP Semantics, section 15.3.1</a>
      */
-    public static final int OK = 200;
+    OK(200, "OK"),
 
     /**
      * {@code 201 Created}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.3.2">HTTP Semantics, section 15.3.2</a>
      */
-    public static final int CREATED = 201;
+    CREATED(201, "Created"),
 
     /**
      * {@code 202 Accepted}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.3.3">HTTP Semantics, section 15.3.3</a>
      */
-    public static final int ACCEPTED = 202;
+    ACCEPTED(202, "Accepted"),
 
     /**
      * {@code 203 Non-Authoritative Information}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.3.4">HTTP Semantics, section 15.3.4</a>
      */
-    public static final int NON_AUTHORITATIVE_INFORMATION = 203;
+    NON_AUTHORITATIVE_INFORMATION(203, "Non-Authoritative Information"),
 
     /**
      * {@code 204 No Content}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.3.5">HTTP Semantics, section 15.3.5</a>
      */
-    public static final int NO_CONTENT = 204;
+    NO_CONTENT(204, "No Content"),
 
     /**
      * {@code 205 Reset Content}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.3.6">HTTP Semantics, section 15.3.6</a>
      */
-    public static final int RESET_CONTENT = 205;
+    RESET_CONTENT(205, "Reset Content"),
 
     /**
      * {@code 206 Partial Content}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.3.7">HTTP Semantics, section 15.3.7</a>
      */
-    public static final int PARTIAL_CONTENT = 206;
+    PARTIAL_CONTENT(206, "Partial Content"),
 
     /**
      * {@code 207 Multi-Status}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc4918#section-13">WebDAV, section 13</a>
      */
-    public static final int MULTI_STATUS = 207;
+    MULTI_STATUS(207, "Multi-Status"),
 
     /**
      * {@code 208 Already Reported}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc5842#section-7.1">WebDAV Binding Extensions, section 7.1</a>
      */
-    public static final int ALREADY_REPORTED = 208;
+    ALREADY_REPORTED(208, "Already Reported"),
 
     /**
      * {@code 226 IM Used}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc3229#section-10.4.1">Delta encoding in HTTP, section 10.4.1</a>
      */
-    public static final int IM_USED = 226;
+    IM_USED(226, "IM Used"),
 
     // 3xx
 
@@ -136,49 +136,49 @@ public final class StatusCode {
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.4.1">HTTP Semantics, section 15.4.1</a>
      */
-    public static final int MULTIPLE_CHOICES = 300;
+    MULTIPLE_CHOICES(300, "Multiple Choices"),
 
     /**
      * {@code 301 Moved Permanently}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.4.2">HTTP Semantics, section 15.4.2</a>
      */
-    public static final int MOVED_PERMANENTLY = 301;
+    MOVED_PERMANENTLY(301, "Moved Permanently"),
 
     /**
      * {@code 302 Found}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.4.3">HTTP Semantics, section 15.4.3</a>
      */
-    public static final int FOUND = 302;
+    FOUND(302, "Found"),
 
     /**
      * {@code 303 See Other}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.4.4">HTTP Semantics, section 15.4.4</a>
      */
-    public static final int SEE_OTHER = 303;
+    SEE_OTHER(303, "See Other"),
 
     /**
      * {@code 304 Not Modified}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.4.5">HTTP Semantics, section 15.4.5</a>
      */
-    public static final int NOT_MODIFIED = 304;
+    NOT_MODIFIED(304, "Not Modified"),
 
     /**
      * {@code 307 Temporary Redirect}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.4.8">HTTP Semantics, section 15.4.8</a>
      */
-    public static final int TEMPORARY_REDIRECT = 307;
+    TEMPORARY_REDIRECT(307, "Temporary Redirect"),
 
     /**
      * {@code 308 Permanent Redirect}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.4.9">HTTP Semantics, section 15.4.9</a>
      */
-    public static final int PERMANENT_REDIRECT = 308;
+    PERMANENT_REDIRECT(308, "Permanent Redirect"),
 
     // 4xx
 
@@ -187,196 +187,196 @@ public final class StatusCode {
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.1">HTTP Semantics, section 15.5.1</a>
      */
-    public static final int BAD_REQUEST = 400;
+    BAD_REQUEST(400, "Bad Request"),
 
     /**
      * {@code 401 Unauthorized}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.2">HTTP Semantics, section 15.5.2</a>
      */
-    public static final int UNAUTHORIZED = 401;
+    UNAUTHORIZED(401, "Unauthorized"),
 
     /**
      * {@code 402 Payment Required}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.3">HTTP Semantics, section 15.5.3</a>
      */
-    public static final int PAYMENT_REQUIRED = 402;
+    PAYMENT_REQUIRED(402, "Payment Required"),
 
     /**
      * {@code 403 Forbidden}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.4">HTTP Semantics, section 15.5.4</a>
      */
-    public static final int FORBIDDEN = 403;
+    FORBIDDEN(403, "Forbidden"),
 
     /**
      * {@code 404 Not Found}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.5">HTTP Semantics, section 15.5.5</a>
      */
-    public static final int NOT_FOUND = 404;
+    NOT_FOUND(404, "Not Found"),
 
     /**
      * {@code 405 Method Not Allowed}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.6">HTTP Semantics, section 15.5.6</a>
      */
-    public static final int METHOD_NOT_ALLOWED = 405;
+    METHOD_NOT_ALLOWED(405, "Method Not Allowed"),
 
     /**
      * {@code 406 Not Acceptable}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.7">HTTP Semantics, section 15.5.7</a>
      */
-    public static final int NOT_ACCEPTABLE = 406;
+    NOT_ACCEPTABLE(406, "Not Acceptable"),
 
     /**
      * {@code 407 Proxy Authentication Required}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.8">HTTP Semantics, section 15.5.8</a>
      */
-    public static final int PROXY_AUTHENTICATION_REQUIRED = 407;
+    PROXY_AUTHENTICATION_REQUIRED(407, "Proxy Authentication Required"),
 
     /**
      * {@code 408 Request Timeout}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.9">HTTP Semantics, section 15.5.9</a>
      */
-    public static final int REQUEST_TIMEOUT = 408;
+    REQUEST_TIMEOUT(408, "Request Timeout"),
 
     /**
      * {@code 409 Conflict}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.10">HTTP Semantics, section 15.5.10</a>
      */
-    public static final int CONFLICT = 409;
+    CONFLICT(409, "Conflict"),
 
     /**
      * {@code 410 Gone}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.11">HTTP Semantics, section 15.5.11</a>
      */
-    public static final int GONE = 410;
+    GONE(410, "Gone"),
 
     /**
      * {@code 411 Length Required}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.12">HTTP Semantics, section 15.5.12</a>
      */
-    public static final int LENGTH_REQUIRED = 411;
+    LENGTH_REQUIRED(411, "Length Required"),
 
     /**
      * {@code 412 Precondition Failed}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.13">HTTP Semantics, section 15.5.13</a>
      */
-    public static final int PRECONDITION_FAILED = 412;
+    PRECONDITION_FAILED(412, "Precondition Failed"),
 
     /**
      * {@code 413 Content Too Large}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.14">HTTP Semantics, section 15.5.14</a>
      */
-    public static final int CONTENT_TOO_LARGE = 413;
+    CONTENT_TOO_LARGE(413, "Content Too Large"),
 
     /**
      * {@code 414 URI Too Long}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.15">HTTP Semantics, section 15.5.15</a>
      */
-    public static final int URI_TOO_LONG = 414;
+    URI_TOO_LONG(414, "URI Too Long"),
 
     /**
      * {@code 415 Unsupported Media Type}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.16">HTTP Semantics, section 15.5.16</a>
      */
-    public static final int UNSUPPORTED_MEDIA_TYPE = 415;
+    UNSUPPORTED_MEDIA_TYPE(415, "Unsupported Media Type"),
 
     /**
      * {@code 416 Range Not Satisfiable}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.17">HTTP Semantics, section 15.5.17</a>
      */
-    public static final int RANGE_NOT_SATISFIABLE = 416;
+    RANGE_NOT_SATISFIABLE(416, "Range Not Satisfiable"),
 
     /**
      * {@code 417 Expectation Failed}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.18">HTTP Semantics, section 15.5.18</a>
      */
-    public static final int EXPECTATION_FAILED = 417;
+    EXPECTATION_FAILED(417, "Expectation Failed"),
 
     /**
      * {@code 421 Misdirected Request}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.20">HTTP Semantics, section 15.5.20</a>
      */
-    public static final int MISDIRECTED_REQUEST = 421;
+    MISDIRECTED_REQUEST(421, "Misdirected Request"),
 
     /**
      * {@code 422 Unprocessable Content}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.21">HTTP Semantics, section 15.5.21</a>
      */
-    public static final int UNPROCESSABLE_CONTENT = 422;
+    UNPROCESSABLE_CONTENT(422, "Unprocessable Content"),
 
     /**
      * {@code 423 Locked}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc4918#section-11.3">WebDAV, section 11.3</a>
      */
-    public static final int LOCKED = 423;
+    LOCKED(423, "Locked"),
 
     /**
      * {@code 424 Failed Dependency}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc4918#section-11.4">WebDAV, section 11.4</a>
      */
-    public static final int FAILED_DEPENDENCY = 424;
+    FAILED_DEPENDENCY(424, "Failed Dependency"),
 
     /**
      * {@code 425 Too Early}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc8470#section-5.2">Using Early Data in HTTP, section 5.2</a>
      */
-    public static final int TOO_EARLY = 425;
+    TOO_EARLY(425, "Too Early"),
 
     /**
      * {@code 426 Upgrade Required}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.22">HTTP Semantics, section 15.5.22</a>
      */
-    public static final int UPGRADE_REQUIRED = 426;
+    UPGRADE_REQUIRED(426, "Upgrade Required"),
 
     /**
      * {@code 428 Precondition Required}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc6585#section-3">Additional HTTP Status Codes, section 3</a>
      */
-    public static final int PRECONDITION_REQUIRED = 428;
+    PRECONDITION_REQUIRED(428, "Precondition Required"),
 
     /**
      * {@code 429 Too Many Requests}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc6585#section-4">Additional HTTP Status Codes, section 4</a>
      */
-    public static final int TOO_MANY_REQUESTS = 429;
+    TOO_MANY_REQUESTS(429, "Too Many Requests"),
 
     /**
      * {@code 431 Request Header Fields Too Large}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc6585#section-5">Additional HTTP Status Codes, section 5</a>
      */
-    public static final int REQUEST_HEADER_FIELDS_TOO_LARGE = 431;
+    REQUEST_HEADER_FIELDS_TOO_LARGE(431, "Request Header Fields Too Large"),
 
     /**
      * {@code 451 Unavailable For Legal Reasons}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc7725#section-3">An HTTP Status Code to Report Legal Obstacles, section 3</a>
      */
-    public static final int UNAVAILABLE_FOR_LEGAL_REASONS = 451;
+    UNAVAILABLE_FOR_LEGAL_REASONS(451, "Unavailable For Legal Reasons"),
 
     // 5xx
 
@@ -385,97 +385,98 @@ public final class StatusCode {
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.6.1">HTTP Semantics, section 15.6.1</a>
      */
-    public static final int INTERNAL_SERVER_ERROR = 500;
+    INTERNAL_SERVER_ERROR(500, "Internal Server Error"),
 
     /**
      * {@code 501 Not Implemented}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.6.2">HTTP Semantics, section 15.6.2</a>
      */
-    public static final int NOT_IMPLEMENTED = 501;
+    NOT_IMPLEMENTED(501, "Not Implemented"),
 
     /**
      * {@code 502 Bad Gateway}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.6.3">HTTP Semantics, section 15.6.3</a>
      */
-    public static final int BAD_GATEWAY = 502;
+    BAD_GATEWAY(502, "Bad Gateway"),
 
     /**
      * {@code 503 Service Unavailable}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.6.4">HTTP Semantics, section 15.6.4</a>
      */
-    public static final int SERVICE_UNAVAILABLE = 503;
+    SERVICE_UNAVAILABLE(503, "Service Unavailable"),
 
     /**
      * {@code 504 Gateway Timeout}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.6.5">HTTP Semantics, section 15.6.5</a>
      */
-    public static final int GATEWAY_TIMEOUT = 504;
+    GATEWAY_TIMEOUT(504, "Gateway Timeout"),
 
     /**
      * {@code 505 HTTP Version Not Supported}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc9110#section-15.6.6">HTTP Semantics, section 15.6.6</a>
      */
-    public static final int HTTP_VERSION_NOT_SUPPORTED = 505;
+    HTTP_VERSION_NOT_SUPPORTED(505, "HTTP Version Not Supported"),
 
     /**
      * {@code 506 Variant Also Negotiates}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc2295#section-8.1">Transparent Content Negotiation, section 8.1</a>
      */
-    public static final int VARIANT_ALSO_NEGOTIATES = 506;
+    VARIANT_ALSO_NEGOTIATES(506, "Variant Also Negotiates"),
 
     /**
      * {@code 507 Insufficient Storage}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc4918#section-11.5">WebDAV, section 11.5</a>
      */
-    public static final int INSUFFICIENT_STORAGE = 507;
+    INSUFFICIENT_STORAGE(507, "Insufficient Storage"),
 
     /**
      * {@code 508 Loop Detected}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc5842#section-7.2">WebDAV Binding Extensions, section 7.2</a>
      */
-    public static final int LOOP_DETECTED = 508;
+    LOOP_DETECTED(508, "Loop Detected"),
 
     /**
      * {@code 510 Not Extended}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc2774#section-7">HTTP Extension Framework, section 7</a>
      */
-    public static final int NOT_EXTENDED = 510;
+    NOT_EXTENDED(510, "Not Extended"),
 
     /**
      * {@code 511 Network Authentication Required}.
      *
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc6585#section-6">Additional HTTP Status Codes, section 6</a>
      */
-    public static final int NETWORK_AUTHENTICATION_REQUIRED = 511;
+    NETWORK_AUTHENTICATION_REQUIRED(511, "Network Authentication Required"),
+    ;
 
-    private static final String[][] REASON_PHRASES = {
+    private static final StatusCode[][] STATUS_CODES = {
             // 0xx
             {},
             {
-                /* 100 */ "Continue",
-                /* 101 */ "Switching Protocols",
-                /* 102 */ "Processing",
-                /* 103 */ "Early Hints",
+                /* 100 */ CONTINUE,
+                /* 101 */ SWITCHING_PROTOCOLS,
+                /* 102 */ PROCESSING,
+                /* 103 */ EARLY_HINTS,
             },
             {
-                /* 200 */ "OK",
-                /* 201 */ "Created",
-                /* 202 */ "Accepted",
-                /* 203 */ "Non-Authoritative Information",
-                /* 204 */ "No Content",
-                /* 205 */ "Reset Content",
-                /* 206 */ "Partial Content",
-                /* 207 */ "Multi-Status",
-                /* 208 */ "Already Reported",
+                /* 200 */ OK,
+                /* 201 */ CREATED,
+                /* 202 */ ACCEPTED,
+                /* 203 */ NON_AUTHORITATIVE_INFORMATION,
+                /* 204 */ NO_CONTENT,
+                /* 205 */ RESET_CONTENT,
+                /* 206 */ PARTIAL_CONTENT,
+                /* 207 */ MULTI_STATUS,
+                /* 208 */ ALREADY_REPORTED,
                 /* 209 */ null,
                 /* 210 */ null,
                 /* 211 */ null,
@@ -493,52 +494,52 @@ public final class StatusCode {
                 /* 223 */ null,
                 /* 224 */ null,
                 /* 225 */ null,
-                /* 226 */ "IM Used",
+                /* 226 */ IM_USED,
             },
             {
-                /* 300 */ "Multiple Choices",
-                /* 301 */ "Moved Permanently",
-                /* 302 */ "Found",
-                /* 303 */ "See Other",
-                /* 304 */ "Not Modified",
+                /* 300 */ MULTIPLE_CHOICES,
+                /* 301 */ MOVED_PERMANENTLY,
+                /* 302 */ FOUND,
+                /* 303 */ SEE_OTHER,
+                /* 304 */ NOT_MODIFIED,
                 /* 305 */ null,
                 /* 306 */ null,
-                /* 307 */ "Temporary Redirect",
-                /* 308 */ "Permanent Redirect",
+                /* 307 */ TEMPORARY_REDIRECT,
+                /* 308 */ PERMANENT_REDIRECT,
             },
             {
-                /* 400 */ "Bad Request",
-                /* 401 */ "Unauthorized",
-                /* 402 */ "Payment Required",
-                /* 403 */ "Forbidden",
-                /* 404 */ "Not Found",
-                /* 405 */ "Method Not Allowed",
-                /* 406 */ "Not Acceptable",
-                /* 407 */ "Proxy Authentication Required",
-                /* 408 */ "Request Timeout",
-                /* 409 */ "Conflict",
-                /* 410 */ "Gone",
-                /* 411 */ "Length Required",
-                /* 412 */ "Precondition Failed",
-                /* 413 */ "Content Too Large",
-                /* 414 */ "URI Too Long",
-                /* 415 */ "Unsupported Media Type",
-                /* 416 */ "Range Not Satisfiable",
-                /* 417 */ "Expectation Failed",
+                /* 400 */ BAD_REQUEST,
+                /* 401 */ UNAUTHORIZED,
+                /* 402 */ PAYMENT_REQUIRED,
+                /* 403 */ FORBIDDEN,
+                /* 404 */ NOT_FOUND,
+                /* 405 */ METHOD_NOT_ALLOWED,
+                /* 406 */ NOT_ACCEPTABLE,
+                /* 407 */ PROXY_AUTHENTICATION_REQUIRED,
+                /* 408 */ REQUEST_TIMEOUT,
+                /* 409 */ CONFLICT,
+                /* 410 */ GONE,
+                /* 411 */ LENGTH_REQUIRED,
+                /* 412 */ PRECONDITION_FAILED,
+                /* 413 */ CONTENT_TOO_LARGE,
+                /* 414 */ URI_TOO_LONG,
+                /* 415 */ UNSUPPORTED_MEDIA_TYPE,
+                /* 416 */ RANGE_NOT_SATISFIABLE,
+                /* 417 */ EXPECTATION_FAILED,
                 /* 418 */ null,
                 /* 419 */ null,
                 /* 420 */ null,
-                /* 421 */ "Misdirected Request",
-                /* 422 */ "Unprocessable Content",
-                /* 423 */ "Locked",
-                /* 424 */ "Failed Dependency",
-                /* 425 */ "Too Early",
-                /* 426 */ "Upgrade Required",
+                /* 421 */ MISDIRECTED_REQUEST,
+                /* 422 */ UNPROCESSABLE_CONTENT,
+                /* 423 */ LOCKED,
+                /* 424 */ FAILED_DEPENDENCY,
+                /* 425 */ TOO_EARLY,
+                /* 426 */ UPGRADE_REQUIRED,
                 /* 427 */ null,
-                /* 428 */ "Precondition Required",
-                /* 429 */ "Too Many Requests",
+                /* 428 */ PRECONDITION_REQUIRED,
+                /* 429 */ TOO_MANY_REQUESTS,
                 /* 430 */ null,
-                /* 431 */ "Request Header Fields Too Large",
+                /* 431 */ REQUEST_HEADER_FIELDS_TOO_LARGE,
                 /* 432 */ null,
                 /* 433 */ null,
                 /* 434 */ null,
@@ -558,48 +559,67 @@ public final class StatusCode {
                 /* 448 */ null,
                 /* 449 */ null,
                 /* 450 */ null,
-                /* 451 */ "Unavailable For Legal Reasons",
+                /* 451 */ UNAVAILABLE_FOR_LEGAL_REASONS,
             },
             {
-                /* 500 */ "Internal Server Error",
-                /* 501 */ "Not Implemented",
-                /* 502 */ "Bad Gateway",
-                /* 503 */ "Service Unavailable",
-                /* 504 */ "Gateway Timeout",
-                /* 505 */ "HTTP Version Not Supported",
-                /* 506 */ "Variant Also Negotiates",
-                /* 507 */ "Insufficient Storage",
-                /* 508 */ "Loop Detected",
+                /* 500 */ INTERNAL_SERVER_ERROR,
+                /* 501 */ NOT_IMPLEMENTED,
+                /* 502 */ BAD_GATEWAY,
+                /* 503 */ SERVICE_UNAVAILABLE,
+                /* 504 */ GATEWAY_TIMEOUT,
+                /* 505 */ HTTP_VERSION_NOT_SUPPORTED,
+                /* 506 */ VARIANT_ALSO_NEGOTIATES,
+                /* 507 */ INSUFFICIENT_STORAGE,
+                /* 508 */ LOOP_DETECTED,
                 /* 509 */ null,
-                /* 510 */ "Not Extended",
-                /* 511 */ "Network Authentication Required",
+                /* 510 */ NOT_EXTENDED,
+                /* 511 */ NETWORK_AUTHENTICATION_REQUIRED,
             },
     };
 
-    private StatusCode() {
+    private final int value;
+    private final String reasonPhrase;
+
+    StatusCode(int value, String reasonPhrase) {
+        this.value = value;
+        this.reasonPhrase = reasonPhrase;
     }
 
     /**
-     * Returns the reason phrase for a status code.
+     * Returns the numeric value of the status code.
      *
-     * @param statusCode The status code to get the reason phrase for.
-     * @return An {@link Optional} describing the reason phrase for the given status code,
-     *         or {@link Optional#empty()} if the reason phrase for the given status code could not be determined.
+     * @return The numeric value the status code.
      */
-    public static Optional<String> reasonPhrase(int statusCode) {
-        int category = statusCode / 100;
-        if (category < 0 || category >= REASON_PHRASES.length) {
-            return Optional.empty();
-        }
-        int subCode = statusCode % 100;
-        String[] reasonPhrases = REASON_PHRASES[category];
-        if (subCode < 0 || subCode >= reasonPhrases.length) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(reasonPhrases[subCode]);
+    public int value() {
+        return value;
     }
 
-    static String internalReasonPhrase(int statusCode) {
-        return REASON_PHRASES[statusCode / 100][statusCode % 100];
+    /**
+     * Returns the reason phrase for the status code.
+     *
+     * @return The reason phrase for the status code.
+     */
+    public String reasonPhrase() {
+        return reasonPhrase;
+    }
+
+    /**
+     * Returns a {@code StatusCode} constant based on its numeric value.
+     *
+     * @param value The value to get the {@code StatusCode} constant for.
+     * @return An {@link Optional} describing the {@code StatusCode} constant for the given value,
+     *         or {@link Optional#empty()} if the value does not represent a valid {@code StatusCode} constant.
+     */
+    public static Optional<StatusCode> ofValue(int value) {
+        int category = value / 100;
+        if (category < 0 || category >= STATUS_CODES.length) {
+            return Optional.empty();
+        }
+        int subCode = value % 100;
+        StatusCode[] statusCodes = STATUS_CODES[category];
+        if (subCode < 0 || subCode >= statusCodes.length) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(statusCodes[subCode]);
     }
 }

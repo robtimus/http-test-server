@@ -19,11 +19,8 @@ package com.github.robtimus.test.httpserver;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.fail;
-import static org.junit.jupiter.params.provider.Arguments.arguments;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
-import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
@@ -40,8 +37,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.ArgumentsProvider;
 import org.junit.jupiter.params.provider.ArgumentsSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.support.ParameterDeclarations;
-import com.github.robtimus.junit.support.OptionalAssertions;
 
 @SuppressWarnings("nls")
 final class StatusCodeTest {
@@ -63,93 +60,46 @@ final class StatusCodeTest {
             "Http Version Not Supported", "HTTP Version Not Supported");
 
     @ParameterizedTest
-    @ArgumentsSource(FieldValueProvider.class)
-    void testConstant(String fieldName, int expectedValue) {
-        VarHandle varHandle = assertDoesNotThrow(() -> MethodHandles.lookup().findStaticVarHandle(StatusCode.class, fieldName, int.class));
-        int value = (int) varHandle.get();
-        assertEquals(expectedValue, value);
+    @EnumSource(StatusCode.class)
+    void testValue(StatusCode statusCode) {
+        String mappedField = "SC_" + FIELD_NAME_MAPPING.getOrDefault(statusCode.name(), statusCode.name());
+        int expectedValue = assertDoesNotThrow(() -> {
+            VarHandle varHandle = MethodHandles.lookup().findStaticVarHandle(HttpStatus.class, mappedField, int.class);
+            return (int) varHandle.get();
+        });
+        assertEquals(expectedValue, statusCode.value());
+    }
+
+    @ParameterizedTest
+    @EnumSource(StatusCode.class)
+    void testReasonPhrase(StatusCode statusCode) {
+        String expectedReasonPhrase = EnglishReasonPhraseCatalog.INSTANCE.getReason(statusCode.value(), Locale.ROOT);
+        expectedReasonPhrase = REASON_PHRASE_MAPPING.getOrDefault(expectedReasonPhrase, expectedReasonPhrase);
+        assertEquals(expectedReasonPhrase, statusCode.reasonPhrase());
     }
 
     @Nested
-    class ReasonPhraseTest {
+    class OfValueTest {
 
         @ParameterizedTest
-        @ArgumentsSource(SupportedStatusCodeProvider.class)
-        void testSupportedStatusCode(int statusCode) {
-            String reasonPhrase = OptionalAssertions.assertIsPresent(StatusCode.reasonPhrase(statusCode));
-
-            String expectedReasonPhrase = EnglishReasonPhraseCatalog.INSTANCE.getReason(statusCode, Locale.ROOT);
-            expectedReasonPhrase = REASON_PHRASE_MAPPING.getOrDefault(expectedReasonPhrase, expectedReasonPhrase);
-
-            assertEquals(expectedReasonPhrase, reasonPhrase);
+        @EnumSource(StatusCode.class)
+        void testSupportedStatusCode(StatusCode statusCode) {
+            assertEquals(Optional.of(statusCode), StatusCode.ofValue(statusCode.value()));
         }
 
         @ParameterizedTest
         @ArgumentsSource(UnsupportedStatusCodeProvider.class)
         void testUnsupportedStatusCode(int statusCode) {
-            assertEquals(Optional.empty(), StatusCode.reasonPhrase(statusCode));
+            assertEquals(Optional.empty(), StatusCode.ofValue(statusCode));
         }
     }
 
-    private static final class FieldValueProvider implements ArgumentsProvider {
-
-        private final MethodHandles.Lookup lookup = MethodHandles.lookup();
+    private static final class UnsupportedStatusCodeProvider implements ArgumentsProvider {
 
         @Override
         public Stream<? extends Arguments> provideArguments(ParameterDeclarations parameters, ExtensionContext context) {
-
-            return Arrays.stream(StatusCode.class.getFields())
-                    .filter(field -> field.getType() == int.class)
-                    .map(Field::getName)
-                    .flatMap(field -> findField(field)
-                            .map(varHandle -> arguments(field, (int) varHandle.get()))
-                            .stream());
-        }
-
-        private Optional<VarHandle> findField(String field) {
-            String mappedField = "SC_" + FIELD_NAME_MAPPING.getOrDefault(field, field);
-            try {
-                return Optional.of(lookup.findStaticVarHandle(HttpStatus.class, mappedField, int.class));
-            } catch (NoSuchFieldException | IllegalAccessException e) {
-                return fail(e);
-            }
-        }
-    }
-
-    static final class SupportedStatusCodeProvider implements ArgumentsProvider {
-
-        @Override
-        public Stream<? extends Arguments> provideArguments(ParameterDeclarations parameters, ExtensionContext context) {
-            return supportedStatusCodes()
-                    .map(Arguments::of);
-        }
-
-        static Stream<Integer> supportedStatusCodes() {
-            MethodHandles.Lookup lookup = MethodHandles.lookup();
-
-            return Arrays.stream(StatusCode.class.getDeclaredFields())
-                    .filter(field -> field.getType() == int.class)
-                    .map(field -> assertDoesNotThrow(() -> lookup.findStaticVarHandle(StatusCode.class, field.getName(), int.class)))
-                    .map(varHandle -> (int) varHandle.get())
-                    .sorted();
-        }
-    }
-
-    static final class SupportedErrorStatusCodeProvider implements ArgumentsProvider {
-
-        @Override
-        public Stream<? extends Arguments> provideArguments(ParameterDeclarations parameters, ExtensionContext context) {
-            return SupportedStatusCodeProvider.supportedStatusCodes()
-                    .filter(code -> code >= 400 && code <= 599)
-                    .map(Arguments::of);
-        }
-    }
-
-    static final class UnsupportedStatusCodeProvider implements ArgumentsProvider {
-
-        @Override
-        public Stream<? extends Arguments> provideArguments(ParameterDeclarations parameters, ExtensionContext context) {
-            Set<Integer> supportedStatusCodes = SupportedStatusCodeProvider.supportedStatusCodes()
+            Set<Integer> supportedStatusCodes = Arrays.stream(StatusCode.values())
+                    .map(StatusCode::value)
                     .collect(Collectors.toSet());
 
             return IntStream.rangeClosed(99, 600)

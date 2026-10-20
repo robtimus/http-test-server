@@ -27,8 +27,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.apache.hc.client5.http.classic.methods.HttpDelete;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
@@ -40,11 +42,14 @@ import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.apache.hc.core5.http.message.BasicHttpResponse;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.ArgumentsProvider;
 import org.junit.jupiter.params.provider.ArgumentsSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.support.ParameterDeclarations;
 import com.github.robtimus.test.httpserver.RequestHandler.SwitchBuilder;
-import com.github.robtimus.test.httpserver.StatusCodeTest.SupportedErrorStatusCodeProvider;
 import com.github.robtimus.test.httpserver.auth.BasicChallenge;
 import com.github.robtimus.test.httpserver.auth.HttpAuthenticator;
 
@@ -300,7 +305,6 @@ class RequestHandlerTest extends HttpTestServerTestBase {
     class SetErrorCodeTest {
 
         @ParameterizedTest
-        //@ValueSource(ints = { 200, 204, 302, 304, 400, 401, 500, 502 })
         @ArgumentsSource(SupportedErrorStatusCodeProvider.class)
         void testSupportedErrorCode(int statusCode) throws IOException {
             addEndpoint(".*", RequestHandler.setErrorCode(statusCode));
@@ -413,7 +417,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 assertNoHeader(response, "X-Path");
                 assertNoHeader(response, "X-URI");
 
-                assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), StatusCode.reasonPhrase(405).orElseThrow());
+                assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), StatusCode.METHOD_NOT_ALLOWED.reasonPhrase());
             });
         }
 
@@ -503,7 +507,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             sendRequest(request, response -> {
                 assertEquals(406, response.getCode());
 
-                assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), StatusCode.reasonPhrase(406).orElseThrow());
+                assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), StatusCode.NOT_ACCEPTABLE.reasonPhrase());
             });
         }
 
@@ -606,7 +610,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                 assertNoHeader(response, "X-Path");
                 assertNoHeader(response, "X-URI");
 
-                assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), StatusCode.reasonPhrase(405).orElseThrow());
+                assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), StatusCode.METHOD_NOT_ALLOWED.reasonPhrase());
             });
         }
 
@@ -626,6 +630,17 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             response.addHeader("X-Method", request.method());
             response.addHeader("X-URI", request.uri().toString());
             response.addHeader("X-Path", request.path());
+        }
+    }
+
+    private static final class SupportedErrorStatusCodeProvider implements ArgumentsProvider {
+
+        @Override
+        public Stream<? extends Arguments> provideArguments(ParameterDeclarations parameters, ExtensionContext context) {
+            return Arrays.stream(StatusCode.values())
+                    .map(StatusCode::value)
+                    .filter(code -> code >= 400 && code <= 599)
+                    .map(Arguments::of);
         }
     }
 }

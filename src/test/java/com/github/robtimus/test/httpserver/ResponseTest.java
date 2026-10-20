@@ -61,13 +61,12 @@ import org.apache.hc.core5.http.message.BasicHttpResponse;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ArgumentsSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.github.robtimus.io.function.IOConsumer;
 import com.github.robtimus.junit.support.extension.testresource.EOL;
 import com.github.robtimus.junit.support.extension.testresource.TestResource;
 import com.github.robtimus.test.httpserver.Response.Body.ContentProvider;
-import com.github.robtimus.test.httpserver.StatusCodeTest.SupportedStatusCodeProvider;
 
 @SuppressWarnings("nls")
 class ResponseTest extends HttpTestServerTestBase {
@@ -867,11 +866,11 @@ class ResponseTest extends HttpTestServerTestBase {
         class ForStatusCodeTest {
 
             @ParameterizedTest
-            @ArgumentsSource(SupportedStatusCodeProvider.class)
-            void testSupportedStatusCode(int statusCode) throws IOException {
-                Response.Body body = assertIsPresent(Response.Body.forStatusCode(statusCode));
+            @EnumSource(StatusCode.class)
+            void testSupportedStatusCode(StatusCode statusCode) throws IOException {
+                Response.Body body = assertIsPresent(Response.Body.forStatusCode(statusCode.value()));
 
-                String expected = new BasicHttpResponse(statusCode).getReasonPhrase();
+                String expected = new BasicHttpResponse(statusCode.value()).getReasonPhrase();
                 expected = StatusCodeTest.REASON_PHRASE_MAPPING.getOrDefault(expected, expected);
 
                 assertEqualContent(expected, US_ASCII, body);

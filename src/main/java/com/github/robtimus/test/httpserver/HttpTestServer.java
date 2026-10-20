@@ -230,7 +230,7 @@ public final class HttpTestServer extends HttpServer {
                 }
             }
             if (requestHandler == null) {
-                jettyResponse.setStatus(StatusCode.NOT_IMPLEMENTED);
+                jettyResponse.setStatus(StatusCode.NOT_IMPLEMENTED.value());
                 callback.succeeded();
                 return true;
             }
@@ -304,7 +304,7 @@ public final class HttpTestServer extends HttpServer {
         public boolean handle(org.eclipse.jetty.server.Request request, org.eclipse.jetty.server.Response response, Callback callback)
                 throws Exception {
 
-            response.setStatus(StatusCode.INTERNAL_SERVER_ERROR);
+            response.setStatus(StatusCode.INTERNAL_SERVER_ERROR.value());
             response.getHeaders().clear();
 
             callback.succeeded();

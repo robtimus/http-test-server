@@ -30,6 +30,7 @@ import java.util.OptionalLong;
 import java.util.Set;
 import com.github.robtimus.test.httpserver.Header;
 import com.github.robtimus.test.httpserver.Parameter;
+import com.github.robtimus.test.httpserver.StatusCode;
 
 /**
  * A factory for URIs to endpoints similar to those of <a href="https://httpbin.org/">https://httpbin.org/</a>.
@@ -162,6 +163,18 @@ public final class HttpBinUris {
      */
     public static URI status(URI baseUri, int code) {
         return addPath(baseUri, "/status/" + code);
+    }
+
+    /**
+     * Returns a URI for {@link HttpBinEndpoints#status()}.
+     *
+     * @param baseUri The base URI for the URI.
+     * @param code The status code to return.
+     * @return A URI relative to the base URI for {@link HttpBinEndpoints#status()}.
+     * @throws NullPointerException If the given base URI or status code is {@code null}.
+     */
+    public static URI status(URI baseUri, StatusCode code) {
+        return status(baseUri, code.value());
     }
 
     // Request inspection

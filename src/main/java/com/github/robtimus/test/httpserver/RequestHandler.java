@@ -94,7 +94,7 @@ public interface RequestHandler {
     }
 
     private static Supplier<Response.Body> unauthorizedBody() {
-        return () -> Response.Body.fromString(StatusCode.internalReasonPhrase(StatusCode.UNAUTHORIZED), ContentType.TEXT_PLAIN).build();
+        return () -> Response.Body.forStatusCode(StatusCode.UNAUTHORIZED);
     }
 
     /**
@@ -173,7 +173,7 @@ public interface RequestHandler {
     }
 
     private static Supplier<Response.Body> methodNotAllowedBody() {
-        return () -> Response.Body.fromString(StatusCode.internalReasonPhrase(StatusCode.METHOD_NOT_ALLOWED), ContentType.TEXT_PLAIN).build();
+        return () -> Response.Body.forStatusCode(StatusCode.METHOD_NOT_ALLOWED);
     }
 
     /**
@@ -253,7 +253,7 @@ public interface RequestHandler {
     }
 
     private static Supplier<Response.Body> unsupportedMediaTypeBody() {
-        return () -> Response.Body.fromString(StatusCode.internalReasonPhrase(StatusCode.UNSUPPORTED_MEDIA_TYPE), ContentType.TEXT_PLAIN).build();
+        return () -> Response.Body.forStatusCode(StatusCode.UNSUPPORTED_MEDIA_TYPE);
     }
 
     /**
@@ -276,6 +276,19 @@ public interface RequestHandler {
             response.setStatusCode(statusCode);
             Response.Body.forStatusCode(statusCode).ifPresent(response::setBody);
         };
+    }
+
+    /**
+     * Returns a {@code RequestHandler} that sets a specific HTTP status code representing an error.
+     * The response will have a plain text body containing the reason phrase for the status code.
+     *
+     * @param statusCode The HTTP status code to set.
+     * @return A {@code RequestHandler} that sets the given HTTP status code.
+     * @throws NullPointerException If the given status code is {@code null}.
+     * @throws IllegalArgumentException If the given status code's {@linkplain StatusCode#value() value} is less than 400.
+     */
+    static RequestHandler setErrorCode(StatusCode statusCode) {
+        return setErrorCode(statusCode.value());
     }
 
     /**

@@ -193,7 +193,7 @@ public final class HttpBinEndpoints {
         return createEndpoint("/hidden-basic-auth/(?<user>[^/]+)/(?<passwd>[^/]+)", "GET", basicAuth(StatusCode.NOT_FOUND));
     }
 
-    private static RequestHandler basicAuth(int failureStatusCode) {
+    private static RequestHandler basicAuth(StatusCode failureStatusCode) {
         return (request, response) -> {
             String user = request.pathMatchResult().group("user");
             String passwd = request.pathMatchResult().group("passwd");
@@ -1087,7 +1087,7 @@ public final class HttpBinEndpoints {
                             .firstValue("status_code"))
                     .map(Integer::valueOf)
                     .filter(code -> code >= 300 && code < 400)
-                    .orElse(StatusCode.FOUND);
+                    .orElse(StatusCode.FOUND.value());
 
             response.setStatusCode(statusCode);
             response.addHeader(LOCATION_HEADER, url);
@@ -1184,6 +1184,10 @@ public final class HttpBinEndpoints {
         respondJson(response, StatusCode.OK, responseObject);
     }
 
+    private static void respondJson(Response response, StatusCode statusCode, JSONObject responseObject) {
+        respondJson(response, statusCode.value(), responseObject);
+    }
+
     private static void respondJson(Response response, int statusCode, JSONObject responseObject) {
         response.setStatusCode(statusCode);
         response.setBody(Response.Body.fromString(responseObject.toString(2), ContentType.APPLICATION_JSON));
@@ -1193,7 +1197,7 @@ public final class HttpBinEndpoints {
         respondJson(request, response, StatusCode.OK, fields);
     }
 
-    private static void respondJson(Request request, Response response, int statusCode, RequestField... fields) throws IOException {
+    private static void respondJson(Request request, Response response, StatusCode statusCode, RequestField... fields) throws IOException {
         Set<RequestField> fieldSet = EnumSet.of(fields[0], fields);
         JSONObject responseJson = RequestField.toJson(request, fieldSet);
         respondJson(response, statusCode, responseJson);
