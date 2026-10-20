@@ -174,15 +174,35 @@ public final class ContentType {
     public static final ContentType TEXT_EVENT_STREAM = create(TEXT_TYPE, "event-stream", UTF_8);
 
     /**
+     * A content type constant for <code>application/&#42;</code>.
+     */
+    public static final ContentType APPLICATION_WILDCARD = create(APPLICATION_TYPE, WILDCARD_TYPE);
+
+    /**
+     * A content type constant for <code>image/&#42;</code>.
+     */
+    public static final ContentType IMAGE_WILDCARD = create(IMAGE_TYPE, WILDCARD_TYPE);
+
+    /**
+     * A content type constant for <code>multipart/&#42;</code>.
+     */
+    public static final ContentType MULTIPART_WILDCARD = create(MULTIPART_TYPE, WILDCARD_TYPE);
+
+    /**
+     * A content type constant for <code>text/&#42;</code>.
+     */
+    public static final ContentType TEXT_WILDCARD = create(TEXT_TYPE, WILDCARD_TYPE);
+
+    /**
      * A content type constant for <code>&#42;/&#42;</code>.
      */
     public static final ContentType WILDCARD = create(WILDCARD_TYPE, WILDCARD_TYPE);
 
     private static final Map<String, ContentType> WILDCARDS = Map.of(
-            APPLICATION_TYPE, create(APPLICATION_TYPE, WILDCARD_TYPE),
-            IMAGE_TYPE, create(IMAGE_TYPE, WILDCARD_TYPE),
-            MULTIPART_TYPE, create(MULTIPART_TYPE, WILDCARD_TYPE),
-            TEXT_TYPE, create(TEXT_TYPE, WILDCARD_TYPE),
+            APPLICATION_TYPE, APPLICATION_WILDCARD,
+            IMAGE_TYPE, IMAGE_WILDCARD,
+            MULTIPART_TYPE, MULTIPART_WILDCARD,
+            TEXT_TYPE, TEXT_WILDCARD,
             WILDCARD_TYPE, WILDCARD);
 
     private static final String TOKEN = "[\u0021-\u007e&&[^()<>@,;:\\\\\"/\\[\\]?=]]";

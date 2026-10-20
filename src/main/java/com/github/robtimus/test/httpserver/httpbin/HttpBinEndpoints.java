@@ -980,7 +980,7 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint image() {
         return createEndpoint("/image", "GET", RequestHandler.switchAccept()
-                .caseWhen(null, ContentType.IMAGE_PNG, ContentType.wildcard("image")).then((request, response) -> pngImage(response))
+                .caseWhen(null, ContentType.IMAGE_PNG, ContentType.IMAGE_WILDCARD).then((request, response) -> pngImage(response))
                 .caseWhen(ContentType.IMAGE_WEBP).then((request, response) -> webpImage(response))
                 .caseWhen(ContentType.IMAGE_SVG).then((request, response) -> svgImage(response))
                 .caseWhen(ContentType.IMAGE_JPEG).then((request, response) -> jpegImage(response))

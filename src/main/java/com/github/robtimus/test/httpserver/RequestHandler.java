@@ -317,7 +317,7 @@ public interface RequestHandler {
      * <pre>{@code
      * RequestHandler handler = RequestHandler.switchAccept()
      *         .caseWhen(ContentType.IMAGE_WEBP).then((request, response) -> returnWebpImage(response))
-     *         .caseWhen(ContentType.IMAGE_PNG, ContentType.wildcard("image"), null).then((request, response) -> returnPngImage(response))
+     *         .caseWhen(ContentType.IMAGE_PNG, ContentType.IMAGE_WILDCARD, null).then((request, response) -> returnPngImage(response))
      *         .caseWhen(ContentType.IMAGE_SVG).then((request, response) -> returnSvgImage(response))
      *         .orElse(RequestHandler.setErrorCode(StatusCode.NOT_ACCEPTABLE));
      * }</pre>
