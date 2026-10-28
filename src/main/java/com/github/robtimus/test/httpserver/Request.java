@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.charset.Charset;
+import java.security.Principal;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -34,6 +35,7 @@ import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.eclipse.jetty.http.HttpHeader;
@@ -43,6 +45,7 @@ import org.eclipse.jetty.http.MultiPartConfig;
 import org.eclipse.jetty.http.MultiPartFormData;
 import org.eclipse.jetty.io.Content;
 import org.eclipse.jetty.util.URIUtil;
+import com.github.robtimus.test.httpserver.auth.HttpAuthenticator;
 
 /**
  * A representation of an HTTP request.
@@ -66,6 +69,8 @@ public final class Request {
     private final Cookies cookies;
     private final Optional<Body> body;
 
+    private Optional<Principal> principal;
+
     Request(org.eclipse.jetty.server.Request jettyRequest, PathMatchResult pathMatchResult) throws IOException {
         this.jettyRequest = jettyRequest;
         this.pathMatchResult = pathMatchResult;
@@ -77,6 +82,8 @@ public final class Request {
         this.headers = new Headers(jettyRequest.getHeaders());
         this.cookies = new Cookies(org.eclipse.jetty.server.Request.getCookies(jettyRequest));
         this.body = Optional.ofNullable(toBody(jettyRequest));
+
+        this.principal = Optional.empty();
     }
 
     private static HttpVersion getHttpVersion(org.eclipse.jetty.server.Request jettyRequest) {
@@ -195,6 +202,24 @@ public final class Request {
      */
     public Optional<Body> body() {
         return body;
+    }
+
+    /**
+     * Returns a {@link Principal} representing the current authenticated user. User authentication must be done through one of the following methods:
+     * <ul>
+     *   <li>{@link RequestHandler#requireAuthorization(HttpAuthenticator, RequestHandler)}</li>
+     *   <li>{@link RequestHandler#requireAuthorization(HttpAuthenticator, RequestHandler, Supplier)}</li>
+     * </ul>
+     *
+     * @return An {@link Optional} describing a {@link Principal} representing the current authenticated user,
+     *         or {@link Optional#empty()} if no authenticated user was provided.
+     */
+    public Optional<Principal> principal() {
+        return principal;
+    }
+
+    void setPrincipal(Principal principal) {
+        this.principal = Optional.ofNullable(principal);
     }
 
     /**

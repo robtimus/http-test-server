@@ -26,12 +26,21 @@ import org.junit.jupiter.api.Test;
 @SuppressWarnings("nls")
 class AuthenticationResultTest {
 
-    @Test
-    void testSuccess() {
-        AuthenticationResult authenticationResult = AuthenticationResult.success();
+    @Nested
+    class Success {
 
-        assertInstanceOf(AuthenticationResult.Success.class, authenticationResult);
-        assertEquals("AuthenticationResult.Success", authenticationResult.toString());
+        @Test
+        void testNullPrincipal() {
+            assertThrows(NullPointerException.class, () -> AuthenticationResult.success(null));
+        }
+
+        @Test
+        void testNonNullPrincipal() {
+            AuthenticationResult authenticationResult = AuthenticationResult.success(new BasicPrincipal("test"));
+
+            assertInstanceOf(AuthenticationResult.Success.class, authenticationResult);
+            assertEquals("AuthenticationResult.Success[principal=Basic[username=test]]", authenticationResult.toString());
+        }
     }
 
     @Nested
@@ -52,5 +61,13 @@ class AuthenticationResultTest {
             assertEquals(challenge, failure.challenge());
             assertEquals("AuthenticationResult.Failure[challenge=Basic realm=\"test\"]", authenticationResult.toString());
         }
+    }
+
+    @Test
+    void testNone() {
+        AuthenticationResult authenticationResult = AuthenticationResult.NONE;
+
+        assertInstanceOf(AuthenticationResult.None.class, authenticationResult);
+        assertEquals("AuthenticationResult.None", authenticationResult.toString());
     }
 }

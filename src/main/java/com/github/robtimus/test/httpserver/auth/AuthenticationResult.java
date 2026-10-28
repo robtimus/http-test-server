@@ -17,6 +17,7 @@
 
 package com.github.robtimus.test.httpserver.auth;
 
+import java.security.Principal;
 import java.util.Objects;
 
 /**
@@ -27,7 +28,7 @@ import java.util.Objects;
 @SuppressWarnings("nls")
 public abstract sealed class AuthenticationResult {
 
-    private static final AuthenticationResult SUCCESS = new Success();
+    static final AuthenticationResult NONE = new None();
 
     private AuthenticationResult() {
     }
@@ -35,10 +36,14 @@ public abstract sealed class AuthenticationResult {
     /**
      * Returns an authentication result that represents successful authentication.
      *
+     * @param principal A {@link Principal} representing the authenticated user.
      * @return An authentication result that represents successful authentication.
+     * @throws NullPointerException If the given {@link Principal} is {@code null}.
      */
-    public static AuthenticationResult success() {
-        return SUCCESS;
+    public static AuthenticationResult success(Principal principal) {
+        Objects.requireNonNull(principal);
+
+        return new Success(principal);
     }
 
     /**
@@ -61,12 +66,24 @@ public abstract sealed class AuthenticationResult {
      */
     public static final class Success extends AuthenticationResult {
 
-        private Success() {
+        private final Principal principal;
+
+        private Success(Principal principal) {
+            this.principal = principal;
+        }
+
+        /**
+         * Returns a {@link Principal} representing the authenticated user.
+         *
+         * @return A {@link Principal} representing the authenticated user.
+         */
+        public Principal principal() {
+            return principal;
         }
 
         @Override
         public String toString() {
-            return "AuthenticationResult.Success";
+            return "AuthenticationResult.Success[principal=" + principal + "]";
         }
     }
 
@@ -95,6 +112,23 @@ public abstract sealed class AuthenticationResult {
         @Override
         public String toString() {
             return "AuthenticationResult.Failure[challenge=" + challenge + "]";
+        }
+    }
+
+    /**
+     * Represents the result of authenticating without a {@code Authorization} or {@code Proxy-Authorization} header.
+     * This can only be returned from {@link HttpAuthenticator#optional(HttpAuthenticator)}.
+     *
+     * @author Rob Spoor
+     */
+    public static final class None extends AuthenticationResult {
+
+        private None() {
+        }
+
+        @Override
+        public String toString() {
+            return "AuthenticationResult.None";
         }
     }
 }

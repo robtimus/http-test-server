@@ -65,12 +65,12 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
     private static HttpTestProxy proxy;
 
     @BeforeAll
-    static void startServer() {
+    static void startProxy() {
         proxy = assertDoesNotThrow(HttpTestProxy::start);
     }
 
     @AfterAll
-    static void closeServer() throws Exception {
+    static void closeProxy() throws Exception {
         proxy.close();
     }
 

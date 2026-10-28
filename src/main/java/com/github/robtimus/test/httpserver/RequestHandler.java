@@ -88,6 +88,9 @@ public interface RequestHandler {
                 response.addHeader(HttpHeader.WWW_AUTHENTICATE.asString(), failure.challenge().value());
                 response.setBody(bodySupplier.get());
             } else {
+                if (authenticationResult instanceof AuthenticationResult.Success success) {
+                    request.setPrincipal(success.principal());
+                }
                 handler.handle(request, response);
             }
         };

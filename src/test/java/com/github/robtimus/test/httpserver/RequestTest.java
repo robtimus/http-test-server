@@ -647,6 +647,19 @@ class RequestTest extends HttpTestServerTestBase {
         }
     }
 
+    @Nested
+    class PrincipalTest {
+
+        // Principals set through RequestHandler.requireAuthorization are tested in RequestHandlerTest.RequireAuthorizationTest
+
+        @Test
+        void testNoPrincipalByDefault() throws IOException {
+            ClassicHttpRequest httpRequest = new HttpGet(baseUri());
+
+            testRequest(httpRequest, request -> OptionalAssertions.assertIsEmpty(request.principal()));
+        }
+    }
+
     @Test
     void testRemoteAddress() throws IOException {
         ClassicHttpRequest httpRequest = new HttpGet(baseUri());

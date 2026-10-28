@@ -85,7 +85,7 @@ public final class HttpTestProxy extends HttpServer {
     public static final class Starter extends HttpServer.Starter<HttpTestProxy> {
 
         private boolean useForwardedHeader = false;
-        private HttpAuthenticator authenticator = authorization -> AuthenticationResult.success();
+        private HttpAuthenticator authenticator = null;
 
         private Starter() {
             super("http-test-proxy");
@@ -162,11 +162,13 @@ public final class HttpTestProxy extends HttpServer {
 
         @Override
         protected boolean handleAuthentication(Request request, Response response, String address) {
-            String proxyAuthorization = request.getHeaders().get(HttpHeader.PROXY_AUTHORIZATION);
-            AuthenticationResult authenticationResult = authenticator.authenticate(proxyAuthorization);
-            if (authenticationResult instanceof AuthenticationResult.Failure failure) {
-                response.getHeaders().add(HttpHeader.PROXY_AUTHENTICATE, failure.challenge().value());
-                return false;
+            if (authenticator != null) {
+                String proxyAuthorization = request.getHeaders().get(HttpHeader.PROXY_AUTHORIZATION);
+                AuthenticationResult authenticationResult = authenticator.authenticate(proxyAuthorization);
+                if (authenticationResult instanceof AuthenticationResult.Failure failure) {
+                    response.getHeaders().add(HttpHeader.PROXY_AUTHENTICATE, failure.challenge().value());
+                    return false;
+                }
             }
             return true;
         }
@@ -184,12 +186,15 @@ public final class HttpTestProxy extends HttpServer {
 
         @Override
         public boolean handle(Request clientToProxyRequest, Response proxyToClientResponse, Callback proxyToClientCallback) {
-            String proxyAuthorization = clientToProxyRequest.getHeaders().get(HttpHeader.PROXY_AUTHORIZATION);
-            AuthenticationResult authenticationResult = authenticator.authenticate(proxyAuthorization);
-            if (authenticationResult instanceof AuthenticationResult.Failure failure) {
-                proxyToClientResponse.getHeaders().add(HttpHeader.PROXY_AUTHENTICATE, failure.challenge().value());
-                Response.writeError(clientToProxyRequest, proxyToClientResponse, proxyToClientCallback, HttpStatus.PROXY_AUTHENTICATION_REQUIRED_407);
-                return true;
+            if (authenticator != null) {
+                String proxyAuthorization = clientToProxyRequest.getHeaders().get(HttpHeader.PROXY_AUTHORIZATION);
+                AuthenticationResult authenticationResult = authenticator.authenticate(proxyAuthorization);
+                if (authenticationResult instanceof AuthenticationResult.Failure failure) {
+                    proxyToClientResponse.getHeaders().add(HttpHeader.PROXY_AUTHENTICATE, failure.challenge().value());
+                    Response.writeError(clientToProxyRequest, proxyToClientResponse, proxyToClientCallback,
+                            HttpStatus.PROXY_AUTHENTICATION_REQUIRED_407);
+                    return true;
+                }
             }
             return super.handle(clientToProxyRequest, proxyToClientResponse, proxyToClientCallback);
         }

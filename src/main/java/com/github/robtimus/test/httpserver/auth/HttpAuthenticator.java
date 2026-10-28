@@ -68,7 +68,7 @@ public interface HttpAuthenticator {
 
     /**
      * Returns an authenticator that delegates to another authenticator if an {@code Authorization} or {@code Proxy-Authorization} header is found.
-     * Otherwise it will not fail authentication.
+     * Otherwise it will return an instance of {@link AuthenticationResult.None}.
      *
      * @param authenticator The authenticator to delegate to if an {@code Authorization} or {@code Proxy-Authorization} header is found.
      * @return An authenticator that delegates to another authenticator if an {@code Authorization} or {@code Proxy-Authorization} header is found,
@@ -79,7 +79,7 @@ public interface HttpAuthenticator {
         Objects.requireNonNull(authenticator);
 
         return auth -> auth == null
-                ? AuthenticationResult.success()
+                ? AuthenticationResult.NONE
                 : authenticator.authenticate(auth);
     }
 
@@ -109,7 +109,7 @@ public interface HttpAuthenticator {
             String password = credentials.substring(index + 1);
 
             return credentialPredicate.test(username, password)
-                    ? AuthenticationResult.success()
+                    ? AuthenticationResult.success(new BasicPrincipal(username))
                     : AuthenticationResult.failed(challengeSupplier.get());
         };
     }

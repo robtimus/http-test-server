@@ -23,12 +23,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import java.io.IOException;
+import java.security.Principal;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.apache.hc.client5.http.classic.methods.HttpDelete;
@@ -78,7 +81,9 @@ class RequestHandlerTest extends HttpTestServerTestBase {
 
         @Test
         void testValidAuthorization() throws IOException {
-            RequestHandler handler = mock(RequestHandler.class);
+            FailureCaptor failureCaptor = FailureCaptor.create();
+            RequestHandler handler = spyHandler(failureCaptor.captureFailure(
+                    (request, response) -> assertEquals(Optional.of("test-user"), request.principal().map(Principal::getName))));
 
             HttpAuthenticator authenticator = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
             addEndpoint(".*", RequestHandler.requireAuthorization(authenticator, handler));
@@ -86,6 +91,30 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             ClassicHttpRequest request = new HttpGet(baseUri());
             request.addHeader("Authorization", "Basic " + Base64.getEncoder().encodeToString("test-user:test-pass".getBytes(UTF_8)));
             sendRequest(request, response -> {
+                failureCaptor.throwFailure();
+
+                assertEquals(200, response.getCode());
+                assertNoHeader(response, "WWW-Authenticate");
+            });
+
+            verify(handler).handle(any(), any());
+            verifyNoMoreInteractions(handler);
+        }
+
+        @Test
+        void testOptionalAuthorization() throws IOException {
+            FailureCaptor failureCaptor = FailureCaptor.create();
+            RequestHandler handler = spyHandler(failureCaptor.captureFailure(
+                    (request, response) -> assertEquals(Optional.empty(), request.principal())));
+
+            HttpAuthenticator authenticator = HttpAuthenticator.optional(
+                    HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test")));
+            addEndpoint(".*", RequestHandler.requireAuthorization(authenticator, handler));
+
+            ClassicHttpRequest request = new HttpGet(baseUri());
+            sendRequest(request, response -> {
+                failureCaptor.throwFailure();
+
                 assertEquals(200, response.getCode());
                 assertNoHeader(response, "WWW-Authenticate");
             });
@@ -642,5 +671,17 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                     .filter(code -> code >= 400 && code <= 599)
                     .map(Arguments::of);
         }
+    }
+
+    private static RequestHandler spyHandler(RequestHandler handler) {
+        class SpyableRequestHandler implements RequestHandler {
+
+            @Override
+            public void handle(Request request, Response response) throws IOException {
+                handler.handle(request, response);
+            }
+        }
+
+        return spy(new SpyableRequestHandler());
     }
 }
