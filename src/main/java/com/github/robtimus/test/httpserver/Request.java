@@ -218,6 +218,26 @@ public final class Request {
         return principal;
     }
 
+    /**
+     * Returns a {@link Principal} representing the current authenticated user of a specific type. Like for {@link #principal()},user authentication
+     * must be done through one of the following methods:
+     * <ul>
+     *   <li>{@link RequestHandler#requireAuthorization(HttpAuthenticator, RequestHandler)}</li>
+     *   <li>{@link RequestHandler#requireAuthorization(HttpAuthenticator, RequestHandler, Supplier)}</li>
+     * </ul>
+     *
+     * @param <P> The type of {@link Principal} to return.
+     * @param principalType The type of {@link Principal} to return.
+     * @return An {@link Optional} describing a {@link Principal} representing the current authenticated user of the given type,
+     *         or {@link Optional#empty()} if no authenticated user was provided or it was not an instance of the given type.
+     * @throws NullPointerException If the given type is {@code null}.
+     */
+    public <P extends Principal> Optional<P> principal(Class<P> principalType) {
+        return principal()
+                .filter(principalType::isInstance)
+                .map(principalType::cast);
+    }
+
     void setPrincipal(Principal principal) {
         this.principal = Optional.ofNullable(principal);
     }

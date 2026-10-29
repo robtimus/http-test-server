@@ -48,6 +48,7 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import org.apache.hc.client5.http.auth.BasicUserPrincipal;
 import org.apache.hc.client5.http.classic.HttpClient;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
@@ -656,7 +657,10 @@ class RequestTest extends HttpTestServerTestBase {
         void testNoPrincipalByDefault() throws IOException {
             ClassicHttpRequest httpRequest = new HttpGet(baseUri());
 
-            testRequest(httpRequest, request -> OptionalAssertions.assertIsEmpty(request.principal()));
+            testRequest(httpRequest, request -> {
+                OptionalAssertions.assertIsEmpty(request.principal());
+                OptionalAssertions.assertIsEmpty(request.principal(BasicUserPrincipal.class));
+            });
         }
     }
 

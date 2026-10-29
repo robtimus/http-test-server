@@ -34,6 +34,7 @@ import java.util.Base64;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
+import org.apache.hc.client5.http.auth.BasicUserPrincipal;
 import org.apache.hc.client5.http.classic.methods.HttpDelete;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
@@ -82,8 +83,10 @@ class RequestHandlerTest extends HttpTestServerTestBase {
         @Test
         void testValidAuthorization() throws IOException {
             FailureCaptor failureCaptor = FailureCaptor.create();
-            RequestHandler handler = spyHandler(failureCaptor.captureFailure(
-                    (request, response) -> assertEquals(Optional.of("test-user"), request.principal().map(Principal::getName))));
+            RequestHandler handler = spyHandler(failureCaptor.captureFailure((request, response) -> {
+                assertEquals(Optional.of("test-user"), request.principal().map(Principal::getName));
+                assertEquals(Optional.empty(), request.principal(BasicUserPrincipal.class));
+            }));
 
             HttpAuthenticator authenticator = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
             addEndpoint(".*", RequestHandler.requireAuthorization(authenticator, handler));
@@ -104,8 +107,10 @@ class RequestHandlerTest extends HttpTestServerTestBase {
         @Test
         void testOptionalAuthorization() throws IOException {
             FailureCaptor failureCaptor = FailureCaptor.create();
-            RequestHandler handler = spyHandler(failureCaptor.captureFailure(
-                    (request, response) -> assertEquals(Optional.empty(), request.principal())));
+            RequestHandler handler = spyHandler(failureCaptor.captureFailure((request, response) -> {
+                assertEquals(Optional.empty(), request.principal());
+                assertEquals(Optional.empty(), request.principal(BasicUserPrincipal.class));
+            }));
 
             HttpAuthenticator authenticator = HttpAuthenticator.optional(
                     HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test")));
