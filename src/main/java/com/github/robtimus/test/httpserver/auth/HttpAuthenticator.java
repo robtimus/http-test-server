@@ -18,6 +18,7 @@
 package com.github.robtimus.test.httpserver.auth;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import java.security.Principal;
 import java.util.Base64;
 import java.util.Map;
 import java.util.Objects;
@@ -27,6 +28,9 @@ import java.util.function.Supplier;
 
 /**
  * An authenticator for {@code Authorization} and {@code Proxy-Authorization} header values.
+ * <p>
+ * Usually, an {@link HttpAuthenticator} implementation for a specific authorization scheme comes with its scheme-specific {@link Principal} and
+ * {@link Challenge} classes. For instance, for {@code Basic} authentication classes {@link BasicPrincipal} and {@link BasicChallenge} exist.
  *
  * @author Rob Spoor
  */
