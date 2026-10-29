@@ -63,27 +63,57 @@ final class HttpAuthenticatorTest {
         }
 
         @Test
-        void testThisFails() {
-            HttpAuthenticator first = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
-            HttpAuthenticator second = HttpAuthenticator.basic("test-user2", "test-pass2", () -> new BasicChallenge("test2"));
+        void testThisReturnsNone() {
+            HttpAuthenticator first = authorization -> AuthenticationResult.NONE;
+            HttpAuthenticator second = mock();
 
             HttpAuthenticator combined = first.or(second);
 
-            AuthenticationResult authenticationResult = combined.authenticate(getBasicAuthorization("test-user2", "test-pass2"));
+            AuthenticationResult authenticationResult = combined.authenticate(getBasicAuthorization("test-user", "test-pass"));
 
-            assertAuthenticationSuccess(authenticationResult);
+            assertAuthenticationNone(authenticationResult);
+
+            verifyNoInteractions(second);
         }
 
-        @Test
-        void testBothFail() {
-            HttpAuthenticator first = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
-            HttpAuthenticator second = HttpAuthenticator.basic("test-user2", "test-pass2", () -> new BasicChallenge("test2"));
+        @Nested
+        class ThisFails {
 
-            HttpAuthenticator combined = first.or(second);
+            @Test
+            void testOtherSucceeds() {
+                HttpAuthenticator first = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
+                HttpAuthenticator second = HttpAuthenticator.basic("test-user2", "test-pass2", () -> new BasicChallenge("test2"));
 
-            AuthenticationResult authenticationResult = combined.authenticate(getBasicAuthorization("test-user3", "test-pass3"));
+                HttpAuthenticator combined = first.or(second);
 
-            assertAuthenticationFailure(authenticationResult, "test");
+                AuthenticationResult authenticationResult = combined.authenticate(getBasicAuthorization("test-user2", "test-pass2"));
+
+                assertAuthenticationSuccess(authenticationResult);
+            }
+
+            @Test
+            void testOtherIsNone() {
+                HttpAuthenticator first = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
+                HttpAuthenticator second = authorization -> AuthenticationResult.NONE;
+
+                HttpAuthenticator combined = first.or(second);
+
+                AuthenticationResult authenticationResult = combined.authenticate(getBasicAuthorization("test-user2", "test-pass2"));
+
+                assertAuthenticationNone(authenticationResult);
+            }
+
+            @Test
+            void testOtherFails() {
+                HttpAuthenticator first = HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test"));
+                HttpAuthenticator second = HttpAuthenticator.basic("test-user2", "test-pass2", () -> new BasicChallenge("test2"));
+
+                HttpAuthenticator combined = first.or(second);
+
+                AuthenticationResult authenticationResult = combined.authenticate(getBasicAuthorization("test-user3", "test-pass3"));
+
+                assertAuthenticationFailure(authenticationResult, "test");
+            }
         }
     }
 
@@ -217,6 +247,10 @@ final class HttpAuthenticatorTest {
 
     private void assertAuthenticationFailure(AuthenticationResult authenticationResult) {
         assertAuthenticationFailure(authenticationResult, "test");
+    }
+
+    private void assertAuthenticationNone(AuthenticationResult authenticationResult) {
+        assertInstanceOf(AuthenticationResult.None.class, authenticationResult);
     }
 
     private void assertAuthenticationFailure(AuthenticationResult authenticationResult, String expectedRealm) {

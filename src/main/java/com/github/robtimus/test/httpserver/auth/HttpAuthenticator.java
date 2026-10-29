@@ -62,7 +62,7 @@ public interface HttpAuthenticator {
             AuthenticationResult authenticationResult = authenticate(auth);
             if (authenticationResult instanceof AuthenticationResult.Failure) {
                 AuthenticationResult otherAuthenticationResult = other.authenticate(auth);
-                if (otherAuthenticationResult instanceof AuthenticationResult.Success) {
+                if (!(otherAuthenticationResult instanceof AuthenticationResult.Failure)) {
                     return otherAuthenticationResult;
                 }
             }
