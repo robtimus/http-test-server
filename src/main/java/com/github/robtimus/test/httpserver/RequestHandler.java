@@ -53,8 +53,8 @@ public interface RequestHandler {
     void handle(Request request, Response response) throws IOException;
 
     /**
-     * Returns a {@code RequestHandler} that checks that requests have an allowed {@code Authorization} header value. If not the handler will set a
-     * 401 status code and a plain text {@code "Unauthorized"} body.
+     * Returns a {@code RequestHandler} that checks that requests have an allowed {@code Authorization} header value.
+     * If not the handler will set a 401 status code and a plain text {@code "Unauthorized"} body.
      *
      * @param authenticator The authenticator for {@code Authorization} header values.
      * @param handler The handler to delegate to if the request has an allowed method.
@@ -66,12 +66,12 @@ public interface RequestHandler {
     }
 
     /**
-     * Returns a {@code RequestHandler} that checks that requests have an allowed {@code Authorization} header value. If not the handler will set a
-     * 401 status code.
+     * Returns a {@code RequestHandler} that checks that requests have an allowed {@code Authorization} header value.
+     * If not the handler will set a 401 status code.
      *
      * @param authenticator The authenticator for {@code Authorization} header values.
      * @param handler The handler to delegate to if the request has an allowed method.
-     * @param bodySupplier A supplier for the response body.
+     * @param bodySupplier A supplier for the 401 response body.
      * @return A {@code RequestHandler} that checks that requests have an allowed {@code Authorization} header value.
      * @throws NullPointerException If the given authenticator, request handler or body supplier is {@code null}.
      */
@@ -101,8 +101,8 @@ public interface RequestHandler {
     }
 
     /**
-     * Returns a {@code RequestHandler} that checks that requests have an allowed method. If not the handler will set a 405 status code and a plain
-     * text {@code "Method Not Allowed"} body.
+     * Returns a {@code RequestHandler} that checks that requests have an allowed method.
+     * If not the handler will set a 405 status code and a plain text {@code "Method Not Allowed"} body.
      *
      * @param method The allowed method.
      * @param handler The handler to delegate to if the request has an allowed method.
@@ -114,11 +114,12 @@ public interface RequestHandler {
     }
 
     /**
-     * Returns a {@code RequestHandler} that checks that requests have an allowed method. If not the handler will set a 405 status code.
+     * Returns a {@code RequestHandler} that checks that requests have an allowed method.
+     * If not the handler will set a 405 status code.
      *
      * @param method The allowed method.
      * @param handler The handler to delegate to if the request has an allowed method.
-     * @param bodySupplier A supplier for the response body.
+     * @param bodySupplier A supplier for the 405 response body.
      * @return A {@code RequestHandler} that checks that requests have an allowed method.
      * @throws NullPointerException If the given method, request handler or body supplier is {@code null}.
      */
@@ -131,8 +132,8 @@ public interface RequestHandler {
     }
 
     /**
-     * Returns a {@code RequestHandler} that checks that requests have an allowed method. If not the handler will set a 405 status code and a plain
-     * text {@code "Method Not Allowed"} body.
+     * Returns a {@code RequestHandler} that checks that requests have an allowed method.
+     * If not the handler will set a 405 status code and a plain text {@code "Method Not Allowed"} body.
      *
      * @param methods The allowed methods.
      * @param handler The handler to delegate to if the request has an allowed method.
@@ -144,11 +145,12 @@ public interface RequestHandler {
     }
 
     /**
-     * Returns a {@code RequestHandler} that checks that requests have an allowed method. If not the handler will set a 405 status code.
+     * Returns a {@code RequestHandler} that checks that requests have an allowed method.
+     * If not the handler will set a 405 status code.
      *
      * @param methods The allowed methods.
      * @param handler The handler to delegate to if the request has an allowed method.
-     * @param bodySupplier A supplier for the response body.
+     * @param bodySupplier A supplier for the 405 response body.
      * @return A {@code RequestHandler} that checks that requests have an allowed method.
      * @throws NullPointerException If any of the given methods or the given request handler or body supplier is {@code null}.
      */
@@ -180,8 +182,8 @@ public interface RequestHandler {
     }
 
     /**
-     * Returns a {@code RequestHandler} that checks that requests have an allowed content type. If not the handler will set a 415 status code and a
-     * plain text {@code "Unsupported Media Type"} body.
+     * Returns a {@code RequestHandler} that checks that requests have an allowed content type.
+     * If not the handler will set a 415 status code and a plain text {@code "Unsupported Media Type"} body.
      *
      * @param contentType The allowed content type.
      * @param handler The handler to delegate to if the request has an allowed content type.
@@ -193,11 +195,12 @@ public interface RequestHandler {
     }
 
     /**
-     * Returns a {@code RequestHandler} that checks that requests have an allowed content type. If not the handler will set a 415 status code.
+     * Returns a {@code RequestHandler} that checks that requests have an allowed content type.
+     * If not the handler will set a 415 status code.
      *
      * @param contentType The allowed content type.
      * @param handler The handler to delegate to if the request has an allowed content type.
-     * @param bodySupplier A supplier for the response body.
+     * @param bodySupplier A supplier for the 415 response body.
      * @return A {@code RequestHandler} that checks that requests have an allowed content type.
      * @throws NullPointerException If the given content type, request handler or body supplier is {@code null}.
      */
@@ -210,8 +213,8 @@ public interface RequestHandler {
     }
 
     /**
-     * Returns a {@code RequestHandler} that checks that requests have an allowed content type. If not the handler will set a 415 status code and a
-     * plain text {@code "Unsupported Media Type"} body.
+     * Returns a {@code RequestHandler} that checks that requests have an allowed content type.
+     * If not the handler will set a 415 status code and a plain text {@code "Unsupported Media Type"} body.
      *
      * @param contentTypes The allowed content types.
      * @param handler The handler to delegate to if the request has an allowed content type.
@@ -223,11 +226,12 @@ public interface RequestHandler {
     }
 
     /**
-     * Returns a {@code RequestHandler} that checks that requests have an allowed content type. If not the handler will set a 415 status code.
+     * Returns a {@code RequestHandler} that checks that requests have an allowed content type.
+     * If not the handler will set a 415 status code.
      *
      * @param contentTypes The allowed content types.
      * @param handler The handler to delegate to if the request has an allowed content type.
-     * @param bodySupplier A supplier for the response body.
+     * @param bodySupplier A supplier for the 415 response body.
      * @return A {@code RequestHandler} that checks that requests have an allowed content type.
      * @throws NullPointerException If any of the given content types or the given request handler or body supplier is {@code null}.
      */
@@ -257,6 +261,108 @@ public interface RequestHandler {
 
     private static Supplier<Response.Body> unsupportedMediaTypeBody() {
         return () -> Response.Body.forStatusCode(StatusCode.UNSUPPORTED_MEDIA_TYPE);
+    }
+
+    /**
+     * Returns a {@code RequestHandler} that checks that requests have an {@code Accept} header that accepts the given content type.
+     * If not the handler will set a 406 status code and a plain text {@code "Not Acceptable"} body.
+     *
+     * @apiNote Content types will be matched using {@link ContentType#matches(ContentType)}, not on mime type like {@link #switchAccept()}.
+     *          That means that you can give specific content types instead of also having to give wildcards.
+     * @param contentType The acceptable content type.
+     * @param handler The handler to delegate to if the request has an {@code Accept} header that accepts the given content type.
+     * @return A {@code RequestHandler} that checks that requests have have an {@code Accept} header that accepts the given content type.
+     * @throws NullPointerException If the given content type, request handler or body supplier is {@code null}.
+     */
+    static RequestHandler requireAccept(ContentType contentType, RequestHandler handler) {
+        return requireAccept(contentType, handler, notAcceptableBody());
+    }
+
+    /**
+     * Returns a {@code RequestHandler} that checks that requests have an {@code Accept} header that accepts the given content type.
+     * If not the handler will set a 406 status code.
+     *
+     * @apiNote Content types will be matched using {@link ContentType#matches(ContentType)}, not on mime type like {@link #switchAccept()}.
+     *          That means that you can give specific content types instead of also having to give wildcards.
+     * @param contentType The acceptable content type.
+     * @param handler The handler to delegate to if the request has an {@code Accept} header that accepts the given content type.
+     * @param bodySupplier A supplier for the 406 response body.
+     * @return A {@code RequestHandler} that checks that requests have have an {@code Accept} header that accepts the given content type.
+     * @throws NullPointerException If the given content types, request handler or body supplier is {@code null}.
+     */
+    static RequestHandler requireAccept(ContentType contentType, RequestHandler handler, Supplier<Response.Body> bodySupplier) {
+        return requireAccept(List.of(contentType), handler, bodySupplier);
+    }
+
+    /**
+     * Returns a {@code RequestHandler} that checks that requests have an {@code Accept} header that accepts any of the given content types.
+     * If not the handler will set a 406 status code and a plain text {@code "Not Acceptable"} body.
+     *
+     * @apiNote Content types will be matched using {@link ContentType#matches(ContentType)}, not on mime type like {@link #switchAccept()}.
+     *          That means that you can give specific content types instead of also having to give wildcards.
+     * @param contentTypes The acceptable content types.
+     * @param handler The handler to delegate to if the request has an {@code Accept} header that accepts any of the given content types.
+     * @return A {@code RequestHandler} that checks that requests have have an {@code Accept} header that accepts any of the given content types.
+     * @throws NullPointerException If any of the given content types or the given request handler or body supplier is {@code null}.
+     */
+    static RequestHandler requireAccept(Collection<ContentType> contentTypes, RequestHandler handler) {
+        return requireAccept(contentTypes, handler, notAcceptableBody());
+    }
+
+    /**
+     * Returns a {@code RequestHandler} that checks that requests have an {@code Accept} header that accepts any of the given content types.
+     * If not the handler will set a 406 status code.
+     *
+     * @apiNote Content types will be matched using {@link ContentType#matches(ContentType)}, not on mime type like {@link #switchAccept()}.
+     *          That means that you can give specific content types instead of also having to give wildcards.
+     * @param contentTypes The acceptable content types.
+     * @param handler The handler to delegate to if the request has an {@code Accept} header that accepts any of the given content types.
+     * @param bodySupplier A supplier for the 406 response body.
+     * @return A {@code RequestHandler} that checks that requests have have an {@code Accept} header that accepts any of the given content types.
+     * @throws NullPointerException If any of the given content types or the given request handler or body supplier is {@code null}.
+     */
+    static RequestHandler requireAccept(Collection<ContentType> contentTypes, RequestHandler handler, Supplier<Response.Body> bodySupplier) {
+        contentTypes.forEach(Objects::requireNonNull);
+        Objects.requireNonNull(handler);
+        Objects.requireNonNull(bodySupplier);
+
+        return (request, response) -> {
+            List<ContentType> acceptableContentTypes = acceptableContentTypes(request);
+            for (ContentType contentType : contentTypes) {
+                if (accept(acceptableContentTypes, contentType, (act, ct) -> ct.matches(act)) > 0) {
+                    handler.handle(request, response);
+                    return;
+                }
+            }
+            response.setStatusCode(StatusCode.NOT_ACCEPTABLE);
+            response.setBody(bodySupplier.get());
+        };
+    }
+
+    private static List<ContentType> acceptableContentTypes(Request request) {
+        return request.headers()
+                .firstValue(HttpHeader.ACCEPT.asString())
+                .stream()
+                .flatMap(Header::splitValue)
+                .map(ContentType::parseLenient)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    private static double accept(Collection<ContentType> acceptableContentTypes, ContentType contentType,
+                                 BiPredicate<ContentType, ContentType> contentTypeMatcher) {
+
+        for (ContentType acceptableContentType : acceptableContentTypes) {
+            if (contentTypeMatcher.test(acceptableContentType, contentType)) {
+                String q = acceptableContentType.parameter("q").orElse(null);
+                return q != null ? Double.parseDouble(q) : 1;
+            }
+        }
+        return 0;
+    }
+
+    private static Supplier<Response.Body> notAcceptableBody() {
+        return () -> Response.Body.forStatusCode(StatusCode.NOT_ACCEPTABLE);
     }
 
     /**
@@ -330,24 +436,13 @@ public interface RequestHandler {
      * @return The created builder.
      */
     static SwitchBuilder<ContentType> switchAccept() {
-        Function<Request, List<ContentType>> acceptExtractor = request -> request.headers()
-                .firstValue(HttpHeader.ACCEPT.asString())
-                .stream()
-                .flatMap(Header::splitValue)
-                .map(ContentType::parseLenient)
-                .toList();
+        Function<Request, List<ContentType>> acceptExtractor = RequestHandler::acceptableContentTypes;
 
         SwitchBuilder.Matcher<List<ContentType>, ContentType> contentTypeMatcher = (contentTypes, match) -> {
             if (match == null) {
                 return contentTypes.isEmpty() ? 1 : 0;
             }
-            for (ContentType contentType : contentTypes) {
-                if (contentType.mimeType().equals(match.mimeType())) {
-                    String q = contentType.parameter("q").orElse(null);
-                    return q != null ? Double.parseDouble(q) : 1;
-                }
-            }
-            return 0;
+            return accept(contentTypes, match, (act, ct) -> act.mimeType().equals(ct.mimeType()));
         };
 
         return SwitchBuilder.of(acceptExtractor, contentTypeMatcher);
@@ -375,6 +470,8 @@ public interface RequestHandler {
      * @author Rob Spoor
      * @param <T> The type of object to use for each case.
      */
+    // This class is not part of the RequestHandler contract but a specific implementation
+    @SuppressWarnings("squid:S9398")
     final class SwitchBuilder<T> {
 
         private final List<Case<T>> cases;

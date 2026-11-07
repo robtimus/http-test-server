@@ -223,7 +223,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
     class RequireContentTypeTest {
 
         @Nested
-        class SingleContentMethodTest {
+        class SingleContentTypeTest {
 
             @Test
             void testNoContentType() throws IOException {
@@ -278,7 +278,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
         }
 
         @Nested
-        class MultipleContentMethodsTest {
+        class MultipleContentTypesTest {
 
             @Test
             void testNoContentType() throws IOException {
@@ -329,6 +329,172 @@ class RequestHandlerTest extends HttpTestServerTestBase {
                         assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Unsupported Media Type");
                     });
                 }
+
+                verifyNoInteractions(handler);
+            }
+        }
+    }
+
+    @Nested
+    class RequireAcceptTest {
+
+        @Nested
+        class SingleContentTypeTest {
+
+            @Test
+            void testNoAccept() throws IOException {
+                RequestHandler handler = mock(RequestHandler.class);
+
+                addEndpoint(".*", RequestHandler.requireAccept(ContentType.TEXT_PLAIN, handler));
+
+                ClassicHttpRequest request = new HttpGet(baseUri());
+                sendRequest(request, response -> {
+                    assertEquals(406, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Not Acceptable");
+                });
+
+                verifyNoInteractions(handler);
+            }
+
+            @ParameterizedTest
+            @ValueSource(strings = { "text/plain", "text/html", "text/xml" })
+            void testAcceptedExactly(String contentType) throws IOException {
+                RequestHandler handler = mock(RequestHandler.class);
+
+                addEndpoint(".*", RequestHandler.requireAccept(ContentType.parse(contentType), handler));
+
+                ClassicHttpRequest request = new HttpPost(baseUri());
+                request.addHeader("Accept", contentType);
+                sendRequest(request, response -> assertEquals(200, response.getCode()));
+
+                verify(handler).handle(any(), any());
+                verifyNoMoreInteractions(handler);
+            }
+
+            @ParameterizedTest
+            @ValueSource(strings = { "text/plain", "text/html", "text/xml" })
+            void testAcceptedOnTypeWildcard(String contentType) throws IOException {
+                RequestHandler handler = mock(RequestHandler.class);
+
+                addEndpoint(".*", RequestHandler.requireAccept(ContentType.parse(contentType), handler));
+
+                ClassicHttpRequest request = new HttpPost(baseUri());
+                request.addHeader("Accept", "application/xml,application/json,text/*;q=0.9");
+                sendRequest(request, response -> assertEquals(200, response.getCode()));
+
+                verify(handler).handle(any(), any());
+                verifyNoMoreInteractions(handler);
+            }
+
+            @ParameterizedTest
+            @ValueSource(strings = { "text/plain", "text/html", "text/xml" })
+            void testAcceptedOnWildcard(String contentType) throws IOException {
+                RequestHandler handler = mock(RequestHandler.class);
+
+                addEndpoint(".*", RequestHandler.requireAccept(ContentType.parse(contentType), handler));
+
+                ClassicHttpRequest request = new HttpPost(baseUri());
+                request.addHeader("Accept", "application/xml,application/json,*/*;q=0.8");
+                sendRequest(request, response -> assertEquals(200, response.getCode()));
+
+                verify(handler).handle(any(), any());
+                verifyNoMoreInteractions(handler);
+            }
+
+            @ParameterizedTest
+            @ValueSource(strings = { "application/xml", "application/xml", "image/png" })
+            void testNotAccepted(String contentType) throws IOException {
+                RequestHandler handler = mock(RequestHandler.class);
+
+                addEndpoint(".*", RequestHandler.requireContentType(ContentType.parse(contentType), handler));
+
+                ClassicHttpRequest request = new HttpPost(baseUri());
+                request.addHeader("Accept", "application/json,text/*;q=0.9");
+                sendRequest(request, response -> {
+                    assertEquals(415, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Unsupported Media Type");
+                });
+
+                verifyNoInteractions(handler);
+            }
+        }
+
+        @Nested
+        class MultipleContentTypesTest {
+
+            @Test
+            void testNoAccept() throws IOException {
+                RequestHandler handler = mock(RequestHandler.class);
+
+                addEndpoint(".*", RequestHandler.requireAccept(Set.of(ContentType.IMAGE_PNG, ContentType.TEXT_PLAIN), handler));
+
+                ClassicHttpRequest request = new HttpGet(baseUri());
+                sendRequest(request, response -> {
+                    assertEquals(406, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Not Acceptable");
+                });
+
+                verifyNoInteractions(handler);
+            }
+
+            @ParameterizedTest
+            @ValueSource(strings = { "text/plain", "text/html", "text/xml" })
+            void testAcceptedExactly(String contentType) throws IOException {
+                RequestHandler handler = mock(RequestHandler.class);
+
+                addEndpoint(".*", RequestHandler.requireAccept(Set.of(ContentType.IMAGE_PNG, ContentType.parse(contentType)), handler));
+
+                ClassicHttpRequest request = new HttpPost(baseUri());
+                request.addHeader("Accept", contentType);
+                sendRequest(request, response -> assertEquals(200, response.getCode()));
+
+                verify(handler).handle(any(), any());
+                verifyNoMoreInteractions(handler);
+            }
+
+            @ParameterizedTest
+            @ValueSource(strings = { "text/plain", "text/html", "text/xml" })
+            void testAcceptedOnTypeWildcard(String contentType) throws IOException {
+                RequestHandler handler = mock(RequestHandler.class);
+
+                addEndpoint(".*", RequestHandler.requireAccept(Set.of(ContentType.IMAGE_PNG, ContentType.parse(contentType)), handler));
+
+                ClassicHttpRequest request = new HttpPost(baseUri());
+                request.addHeader("Accept", "application/xml,application/json,text/*;q=0.9");
+                sendRequest(request, response -> assertEquals(200, response.getCode()));
+
+                verify(handler).handle(any(), any());
+                verifyNoMoreInteractions(handler);
+            }
+
+            @ParameterizedTest
+            @ValueSource(strings = { "text/plain", "text/html", "text/xml" })
+            void testAcceptedOnWildcard(String contentType) throws IOException {
+                RequestHandler handler = mock(RequestHandler.class);
+
+                addEndpoint(".*", RequestHandler.requireAccept(Set.of(ContentType.IMAGE_PNG, ContentType.parse(contentType)), handler));
+
+                ClassicHttpRequest request = new HttpPost(baseUri());
+                request.addHeader("Accept", "application/xml,application/json,*/*;q=0.8");
+                sendRequest(request, response -> assertEquals(200, response.getCode()));
+
+                verify(handler).handle(any(), any());
+                verifyNoMoreInteractions(handler);
+            }
+
+            @ParameterizedTest
+            @ValueSource(strings = { "application/xml", "application/xml", "image/png" })
+            void testNotAccepted(String contentType) throws IOException {
+                RequestHandler handler = mock(RequestHandler.class);
+
+                addEndpoint(".*", RequestHandler.requireContentType(Set.of(ContentType.IMAGE_WILDCARD, ContentType.parse(contentType)), handler));
+
+                ClassicHttpRequest request = new HttpPost(baseUri());
+                request.addHeader("Accept", "application/json,text/*;q=0.9");
+                sendRequest(request, response -> {
+                    assertEquals(415, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Unsupported Media Type");
+                });
 
                 verifyNoInteractions(handler);
             }
