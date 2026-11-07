@@ -33,6 +33,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.apache.hc.client5.http.auth.BasicUserPrincipal;
 import org.apache.hc.client5.http.classic.methods.HttpDelete;
@@ -44,6 +45,7 @@ import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.apache.hc.core5.http.message.BasicHttpResponse;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtensionContext;
@@ -830,6 +832,212 @@ class RequestHandlerTest extends HttpTestServerTestBase {
             response.addHeader("X-Method", request.method());
             response.addHeader("X-URI", request.uri().toString());
             response.addHeader("X-Path", request.path());
+        }
+    }
+
+    @Nested
+    class ChainBuilderTest {
+
+        @Nested
+        class SingleValues {
+
+            private RequestHandler lastHandler;
+            private RequestHandler handlerChain;
+
+            @BeforeEach
+            void setupHandlers() {
+                lastHandler = mock(RequestHandler.class);
+                handlerChain = RequestHandler.chain()
+                        .requireAuthorization(HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test")))
+                        .requireMethod("POST")
+                        .requireContentType(ContentType.TEXT_PLAIN)
+                        .requireAccept(ContentType.TEXT_PLAIN)
+                        .endWith(lastHandler);
+            }
+
+            @Test
+            void testAuthorizationHandlerAborts() throws IOException {
+                testRequest(request -> request.removeHeaders("Authorization"), response -> {
+                    assertEquals(401, response.getCode());
+                    assertHeader(response, "WWW-Authenticate", "Basic realm=\"test\"");
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Unauthorized");
+                });
+
+                verifyNoInteractions(lastHandler);
+            }
+
+            @Test
+            void testMethodHandlerAborts() throws IOException {
+                testRequest("PUT", response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Method Not Allowed");
+                });
+
+                verifyNoInteractions(lastHandler);
+            }
+
+            @Test
+            void testContentTypeHandlerAborts() throws IOException {
+                testRequest("POST", "application/json", response -> {
+                    assertEquals(415, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Unsupported Media Type");
+                });
+
+                verifyNoInteractions(lastHandler);
+            }
+
+            @Test
+            void testAcceptHandlerAborts() throws IOException {
+                testRequest(request -> request.setHeader("Accept", "application/json"), response -> {
+                    assertEquals(406, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Not Acceptable");
+                });
+
+                verifyNoInteractions(lastHandler);
+            }
+
+            @Test
+            void testNoHandlerAborts() throws IOException {
+                testRequest(response -> assertEquals(200, response.getCode()));
+
+                verify(lastHandler).handle(any(), any());
+                verifyNoMoreInteractions(lastHandler);
+            }
+
+            private void testRequest(ResponseAsserter responseAsserter) throws IOException {
+                testRequest("POST", responseAsserter);
+            }
+
+            private void testRequest(Consumer<ClassicHttpRequest> requestModifier, ResponseAsserter responseAsserter) throws IOException {
+                testRequest("POST", "text/plain", requestModifier, responseAsserter);
+            }
+
+            private void testRequest(String method, ResponseAsserter responseAsserter) throws IOException {
+                testRequest(method, "text/plain", responseAsserter);
+            }
+
+            private void testRequest(String method, String contentType, ResponseAsserter responseAsserter) throws IOException {
+                testRequest(method, contentType, null, responseAsserter);
+            }
+
+            private void testRequest(String method, String contentType, Consumer<ClassicHttpRequest> requestModifier,
+                                     ResponseAsserter responseAsserter) throws IOException {
+
+                addEndpoint(".*", handlerChain);
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, baseUri());
+                request.addHeader("Authorization", "Basic " + Base64.getEncoder().encodeToString("test-user:test-pass".getBytes(UTF_8)));
+                request.addHeader("Accept", "text/plain");
+                if (requestModifier != null) {
+                    requestModifier.accept(request);
+                }
+
+                try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.parse(contentType))) {
+                    request.setEntity(entity);
+                    sendRequest(request, responseAsserter);
+                }
+            }
+        }
+
+        @Nested
+        class MultipleValues {
+
+            private RequestHandler lastHandler;
+            private RequestHandler handlerChain;
+
+            @BeforeEach
+            void setupHandlers() {
+                lastHandler = mock(RequestHandler.class);
+                handlerChain = RequestHandler.chain()
+                        .requireAuthorization(HttpAuthenticator.basic("test-user", "test-pass", () -> new BasicChallenge("test")))
+                        .requireMethod(Set.of("POST", "GET"))
+                        .requireContentType(Set.of(ContentType.TEXT_PLAIN, ContentType.APPLICATION_XML))
+                        .requireAccept(Set.of(ContentType.TEXT_PLAIN, ContentType.APPLICATION_XML))
+                        .endWith(lastHandler);
+            }
+
+            @Test
+            void testAuthorizationHandlerAborts() throws IOException {
+                testRequest(request -> request.removeHeaders("Authorization"), response -> {
+                    assertEquals(401, response.getCode());
+                    assertHeader(response, "WWW-Authenticate", "Basic realm=\"test\"");
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Unauthorized");
+                });
+
+                verifyNoInteractions(lastHandler);
+            }
+
+            @Test
+            void testMethodHandlerAborts() throws IOException {
+                testRequest("PUT", response -> {
+                    assertEquals(405, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Method Not Allowed");
+                });
+
+                verifyNoInteractions(lastHandler);
+            }
+
+            @Test
+            void testContentTypeHandlerAborts() throws IOException {
+                testRequest("POST", "application/json", response -> {
+                    assertEquals(415, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Unsupported Media Type");
+                });
+
+                verifyNoInteractions(lastHandler);
+            }
+
+            @Test
+            void testAcceptHandlerAborts() throws IOException {
+                testRequest(request -> request.setHeader("Accept", "application/json"), response -> {
+                    assertEquals(406, response.getCode());
+                    assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Not Acceptable");
+                });
+
+                verifyNoInteractions(lastHandler);
+            }
+
+            @Test
+            void testNoHandlerAborts() throws IOException {
+                testRequest(response -> assertEquals(200, response.getCode()));
+
+                verify(lastHandler).handle(any(), any());
+                verifyNoMoreInteractions(lastHandler);
+            }
+
+            private void testRequest(ResponseAsserter responseAsserter) throws IOException {
+                testRequest("POST", responseAsserter);
+            }
+
+            private void testRequest(Consumer<ClassicHttpRequest> requestModifier, ResponseAsserter responseAsserter) throws IOException {
+                testRequest("POST", "text/plain", requestModifier, responseAsserter);
+            }
+
+            private void testRequest(String method, ResponseAsserter responseAsserter) throws IOException {
+                testRequest(method, "text/plain", responseAsserter);
+            }
+
+            private void testRequest(String method, String contentType, ResponseAsserter responseAsserter) throws IOException {
+                testRequest(method, contentType, null, responseAsserter);
+            }
+
+            private void testRequest(String method, String contentType, Consumer<ClassicHttpRequest> requestModifier,
+                                     ResponseAsserter responseAsserter) throws IOException {
+
+                addEndpoint(".*", handlerChain);
+
+                ClassicHttpRequest request = new HttpUriRequestBase(method, baseUri());
+                request.addHeader("Authorization", "Basic " + Base64.getEncoder().encodeToString("test-user:test-pass".getBytes(UTF_8)));
+                request.addHeader("Accept", "text/plain");
+                if (requestModifier != null) {
+                    requestModifier.accept(request);
+                }
+
+                try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.parse(contentType))) {
+                    request.setEntity(entity);
+                    sendRequest(request, responseAsserter);
+                }
+            }
         }
     }
 

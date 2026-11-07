@@ -209,6 +209,8 @@ public final class Request {
      * <ul>
      *   <li>{@link RequestHandler#requireAuthorization(HttpAuthenticator, RequestHandler)}</li>
      *   <li>{@link RequestHandler#requireAuthorization(HttpAuthenticator, RequestHandler, Supplier)}</li>
+     *   <li>{@link RequestHandler.ChainBuilder#requireAuthorization(HttpAuthenticator)}</li>
+     *   <li>{@link RequestHandler.ChainBuilder#requireAuthorization(HttpAuthenticator, Supplier)}</li>
      * </ul>
      *
      * @return An {@link Optional} describing a {@link Principal} representing the current authenticated user,

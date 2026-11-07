@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
@@ -30,6 +31,7 @@ import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import org.eclipse.jetty.http.HttpHeader;
 import com.github.robtimus.test.httpserver.auth.AuthenticationResult;
 import com.github.robtimus.test.httpserver.auth.HttpAuthenticator;
@@ -640,6 +642,316 @@ public interface RequestHandler {
         }
 
         private record Case<T>(List<T> matches, RequestHandler requestHandler) {
+        }
+    }
+
+    /**
+     * Returns a new builder for {@code RequestHandler} chains. {@code RequestHandler} instances are evaluated in order they are added.
+     *
+     * This is an alternative to nesting {@code RequestHandler} instances with methods like {@link #requireMethod(String, RequestHandler)}
+     * or {@link #requireAuthorization(HttpAuthenticator, RequestHandler)}.
+     * The following two code snippets are semantically equivalent:
+     * <pre><code>
+     * RequestHandler handler = RequestHandler.requireAuthentication(
+     *         authenticator,
+     *         RequestHandler.requireMethod(
+     *                 "POST",
+     *                 RequestHandler.requireContentType(
+     *                         ContentType.APPLICATION_JSON,
+     *                         RequestHandler.requireAccept(
+     *                                 ContentType.APPLICATION_JSON,
+     *                                 (request, response) -> {
+     *                                     ...
+     *                                 }
+     *                         )
+     *                 )
+     *         )
+     * );
+     * </code></pre>
+     * <pre><code>
+     * RequestHandler handler = RequestHandler.chain()
+     *         .requireAuthentication(authenticator)
+     *         .requireMethod("POST")
+     *         .requireContentType(ContentType.APPLICATION_JSON)
+     *         .requireAccept(ContentType.APPLICATION_JSON)
+     *         .endWith((request, response) -> {
+     *             ...
+     *         });
+     * </code></pre>
+     *
+     * @return A new builder for {@code RequestHandler} chains.
+     */
+    static ChainBuilder chain() {
+        return new ChainBuilder();
+    }
+
+    /**
+     * A builder for {@link RequestHandler} chains. {@link RequestHandler} instances are evaluated in order they are added.
+     *
+     * This is an alternative to nesting {@link RequestHandler} instances with methods like
+     * {@link RequestHandler#requireMethod(String, RequestHandler)} or {@link RequestHandler#requireAuthorization(HttpAuthenticator, RequestHandler)}.
+     *
+     * @author Rob Spoor
+     */
+    // This class is not part of the RequestHandler contract but a specific implementation
+    @SuppressWarnings("squid:S9398")
+    final class ChainBuilder {
+
+        private final List<UnaryOperator<RequestHandler>> chain;
+
+        private ChainBuilder() {
+            this.chain = new ArrayList<>();
+        }
+
+        /**
+         * Adds a {@code RequestHandler} that checks that requests have an allowed {@code Authorization} header value.
+         * If not the handler will set a 401 status code and a plain text {@code "Unauthorized"} body.
+         *
+         * @param authenticator The authenticator for {@code Authorization} header values.
+         * @return This object.
+         * @throws NullPointerException If the given authenticator is {@code null}.
+         * @see RequestHandler#requireAuthorization(HttpAuthenticator, RequestHandler)
+         */
+        public ChainBuilder requireAuthorization(HttpAuthenticator authenticator) {
+            return requireAuthorization(authenticator, unauthorizedBody());
+        }
+
+        /**
+         * Adds a {@code RequestHandler} that checks that requests have an allowed {@code Authorization} header value.
+         * If not the handler will set a 401 status code.
+         *
+         * @param authenticator The authenticator for {@code Authorization} header values.
+         * @param bodySupplier A supplier for the 401 response body.
+         * @return This object.
+         * @throws NullPointerException If the given authenticator or body supplier is {@code null}.
+         * @see RequestHandler#requireAuthorization(HttpAuthenticator, RequestHandler, Supplier)
+         */
+        public ChainBuilder requireAuthorization(HttpAuthenticator authenticator, Supplier<Response.Body> bodySupplier) {
+            Objects.requireNonNull(authenticator);
+            Objects.requireNonNull(bodySupplier);
+
+            return add(handler -> RequestHandler.requireAuthorization(authenticator, handler, bodySupplier));
+        }
+
+        /**
+         * Adds a {@code RequestHandler} that checks that requests have an allowed method.
+         * If not the handler will set a 405 status code and a plain text {@code "Method Not Allowed"} body.
+         *
+         * @param method The allowed method.
+         * @return This object.
+         * @throws NullPointerException If the given method is {@code null}.
+         * @see RequestHandler#requireMethod(String, RequestHandler)
+         */
+        public ChainBuilder requireMethod(String method) {
+            return requireMethod(method, methodNotAllowedBody());
+        }
+
+        /**
+         * Adds a {@code RequestHandler} that checks that requests have an allowed method.
+         * If not the handler will set a 405 status code.
+         *
+         * @param method The allowed method.
+         * @param bodySupplier A supplier for the 405 response body.
+         * @return This object.
+         * @throws NullPointerException If the given method or body supplier is {@code null}.
+         * @see RequestHandler#requireMethod(String, RequestHandler, Supplier)
+         */
+        public ChainBuilder requireMethod(String method, Supplier<Response.Body> bodySupplier) {
+            Objects.requireNonNull(method);
+            Objects.requireNonNull(bodySupplier);
+
+            return add(handler -> RequestHandler.requireMethod(method, handler, bodySupplier));
+        }
+
+        /**
+         * Adds a {@code RequestHandler} that checks that requests have an allowed method.
+         * If not the handler will set a 405 status code and a plain text {@code "Method Not Allowed"} body.
+         *
+         * @param methods The allowed methods.
+         * @return This object.
+         * @throws NullPointerException If any of the given methods is {@code null}.
+         * @see RequestHandler#requireMethod(Collection, RequestHandler)
+         */
+        public ChainBuilder requireMethod(Collection<String> methods) {
+            return requireMethod(methods, methodNotAllowedBody());
+        }
+
+        /**
+         * Adds a {@code RequestHandler} that checks that requests have an allowed method.
+         * If not the handler will set a 405 status code.
+         *
+         * @param methods The allowed methods.
+         * @param bodySupplier A supplier for the 405 response body.
+         * @return This object.
+         * @throws NullPointerException If any of the given methods or the given body supplier is {@code null}.
+         * @see RequestHandler#requireMethod(Collection, RequestHandler, Supplier)
+         */
+        public ChainBuilder requireMethod(Collection<String> methods, Supplier<Response.Body> bodySupplier) {
+            methods.forEach(Objects::requireNonNull);
+            Objects.requireNonNull(bodySupplier);
+
+            return add(handler -> RequestHandler.requireMethod(methods, handler, bodySupplier));
+        }
+
+        /**
+         * Adds a {@code RequestHandler} that checks that requests have an allowed content type.
+         * If not the handler will set a 415 status code and a plain text {@code "Unsupported Media Type"} body.
+         *
+         * @param contentType The allowed content type.
+         * @return This object.
+         * @throws NullPointerException If the given content type is {@code null}.
+         * @see RequestHandler#requireContentType(Collection, RequestHandler)
+         */
+        public ChainBuilder requireContentType(ContentType contentType) {
+            return requireContentType(contentType, unsupportedMediaTypeBody());
+        }
+
+        /**
+         * Adds a {@code RequestHandler} that checks that requests have an allowed content type.
+         * If not the handler will set a 415 status code.
+         *
+         * @param contentType The allowed content type.
+         * @param bodySupplier A supplier for the 415 response body.
+         * @return This object.
+         * @throws NullPointerException If the given content type or body supplier is {@code null}.
+         * @see RequestHandler#requireContentType(ContentType, RequestHandler, Supplier)
+         */
+        public ChainBuilder requireContentType(ContentType contentType, Supplier<Response.Body> bodySupplier) {
+            Objects.requireNonNull(contentType);
+            Objects.requireNonNull(bodySupplier);
+
+            return add(handler -> RequestHandler.requireContentType(contentType, handler, bodySupplier));
+        }
+
+        /**
+         * Adds a {@code RequestHandler} that checks that requests have an allowed content type.
+         * If not the handler will set a 415 status code and a plain text {@code "Unsupported Media Type"} body.
+         *
+         * @param contentTypes The allowed content types.
+         * @return This object.
+         * @throws NullPointerException If any of the given content types is {@code null}.
+         * @see RequestHandler#requireContentType(Collection, RequestHandler)
+         */
+        public ChainBuilder requireContentType(Collection<ContentType> contentTypes) {
+            return requireContentType(contentTypes, unsupportedMediaTypeBody());
+        }
+
+        /**
+         * Adds a {@code RequestHandler} that checks that requests have an allowed content type.
+         * If not the handler will set a 415 status code.
+         *
+         * @param contentTypes The allowed content types.
+         * @param bodySupplier A supplier for the 415 response body.
+         * @return This object.
+         * @throws NullPointerException If any of the given content types or the given body supplier is {@code null}.
+         * @see RequestHandler#requireContentType(Collection, RequestHandler, Supplier)
+         */
+        public ChainBuilder requireContentType(Collection<ContentType> contentTypes, Supplier<Response.Body> bodySupplier) {
+            contentTypes.forEach(Objects::requireNonNull);
+            Objects.requireNonNull(bodySupplier);
+
+            return add(handler -> RequestHandler.requireContentType(contentTypes, handler, bodySupplier));
+        }
+
+        /**
+         * Adds a {@code RequestHandler} that checks that requests have an {@code Accept} header that accepts the given content type.
+         * If not the handler will set a 406 status code and a plain text {@code "Not Acceptable"} body.
+         *
+         * @apiNote Content types will be matched using {@link ContentType#matches(ContentType)}, not on mime type like {@link #switchAccept()}.
+         *          That means that you can give specific content types instead of also having to give wildcards.
+         * @param contentType The acceptable content type.
+         * @return This object.
+         * @throws NullPointerException If the given content type or body supplier is {@code null}.
+         * @see RequestHandler#requireAccept(ContentType, RequestHandler)
+         */
+        public ChainBuilder requireAccept(ContentType contentType) {
+            return requireAccept(contentType, notAcceptableBody());
+        }
+
+        /**
+         * Adds a {@code RequestHandler} that checks that requests have an {@code Accept} header that accepts the given content type.
+         * If not the handler will set a 406 status code.
+         *
+         * @apiNote Content types will be matched using {@link ContentType#matches(ContentType)}, not on mime type like {@link #switchAccept()}.
+         *          That means that you can give specific content types instead of also having to give wildcards.
+         * @param contentType The acceptable content type.
+         * @param bodySupplier A supplier for the 406 response body.
+         * @return This object.
+         * @throws NullPointerException If the given content types or body supplier is {@code null}.
+         * @see RequestHandler#requireAccept(ContentType, RequestHandler, Supplier)
+         */
+        public ChainBuilder requireAccept(ContentType contentType, Supplier<Response.Body> bodySupplier) {
+            Objects.requireNonNull(contentType);
+            Objects.requireNonNull(bodySupplier);
+
+            return add(handler -> RequestHandler.requireAccept(contentType, handler, bodySupplier));
+        }
+
+        /**
+         * Adds a {@code RequestHandler} that checks that requests have an {@code Accept} header that accepts any of the given content types.
+         * If not the handler will set a 406 status code and a plain text {@code "Not Acceptable"} body.
+         *
+         * @apiNote Content types will be matched using {@link ContentType#matches(ContentType)}, not on mime type like {@link #switchAccept()}.
+         *          That means that you can give specific content types instead of also having to give wildcards.
+         * @param contentTypes The acceptable content types.
+         * @return This object.
+         * @throws NullPointerException If any of the given content types or the given body supplier is {@code null}.
+         * @see RequestHandler#requireAccept(Collection, RequestHandler)
+         */
+        public ChainBuilder requireAccept(Collection<ContentType> contentTypes) {
+            return requireAccept(contentTypes, notAcceptableBody());
+        }
+
+        /**
+         * Adds a {@code RequestHandler} that checks that requests have an {@code Accept} header that accepts any of the given content types.
+         * If not the handler will set a 406 status code.
+         *
+         * @apiNote Content types will be matched using {@link ContentType#matches(ContentType)}, not on mime type like {@link #switchAccept()}.
+         *          That means that you can give specific content types instead of also having to give wildcards.
+         * @param contentTypes The acceptable content types.
+         * @param bodySupplier A supplier for the 406 response body.
+         * @return This object.
+         * @throws NullPointerException If any of the given content types or the given request handler or body supplier is {@code null}.
+         * @see RequestHandler#requireAccept(Collection, RequestHandler, Supplier)
+         */
+        public ChainBuilder requireAccept(Collection<ContentType> contentTypes, Supplier<Response.Body> bodySupplier) {
+            contentTypes.forEach(Objects::requireNonNull);
+            Objects.requireNonNull(bodySupplier);
+
+            return add(handler -> RequestHandler.requireAccept(contentTypes, handler, bodySupplier));
+        }
+
+        /**
+         * Adds a custom non-final {@link RequestHandler} to the chain. The given operator takes the next {@link RequestHandler} in the chain and
+         * should return a {@link RequestHandler} that either sends the response itself or delegates to the operator argument.
+         *
+         * @param next An operator that will return the next {@link RequestHandler} in the chain.
+         * @return This object.
+         * @throws NullPointerException If the given operator is {@code null}.
+         */
+        public ChainBuilder add(UnaryOperator<RequestHandler> next) {
+            Objects.requireNonNull(next);
+            chain.add(next);
+            return this;
+        }
+
+        /**
+         * Adds the final {@link RequestHandler} to the chain.
+         *
+         * @param handler The {@link RequestHandler} to delegate to when all other {@link RequestHandler}s in the chain delegate to the next
+         *                {@link RequestHandler}.
+         * @return A {@link RequestHandler} that will delegate to the first {@link RequestHandler} in the chain, which in turn may or may not delegate
+         *         to the next {@link RequestHandler} in the chain, up to the given {@link RequestHandler}.
+         * @throws NullPointerException If the given {@link RequestHandler} is {@code null}.
+         */
+        public RequestHandler endWith(RequestHandler handler) {
+            Objects.requireNonNull(handler);
+
+            RequestHandler result = handler;
+            for (ListIterator<UnaryOperator<RequestHandler>> iterator = chain.listIterator(chain.size()); iterator.hasPrevious(); ) {
+                result = iterator.previous().apply(result);
+            }
+            return result;
         }
     }
 }
