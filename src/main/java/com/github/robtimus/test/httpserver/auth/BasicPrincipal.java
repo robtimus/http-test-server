@@ -30,6 +30,8 @@ public record BasicPrincipal(String username) implements Principal {
 
     /**
      * Creates a new Basic {@link Principal}.
+     *
+     * @param username The username for the {@link Principal}.
      */
     public BasicPrincipal {
         Objects.requireNonNull(username);
