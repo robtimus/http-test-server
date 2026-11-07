@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * Any failure inside a {@link RequestHandler} will not be visible outside of that {@link RequestHandler}, apart from an error response or connection
  * reset. This class makes it possible to capture failures inside a {@link RequestHandler}, then re-throw that failure outside of it. For instance,
  * the following will throw an {@link AssertionError} <em>after</em> the client call if the request had no body:
- * <pre>{@code
+ * <pre><code>
  * FailureCaptor failureCaptor = FailureCaptor.create();
  * server.addEndpoint("/test/.*", (request, response) -> {
  *     failureCaptor.captureFailure(() -> {
@@ -41,9 +41,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * // Make a client call to the endpoint
  * // Afterwards, re-throw any failure from the RequestHandler:
  * failureCaptor.throwFailure();
- * }</pre>
+ * </code></pre>
  * If the entire {@link RequestHandler} body is captured like above, the entire {@link RequestHandler} can be wrapped instead:
- * <pre>{@code
+ * <pre><code>
  * FailureCaptor failureCaptor = FailureCaptor.create();
  * server.addEndpoint("/test/.*", failureCapture.captureFailure((request, response) -> {
  *     assertNotEquals(Optional.empty(), request.body());
@@ -54,7 +54,26 @@ import java.util.concurrent.atomic.AtomicReference;
  * // Make a client call to the endpoint
  * // Afterwards, re-throw any failure from the RequestHandler:
  * failureCaptor.throwFailure();
- * }</pre>
+ * </code></pre>
+ * <h2>Combining with clients that throw on non-success responses</h2>
+ * Some clients will throw an exception if they receive a non-success response. If this is the case, such clients will throw an exception before
+ * {@code failureCaptor.throwFailure()} can be called, and captured failures will not be reported. To overcome this issue, use mechanisms like JUnit's
+ * {@code Assertions.assertAll}. For instance:
+ * <pre><code>
+ * FailureCaptor failureCaptor = FailureCaptor.create();
+ * server.addEndpoint("/test/.*", failureCapture.captureFailure((request, response) -> {
+ *     assertNotEquals(Optional.empty(), request.body());
+ *     Body body = request.body().orElseThrow();
+ *     // Do things with the body
+ * });
+ *
+ * assertAll(
+ *     () -> {
+ *         // Make a client call to the endpoint and add assertions for the result
+ *     },
+ *     failureCaptor::throwFailure
+ * );
+ * </code></pre>
  *
  * @author Rob Spoor
  */
