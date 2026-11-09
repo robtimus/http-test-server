@@ -420,7 +420,7 @@ public final class ContentType {
             // Either an equal match or a wildcard match
             return true;
         }
-        // Different sub type, still allow if this sub type is *+xxx and ohter ends with the same +xxx
+        // Different sub type, still allow if this sub type is *+xxx and other ends with the same +xxx
         // This allows application/*+json to match any application/xxx+json
         if (other.subType.startsWith("*+")) {
             // application/*+json etc.
