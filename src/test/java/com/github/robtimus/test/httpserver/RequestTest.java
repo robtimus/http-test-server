@@ -157,11 +157,11 @@ class RequestTest extends HttpTestServerTestBase {
 
             testRequest(httpRequest, request -> {
                 RequestPath requestPath = request.path();
-                assertEquals(1, requestPath.groupCount());
+                assertEquals(1, requestPath.matchedGroupCount());
                 assertEquals("/", requestPath.value());
-                assertEquals("/", requestPath.group(0));
-                assertEquals("/", requestPath.group(1));
-                assertEquals("/", requestPath.group("path"));
+                assertEquals("/", requestPath.matchedGroup(0));
+                assertEquals("/", requestPath.matchedGroup(1));
+                assertEquals("/", requestPath.matchedGroup("path"));
             });
         }
 
@@ -173,11 +173,11 @@ class RequestTest extends HttpTestServerTestBase {
 
             testRequest(httpRequest, request -> {
                 RequestPath requestPath = request.path();
-                assertEquals(1, requestPath.groupCount());
+                assertEquals(1, requestPath.matchedGroupCount());
                 assertEquals(path, requestPath.value());
-                assertEquals(path, requestPath.group(0));
-                assertEquals(path, requestPath.group(1));
-                assertEquals(path, requestPath.group("path"));
+                assertEquals(path, requestPath.matchedGroup(0));
+                assertEquals(path, requestPath.matchedGroup(1));
+                assertEquals(path, requestPath.matchedGroup("path"));
             });
         }
 
@@ -190,11 +190,11 @@ class RequestTest extends HttpTestServerTestBase {
 
             testRequest(httpRequest, request -> {
                 RequestPath pathMatchResult = request.path();
-                assertEquals(1, pathMatchResult.groupCount());
+                assertEquals(1, pathMatchResult.matchedGroupCount());
                 assertEquals(path, pathMatchResult.value());
-                assertEquals(path, pathMatchResult.group(0));
-                assertEquals(path, pathMatchResult.group(1));
-                assertEquals(path, pathMatchResult.group("path"));
+                assertEquals(path, pathMatchResult.matchedGroup(0));
+                assertEquals(path, pathMatchResult.matchedGroup(1));
+                assertEquals(path, pathMatchResult.matchedGroup("path"));
             });
         }
     }

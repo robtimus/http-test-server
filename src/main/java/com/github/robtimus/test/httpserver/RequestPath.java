@@ -49,7 +49,7 @@ public final class RequestPath {
      */
 
     /**
-     * Returns the raw matched path. This is equivalent to calling {@link #group(int) group(0)}.
+     * Returns the raw matched path. This is equivalent to calling {@link #matchedGroup(int) matchedGroup(0)}.
      *
      * @return The raw matched path.
      */
@@ -62,7 +62,7 @@ public final class RequestPath {
      *
      * @return The {@link Pattern} used for matching the path.
      */
-    public Pattern pattern() {
+    public Pattern matchedPattern() {
         return matcher.pattern();
     }
 
@@ -74,7 +74,7 @@ public final class RequestPath {
      * @throws IndexOutOfBoundsException If there is no capturing group in the pattern with the given index.
      * @see Matcher#start(int)
      */
-    public int start(int group) {
+    public int matchedStart(int group) {
         return matcher.start(group);
     }
 
@@ -86,7 +86,7 @@ public final class RequestPath {
      * @throws IllegalArgumentException If there is no capturing group in the pattern with the given name.
      * @see Matcher#start(String)
      */
-    public int start(String name) {
+    public int matchedStart(String name) {
         return matcher.start(name);
     }
 
@@ -98,7 +98,7 @@ public final class RequestPath {
      * @throws IndexOutOfBoundsException If there is no capturing group in the pattern with the given index.
      * @see Matcher#end(int)
      */
-    public int end(int group) {
+    public int matchedEnd(int group) {
         return matcher.end(group);
     }
 
@@ -110,7 +110,7 @@ public final class RequestPath {
      * @throws IllegalArgumentException If there is no capturing group in the pattern with the given name.
      * @see Matcher#end(String)
      */
-    public int end(String name) {
+    public int matchedEnd(String name) {
         return matcher.end(name);
     }
 
@@ -122,7 +122,7 @@ public final class RequestPath {
      * @throws IndexOutOfBoundsException If there is no capturing group in the pattern with the given index.
      * @see Matcher#group(int)
      */
-    public String group(int group) {
+    public String matchedGroup(int group) {
         return matcher.group(group);
     }
 
@@ -134,7 +134,7 @@ public final class RequestPath {
      * @throws IllegalArgumentException If there is no capturing group in the pattern with the given name.
      * @see Matcher#group(String)
      */
-    public String group(String name) {
+    public String matchedGroup(String name) {
         return matcher.group(name);
     }
 
@@ -143,7 +143,7 @@ public final class RequestPath {
      *
      * @return The number of capturing groups in the {@link Pattern} used for matching the path.
      */
-    public int groupCount() {
+    public int matchedGroupCount() {
         return matcher.groupCount();
     }
 
@@ -158,6 +158,6 @@ public final class RequestPath {
 
     @Override
     public String toString() {
-        return getClass().getName() + "[pattern=" + pattern() + ", value=" + group(0) + "]";
+        return getClass().getName() + "[matchedPattern=" + matchedPattern() + ", value=" + value() + "]";
     }
 }
