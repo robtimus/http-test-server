@@ -195,8 +195,8 @@ public final class HttpBinEndpoints {
 
     private static RequestHandler basicAuth(StatusCode failureStatusCode) {
         return (request, response) -> {
-            String user = request.pathMatchResult().group("user");
-            String passwd = request.pathMatchResult().group("passwd");
+            String user = request.path().group("user");
+            String passwd = request.path().group("passwd");
 
             if (hasBasicAuth(request, user, passwd)) {
                 respondJson(response, new JSONObject()
@@ -233,7 +233,7 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint status() {
         return createEndpoint("/status/(?<code>[1-5][0-9]{2})", ALL_METHODS, (request, response) -> {
-            int statusCode = Integer.parseInt(request.pathMatchResult().group("code"));
+            int statusCode = Integer.parseInt(request.path().group("code"));
 
             response.setStatusCode(statusCode);
             switch (statusCode) {
@@ -338,7 +338,7 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint cacheControl() {
         return createEndpoint("/cache/(?<value>-?\\d{1,10})", "GET", (request, response) -> {
-            String value = request.pathMatchResult().group("value");
+            String value = request.path().group("value");
 
             response.addHeader("Cache-Control", "public, max-age=" + value);
             respondJson(request, response, URL, ARGS, ORIGIN, HEADERS);
@@ -352,7 +352,7 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint eTag() {
         return createEndpoint("/etag/(?<eTag>.*)", "GET", (request, response) -> {
-            String eTag = request.pathMatchResult().group("eTag");
+            String eTag = request.path().group("eTag");
 
             Set<String> ifNoneMatch = findETags(request.headers()
                     .values("If-None-Match"));
@@ -565,7 +565,7 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint base64() {
         return createEndpoint("/base64/(?<value>.*)", "GET", (request, response) -> {
-            String value = request.pathMatchResult().group("value");
+            String value = request.path().group("value");
 
             try {
                 byte[] decoded = Base64.getUrlDecoder().decode(value);
@@ -585,7 +585,7 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint bytes() {
         return createEndpoint("/bytes/(?<n>\\d{1,6})", "GET", (request, response) -> {
-            int n = Math.min(Integer.parseInt(request.pathMatchResult().group("n")), 100 * 1024);
+            int n = Math.min(Integer.parseInt(request.path().group("n")), 100 * 1024);
 
             Random random = request.queryParameters()
                     .firstValue("seed")
@@ -613,7 +613,7 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint delay() {
         return createEndpoint("/delay/(?<delay>\\d+(?:.\\d+))", ALL_METHODS, (request, response) -> {
-            BigDecimal delayInSeconds = new BigDecimal(request.pathMatchResult().group("delay"));
+            BigDecimal delayInSeconds = new BigDecimal(request.path().group("delay"));
             long delayInMillis = delayInMillis(delayInSeconds);
 
             sleepMillis(delayInMillis);
@@ -682,8 +682,8 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint links() {
         return createEndpoint("/links/(?<n>\\d{1,3})/(?<offset>\\d{1,5})", "GET", (request, response) -> {
-            int n = Integer.parseInt(request.pathMatchResult().group("n"));
-            int offset = Integer.parseInt(request.pathMatchResult().group("offset"));
+            int n = Integer.parseInt(request.path().group("n"));
+            int offset = Integer.parseInt(request.path().group("offset"));
 
             List<String> html = new ArrayList<>();
             html.add("<html><head><title>Links</title></head><body>");
@@ -709,7 +709,7 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint range() {
         return createEndpoint("/range/(?<numbytes>\\d+)", "GET", (request, response) -> {
-            long numBytesAsLong = Long.parseLong(request.pathMatchResult().group("numbytes"));
+            long numBytesAsLong = Long.parseLong(request.path().group("numbytes"));
 
             response.addHeader("ETag", "range" + numBytesAsLong);
             response.addHeader("Accept-Ranges", "bytes");
@@ -827,7 +827,7 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint streamBytes() {
         return createEndpoint("/stream-bytes/(?<n>\\d{1,6})", "GET", (request, response) -> {
-            int n = Math.min(Integer.parseInt(request.pathMatchResult().group("n")), 100 * 1024);
+            int n = Math.min(Integer.parseInt(request.path().group("n")), 100 * 1024);
 
             Random random = request.queryParameters()
                     .firstValue("seed")
@@ -860,7 +860,7 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint stream() {
         return createEndpoint("/stream/(?<n>\\d{1,3})", "GET", (request, response) -> {
-            int n = Math.min(Integer.parseInt(request.pathMatchResult().group("n")), 100);
+            int n = Math.min(Integer.parseInt(request.path().group("n")), 100);
 
             JSONObject json = RequestField.toJson(request, EnumSet.of(URL, ARGS, HEADERS, ORIGIN));
             response.setStatusCode(200);
@@ -948,8 +948,8 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint setCookie() {
         return createEndpoint("/cookies/set/(?<name>[^/]+)/(?<value>[^/]+)", "GET", (request, response) -> {
-            String name = request.pathMatchResult().group("name");
-            String value = request.pathMatchResult().group("value");
+            String name = request.path().group("name");
+            String value = request.path().group("value");
 
             boolean secure = "https".equalsIgnoreCase(request.scheme().orElse(null));
 
@@ -1053,7 +1053,7 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint absoluteRedirect() {
         return createEndpoint("/absolute-redirect/(?<n>[1-9]\\d{0,3})", "GET", (request, response) -> {
-            int n = Integer.parseInt(request.pathMatchResult().group("n"));
+            int n = Integer.parseInt(request.path().group("n"));
 
             redirect(request, response, n, true);
         });
@@ -1101,7 +1101,7 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint redirect() {
         return createEndpoint("/redirect/(?<n>[1-9]\\d{0,3})", "GET", (request, response) -> {
-            int n = Integer.parseInt(request.pathMatchResult().group("n"));
+            int n = Integer.parseInt(request.path().group("n"));
 
             boolean absolute = request.queryParameters()
                     .firstValue("absolute")
@@ -1119,7 +1119,7 @@ public final class HttpBinEndpoints {
      */
     public static Endpoint relativeRedirect() {
         return createEndpoint("/relative-redirect/(?<n>[1-9]\\d{0,3})", "GET", (request, response) -> {
-            int n = Integer.parseInt(request.pathMatchResult().group("n"));
+            int n = Integer.parseInt(request.path().group("n"));
 
             redirect(request, response, n, false);
         });

@@ -1,5 +1,5 @@
 /*
- * PathMatchResultTest.java
+ * RequestPathTest.java
  * Copyright 2025 Rob Spoor
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -32,22 +32,27 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @SuppressWarnings("nls")
-class PathMatchResultTest {
+class RequestPathTest {
 
     private static Pattern pattern;
-    private static PathMatchResult pathMatchResult;
+    private static RequestPath requestPath;
 
     @BeforeAll
     static void init() {
         pattern = Pattern.compile("([A-Za-z]+)-(?<name>[A-Za-z]+)-(\\d+)-(?<number>\\d+)");
         Matcher matcher = pattern.matcher("ABCD-efgh-123-456");
         assertTrue(matcher.matches());
-        pathMatchResult = new PathMatchResult(matcher);
+        requestPath = new RequestPath(matcher);
+    }
+
+    @Test
+    void testValue() {
+        assertEquals(requestPath.value(), requestPath.group(0));
     }
 
     @Test
     void testPattern() {
-        assertSame(pattern, pathMatchResult.pattern());
+        assertSame(pattern, requestPath.pattern());
     }
 
     @Nested
@@ -62,13 +67,13 @@ class PathMatchResultTest {
                 "4, 14"
         })
         void testValidGroup(int group, int expected) {
-            assertEquals(expected, pathMatchResult.start(group));
+            assertEquals(expected, requestPath.start(group));
         }
 
         @ParameterizedTest
         @ValueSource(ints = { -1, 5 })
         void testInvalidGroup(int group) {
-            assertThrows(IndexOutOfBoundsException.class, () -> pathMatchResult.start(group));
+            assertThrows(IndexOutOfBoundsException.class, () -> requestPath.start(group));
         }
 
         @ParameterizedTest
@@ -77,13 +82,13 @@ class PathMatchResultTest {
                 "number, 14"
         })
         void testValidName(String name, int expected) {
-            assertEquals(expected, pathMatchResult.start(name));
+            assertEquals(expected, requestPath.start(name));
         }
 
         @ParameterizedTest
         @ValueSource(strings = { "first", "last" })
         void testInvalidName(String name) {
-            assertThrows(IllegalArgumentException.class, () -> pathMatchResult.start(name));
+            assertThrows(IllegalArgumentException.class, () -> requestPath.start(name));
         }
     }
 
@@ -99,13 +104,13 @@ class PathMatchResultTest {
                 "4, 17"
         })
         void testValidGroup(int group, int expected) {
-            assertEquals(expected, pathMatchResult.end(group));
+            assertEquals(expected, requestPath.end(group));
         }
 
         @ParameterizedTest
         @ValueSource(ints = { -1, 5 })
         void testInvalidGroup(int group) {
-            assertThrows(IndexOutOfBoundsException.class, () -> pathMatchResult.end(group));
+            assertThrows(IndexOutOfBoundsException.class, () -> requestPath.end(group));
         }
 
         @ParameterizedTest
@@ -114,13 +119,13 @@ class PathMatchResultTest {
                 "number, 17"
         })
         void testValidName(String name, int expected) {
-            assertEquals(expected, pathMatchResult.end(name));
+            assertEquals(expected, requestPath.end(name));
         }
 
         @ParameterizedTest
         @ValueSource(strings = { "first", "last" })
         void testInvalidName(String name) {
-            assertThrows(IllegalArgumentException.class, () -> pathMatchResult.end(name));
+            assertThrows(IllegalArgumentException.class, () -> requestPath.end(name));
         }
     }
 
@@ -136,13 +141,13 @@ class PathMatchResultTest {
                 "4, 456"
         })
         void testValidGroup(int group, String expected) {
-            assertEquals(expected, pathMatchResult.group(group));
+            assertEquals(expected, requestPath.group(group));
         }
 
         @ParameterizedTest
         @ValueSource(ints = { -1, 5 })
         void testInvalidGroup(int group) {
-            assertThrows(IndexOutOfBoundsException.class, () -> pathMatchResult.group(group));
+            assertThrows(IndexOutOfBoundsException.class, () -> requestPath.group(group));
         }
 
         @ParameterizedTest
@@ -151,36 +156,35 @@ class PathMatchResultTest {
                 "number, 456"
         })
         void testValidName(String name, String expected) {
-            assertEquals(expected, pathMatchResult.group(name));
+            assertEquals(expected, requestPath.group(name));
         }
 
         @ParameterizedTest
         @ValueSource(strings = { "first", "last" })
         void testInvalidName(String name) {
-            assertThrows(IllegalArgumentException.class, () -> pathMatchResult.group(name));
+            assertThrows(IllegalArgumentException.class, () -> requestPath.group(name));
         }
     }
 
     @Test
     void testGroupCount() {
-        assertEquals(4, pathMatchResult.groupCount());
+        assertEquals(4, requestPath.groupCount());
     }
 
     @Test
     void testAsMatchResult() {
-        MatchResult matchResult = pathMatchResult.asMatchResult();
+        MatchResult matchResult = requestPath.asMatchResult();
 
-        assertEquals(pathMatchResult.groupCount(), matchResult.groupCount());
-        for (int i = 0; i < pathMatchResult.groupCount(); i++) {
-            assertEquals(pathMatchResult.start(i), matchResult.start(i));
-            assertEquals(pathMatchResult.end(i), matchResult.end(i));
-            assertEquals(pathMatchResult.group(i), matchResult.group(i));
+        assertEquals(requestPath.groupCount(), matchResult.groupCount());
+        for (int i = 0; i < requestPath.groupCount(); i++) {
+            assertEquals(requestPath.start(i), matchResult.start(i));
+            assertEquals(requestPath.end(i), matchResult.end(i));
+            assertEquals(requestPath.group(i), matchResult.group(i));
         }
     }
 
     @Test
     void testToString() {
-        assertEquals("com.github.robtimus.test.httpserver.PathMatchResult[pattern=" + pattern + ", match=ABCD-efgh-123-456]",
-                pathMatchResult.toString());
+        assertEquals("com.github.robtimus.test.httpserver.RequestPath[pattern=" + pattern + ", value=ABCD-efgh-123-456]", requestPath.toString());
     }
 }

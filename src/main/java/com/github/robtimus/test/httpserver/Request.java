@@ -60,7 +60,7 @@ public final class Request {
             .build();
 
     private final org.eclipse.jetty.server.Request jettyRequest;
-    private final PathMatchResult pathMatchResult;
+    private final RequestPath path;
 
     private final HttpVersion httpVersion;
     private final URI uri;
@@ -71,9 +71,9 @@ public final class Request {
 
     private Optional<Principal> principal;
 
-    Request(org.eclipse.jetty.server.Request jettyRequest, PathMatchResult pathMatchResult) throws IOException {
+    Request(org.eclipse.jetty.server.Request jettyRequest, RequestPath path) throws IOException {
         this.jettyRequest = jettyRequest;
-        this.pathMatchResult = pathMatchResult;
+        this.path = path;
 
         this.httpVersion = getHttpVersion(jettyRequest);
         this.uri = jettyRequest.getHttpURI().toURI();
@@ -150,22 +150,12 @@ public final class Request {
     }
 
     /**
-     * Returns the path.
+     * Returns the request's path.
      *
-     * @return The path.
+     * @return The request's path.
      */
-    public String path() {
-        return jettyRequest.getHttpURI().getPath();
-    }
-
-    /**
-     * Returns the result of matching this request's path with an endpoint's {@link Endpoint#pathPattern() path pattern}.
-     * This result allows retrieving values for any capturing groups defined in the path pattern without having to parse the path.
-     *
-     * @return The result of matching this request's path with an endpoint's {@link Endpoint#pathPattern() path pattern}.
-     */
-    public PathMatchResult pathMatchResult() {
-        return pathMatchResult;
+    public RequestPath path() {
+        return path;
     }
 
     /**

@@ -217,14 +217,14 @@ public final class HttpTestServer extends HttpServer {
             String path = jettyRequest.getHttpURI().getPath();
 
             RequestHandler requestHandler = null;
-            PathMatchResult pathMatchResult = null;
+            RequestPath requestPath = null;
             synchronized (endpoints) {
                 for (Endpoint endpoint : endpoints) {
                     Pattern pathPattern = endpoint.pathPattern();
                     Matcher matcher = pathPattern.matcher(path);
                     if (matcher.matches()) {
                         requestHandler = endpoint.requestHandler();
-                        pathMatchResult = new PathMatchResult(matcher);
+                        requestPath = new RequestPath(matcher);
                         break;
                     }
                 }
@@ -234,7 +234,7 @@ public final class HttpTestServer extends HttpServer {
                 callback.succeeded();
                 return true;
             }
-            Request request = new Request(jettyRequest, pathMatchResult);
+            Request request = new Request(jettyRequest, requestPath);
             Response response = new Response(jettyRequest, jettyResponse);
             try {
                 response.setStatusCode(StatusCode.OK);

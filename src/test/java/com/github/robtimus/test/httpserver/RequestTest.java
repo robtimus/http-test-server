@@ -155,7 +155,14 @@ class RequestTest extends HttpTestServerTestBase {
             URI uri = baseUri();
             ClassicHttpRequest httpRequest = new HttpGet(URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort()));
 
-            testRequest(httpRequest, request -> assertEquals("/", request.path()));
+            testRequest(httpRequest, request -> {
+                RequestPath requestPath = request.path();
+                assertEquals(1, requestPath.groupCount());
+                assertEquals("/", requestPath.value());
+                assertEquals("/", requestPath.group(0));
+                assertEquals("/", requestPath.group(1));
+                assertEquals("/", requestPath.group("path"));
+            });
         }
 
         @ParameterizedTest
@@ -164,7 +171,14 @@ class RequestTest extends HttpTestServerTestBase {
             URI uri = baseUri();
             ClassicHttpRequest httpRequest = new HttpGet(URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort() + path));
 
-            testRequest(httpRequest, request -> assertEquals(path, request.path()));
+            testRequest(httpRequest, request -> {
+                RequestPath requestPath = request.path();
+                assertEquals(1, requestPath.groupCount());
+                assertEquals(path, requestPath.value());
+                assertEquals(path, requestPath.group(0));
+                assertEquals(path, requestPath.group(1));
+                assertEquals(path, requestPath.group("path"));
+            });
         }
 
         @ParameterizedTest
@@ -174,21 +188,15 @@ class RequestTest extends HttpTestServerTestBase {
             ClassicHttpRequest httpRequest = new HttpGet(
                     URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort() + path + "?param1=value1&param2=value2"));
 
-            testRequest(httpRequest, request -> assertEquals(path, request.path()));
+            testRequest(httpRequest, request -> {
+                RequestPath pathMatchResult = request.path();
+                assertEquals(1, pathMatchResult.groupCount());
+                assertEquals(path, pathMatchResult.value());
+                assertEquals(path, pathMatchResult.group(0));
+                assertEquals(path, pathMatchResult.group(1));
+                assertEquals(path, pathMatchResult.group("path"));
+            });
         }
-    }
-
-    @Test
-    void testPathMatchResult() throws IOException {
-        ClassicHttpRequest httpRequest = new HttpGet(baseUri());
-
-        testRequest(httpRequest, request -> {
-            PathMatchResult pathMatchResult = request.pathMatchResult();
-            assertEquals(1, pathMatchResult.groupCount());
-            assertEquals(request.path(), pathMatchResult.group(0));
-            assertEquals(request.path(), pathMatchResult.group(1));
-            assertEquals(request.path(), pathMatchResult.group("path"));
-        });
     }
 
     @Nested

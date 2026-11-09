@@ -638,7 +638,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
         private void handle(Request request, Response response) {
             response.addHeader("X-Method", request.method());
             response.addHeader("X-URI", request.uri().toString());
-            response.addHeader("X-Path", request.path());
+            response.addHeader("X-Path", request.path().value());
         }
     }
 
@@ -831,7 +831,7 @@ class RequestHandlerTest extends HttpTestServerTestBase {
         private void handle(Request request, Response response) {
             response.addHeader("X-Method", request.method());
             response.addHeader("X-URI", request.uri().toString());
-            response.addHeader("X-Path", request.path());
+            response.addHeader("X-Path", request.path().value());
         }
     }
 

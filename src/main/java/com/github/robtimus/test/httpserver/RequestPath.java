@@ -1,5 +1,5 @@
 /*
- * PathMatchResult.java
+ * RequestPath.java
  * Copyright 2025 Rob Spoor
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -22,16 +22,19 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The result of matching a path.
+ * A representation of the path of an HTTP request.
+ * This includes the result of matching this request's path with an endpoint's {@link Endpoint#pathPattern() path pattern}.
+ * This allows retrieving values for any capturing groups defined in the path pattern without having to parse the path.
+ * The raw matched path is available through {@link #value()}.
  *
  * @author Rob Spoor
  */
 @SuppressWarnings("nls")
-public final class PathMatchResult {
+public final class RequestPath {
 
     private final Matcher matcher;
 
-    PathMatchResult(Matcher matcher) {
+    RequestPath(Matcher matcher) {
         this.matcher = matcher;
     }
 
@@ -44,6 +47,15 @@ public final class PathMatchResult {
      * Although Matcher is technically modifiable, using it is safe since Matchers are used only once and will not be modified afterwards.
      * This class also has no start(), end() or group() methods since the entire path is matched.
      */
+
+    /**
+     * Returns the raw matched path. This is equivalent to calling {@link #group(int) group(0)}.
+     *
+     * @return The raw matched path.
+     */
+    public String value() {
+        return matcher.group();
+    }
 
     /**
      * Returns the {@link Pattern} used for matching the path.
@@ -146,6 +158,6 @@ public final class PathMatchResult {
 
     @Override
     public String toString() {
-        return getClass().getName() + "[pattern=" + pattern() + ", match=" + group(0) + "]";
+        return getClass().getName() + "[pattern=" + pattern() + ", value=" + group(0) + "]";
     }
 }
