@@ -145,7 +145,7 @@ class CookieTest {
         @ParameterizedTest
         @EnumSource(Cookie.SameSite.class)
         void testFull(Cookie.SameSite sameSite) {
-            Instant expires = Instant.now().plusSeconds(1).truncatedTo(ChronoUnit.SECONDS);
+            Instant expires = Instant.now().plusSeconds(2).truncatedTo(ChronoUnit.SECONDS);
 
             Cookie cookie = Cookie.builder("name", "value")
                     .withExpires(expires)
