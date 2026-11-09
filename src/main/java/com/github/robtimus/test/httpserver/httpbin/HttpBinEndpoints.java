@@ -1169,7 +1169,7 @@ public final class HttpBinEndpoints {
     // utility
 
     private static Endpoint createEndpoint(String path, RequestHandler requestHandler) {
-        return Endpoint.of(Pattern.compile(path), requestHandler);
+        return new Endpoint(Pattern.compile(path), requestHandler);
     }
 
     private static Endpoint createEndpoint(String path, String method, RequestHandler requestHandler) {

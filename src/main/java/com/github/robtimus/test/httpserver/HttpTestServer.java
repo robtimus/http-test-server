@@ -104,7 +104,7 @@ public final class HttpTestServer extends HttpServer {
      * @see Endpoint
      */
     public void addEndpoint(Pattern pathPattern, RequestHandler requestHandler) {
-        addEndpoint(Endpoint.of(pathPattern, requestHandler));
+        addEndpoint(new Endpoint(pathPattern, requestHandler));
     }
 
     /**
