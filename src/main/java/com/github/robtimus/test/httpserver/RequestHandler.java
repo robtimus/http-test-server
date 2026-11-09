@@ -403,6 +403,21 @@ public interface RequestHandler {
     }
 
     /**
+     * Returns a {@code RequestHandler} that sets a 404 status code and a plain text {@code "Not Found: <request-path>"} body.
+     * This method is similar to {@link #setErrorCode(StatusCode) setErrorCode(StatusCode.NOT_FOUND)}, but the response body will additionally include
+     * the request path.
+     *
+     * @return A {@code RequestHandler} that sets a 404 status code and a plain text {@code "Not Found: <request-path>"} body.
+     */
+    static RequestHandler notFound() {
+        return (request, response) -> {
+            response.setStatusCode(StatusCode.NOT_FOUND);
+            String bodyText = "%s: %s".formatted(StatusCode.NOT_FOUND.reasonPhrase(), request.path().value());
+            response.setBody(Response.Body.fromString(bodyText, ContentType.TEXT_PLAIN));
+        };
+    }
+
+    /**
      * Creates a builder for {@link RequestHandler} instances that perform a {@code switch}-like operation on the request's HTTP method.
      * Unlike {@link #requireMethod(String, RequestHandler)} and its overloads, this allows different handling for each HTTP method. For instance:
      * <pre>{@code

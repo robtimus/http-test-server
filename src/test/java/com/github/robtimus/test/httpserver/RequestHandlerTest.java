@@ -542,6 +542,18 @@ class RequestHandlerTest extends HttpTestServerTestBase {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "/", "/foo" })
+    void testNotFound(String path) throws IOException {
+        addEndpoint(".*", RequestHandler.notFound());
+
+        ClassicHttpRequest request = new HttpGet(baseUri().resolve(path));
+        sendRequest(request, response -> {
+            assertEquals(404, response.getCode());
+            assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Not Found: " + path);
+        });
+    }
+
     @Nested
     class SwitchMethodTest {
 
