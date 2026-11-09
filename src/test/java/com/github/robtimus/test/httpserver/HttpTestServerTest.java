@@ -51,6 +51,7 @@ import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
 import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManager;
 import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManagerBuilder;
+import org.apache.hc.client5.http.io.HttpClientConnectionManager;
 import org.apache.hc.client5.http.ssl.DefaultClientTlsStrategy;
 import org.apache.hc.client5.http.ssl.TlsSocketStrategy;
 import org.apache.hc.core5.concurrent.FutureCallback;
@@ -59,8 +60,10 @@ import org.apache.hc.core5.http.io.HttpClientResponseHandler;
 import org.apache.hc.core5.http.nio.ssl.TlsStrategy;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import com.github.robtimus.junit.support.concurrent.ConcurrentRunner;
 import com.github.robtimus.junit.support.test.CovariantReturnTests;
 import com.github.robtimus.test.httpserver.HttpServer.HttpsConfig;
 import com.github.robtimus.test.httpserver.HttpServer.SupportedVersion;
@@ -139,6 +142,26 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             assertEquals(200, response.getCode());
             assertEquals(0, response.getEntity().getContentLength());
         });
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { 10, 100, 500, 1000 })
+    void testBulkRequests(int maxClientConnections) throws IOException {
+        addEndpoint("/.*", (request, response) -> response.setStatusCode(StatusCode.OK).setBody(Response.Body.forStatusCode(StatusCode.OK)));
+
+        try (HttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
+                .setMaxConnTotal(maxClientConnections)
+                .build();
+
+                CloseableHttpClient httpClient = HttpClients.custom()
+                        .setConnectionManager(connectionManager)
+                        .build()) {
+
+            Executable executable = () -> sendRequest(httpClient, new HttpGet(baseUri()), response -> assertEquals(200, response.getCode()));
+            ConcurrentRunner.running(executable, 1000)
+                    .execute()
+                    .andAssertNoFailures();
+        }
     }
 
     @Nested
