@@ -146,7 +146,7 @@ public final class Request {
     }
 
     static OptionalInt port(int port) {
-        return port != URIUtil.UNDEFINED_PORT ? OptionalInt.of(port) : OptionalInt.empty();
+        return port == URIUtil.UNDEFINED_PORT ? OptionalInt.empty() : OptionalInt.of(port);
     }
 
     /**
@@ -322,7 +322,7 @@ public final class Request {
 
     private static OptionalLong getContentLength(org.eclipse.jetty.server.Request jettyRequest) {
         long contentLength = jettyRequest.getHeaders().getLongField(HttpHeader.CONTENT_LENGTH);
-        return contentLength != -1 ? OptionalLong.of(contentLength) : OptionalLong.empty();
+        return contentLength == -1 ? OptionalLong.empty() : OptionalLong.of(contentLength);
     }
 
     private static byte[] readContent(Content.Source source) throws IOException {

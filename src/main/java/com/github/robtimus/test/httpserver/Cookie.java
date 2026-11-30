@@ -78,7 +78,7 @@ public final class Cookie {
      */
     public OptionalLong maxAge() {
         long maxAge = httpCookie.getMaxAge();
-        return maxAge != -1 ? OptionalLong.of(maxAge) : OptionalLong.empty();
+        return maxAge == -1 ? OptionalLong.empty() : OptionalLong.of(maxAge);
     }
 
     /**
