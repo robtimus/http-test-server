@@ -17,6 +17,7 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static com.github.robtimus.junit.support.OptionalAssertions.assertIsEmpty;
 import static com.github.robtimus.junit.support.OptionalAssertions.assertIsPresent;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.Matchers.notNullValue;
@@ -32,7 +33,9 @@ import java.net.Proxy;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.security.KeyStore;
+import java.security.Principal;
 import java.util.Base64;
+import java.util.List;
 import java.util.function.Consumer;
 import javax.net.ssl.SSLContext;
 import org.apache.hc.client5.http.auth.AuthCache;
@@ -152,6 +155,65 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
     }
 
     @Nested
+    class NewCaptorTest {
+
+        @Test
+        void testSendAfterClose() throws IOException {
+            HttpHost proxyHost = HttpHost.create(proxy.proxyUri());
+            ClassicHttpRequest request = new HttpGet(baseUri());
+            try (CloseableHttpClient httpClient = HttpClients.custom()
+                    .setProxy(proxyHost)
+                    .build();
+
+                    ProxyRequest.Captor proxyRequestCaptor = proxy.newCaptor()) {
+
+                proxyRequestCaptor.close();
+
+                sendRequest(httpClient, request, response -> {
+                    assertEquals(200, response.getCode());
+                    assertHeader(response, HttpHeader.X_FORWARDED_FOR.asString(), notNullValue());
+                    assertHeader(response, HttpHeader.X_FORWARDED_PROTO.asString(), "http");
+                    assertHeader(response, HttpHeader.X_FORWARDED_HOST.asString(), baseUri().getAuthority());
+                    assertNull(response.getHeader(HttpHeader.FORWARDED.asString()));
+                });
+
+                List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                assertEquals(0, capturedProxyRequests.size());
+            }
+        }
+
+        @Test
+        void testCloseTwice() throws IOException {
+            HttpHost proxyHost = HttpHost.create(proxy.proxyUri());
+            ClassicHttpRequest request = new HttpGet(baseUri());
+            try (CloseableHttpClient httpClient = HttpClients.custom()
+                    .setProxy(proxyHost)
+                    .build();
+
+                    ProxyRequest.Captor proxyRequestCaptor = proxy.newCaptor()) {
+
+                sendRequest(httpClient, request, response -> {
+                    assertEquals(200, response.getCode());
+                    assertHeader(response, HttpHeader.X_FORWARDED_FOR.asString(), notNullValue());
+                    assertHeader(response, HttpHeader.X_FORWARDED_PROTO.asString(), "http");
+                    assertHeader(response, HttpHeader.X_FORWARDED_HOST.asString(), baseUri().getAuthority());
+                    assertNull(response.getHeader(HttpHeader.FORWARDED.asString()));
+                });
+
+                proxyRequestCaptor.close();
+
+                List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                assertEquals(1, capturedProxyRequests.size());
+
+                ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
+                assertEquals("GET", capturedProxyRequest.method());
+                assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                assertIsEmpty(capturedProxyRequest.principal());
+            }
+        }
+    }
+
+    @Nested
     class StarterTest implements CovariantReturnTests<HttpTestProxy.Starter> {
 
         @Override
@@ -211,9 +273,18 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                 void testNonHttpsTarget() throws Exception {
                     try (HttpTestProxy customProxy = HttpTestProxy.custom()
                             .withHttps()
-                            .start()) {
+                            .start();
+                            ProxyRequest.Captor proxyRequestCaptor = customProxy.newCaptor()) {
 
                         testHttps(customProxy, baseUri());
+
+                        List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                        assertEquals(1, capturedProxyRequests.size());
+
+                        ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
+                        assertEquals("GET", capturedProxyRequest.method());
+                        assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertIsEmpty(capturedProxyRequest.principal());
                     }
                 }
 
@@ -225,11 +296,21 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
 
                             HttpTestServer customServer = HttpTestServer.custom()
                                     .withHttps(HttpsConfig.usingKeyStore(loadKeyStore(), "localhost"))
-                                    .start()) {
+                                    .start();
+
+                            ProxyRequest.Captor proxyRequestCaptor = customProxy.newCaptor()) {
 
                         customServer.addEndpoint(".*", echoHandler());
 
                         testHttps(customProxy, customServer.baseUri());
+
+                        List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                        assertEquals(1, capturedProxyRequests.size());
+
+                        ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
+                        assertEquals("CONNECT", capturedProxyRequest.method());
+                        assertEquals(customServer.baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertIsEmpty(capturedProxyRequest.principal());
                     }
                 }
             }
@@ -361,9 +442,23 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                     ClassicHttpRequest request = new HttpGet(baseUri());
                     try (CloseableHttpClient httpClient = HttpClients.custom()
                             .setProxy(proxyHost)
-                            .build()) {
+                            .build();
 
-                        sendRequest(httpClient, request, response -> assertEquals(407, response.getCode()));
+                            ProxyRequest.Captor proxyRequestCaptor = customProxy.newCaptor()) {
+
+                        sendRequest(httpClient, request, response -> {
+                            assertEquals(407, response.getCode());
+
+                            assertHeader(response, HttpHeader.PROXY_AUTHENTICATE.asString(), "Basic realm=\"test\"");
+                        });
+
+                        List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                        assertEquals(1, capturedProxyRequests.size());
+
+                        ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
+                        assertEquals("GET", capturedProxyRequest.method());
+                        assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertIsEmpty(capturedProxyRequest.principal());
                     }
                 }
 
@@ -374,7 +469,9 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                     ClassicHttpRequest request = new HttpGet(baseUri());
                     try (CloseableHttpClient httpClient = HttpClients.custom()
                             .setProxy(proxyHost)
-                            .build()) {
+                            .build();
+
+                            ProxyRequest.Captor proxyRequestCaptor = customProxy.newCaptor()) {
 
                         HttpClientContext context = newProxyContext(proxyHost, "test-user", "test-pass");
 
@@ -383,6 +480,14 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                             assertHeader(response, HttpHeader.X_FORWARDED_FOR.asString(), notNullValue());
                             assertHeader(response, HttpHeader.X_FORWARDED_PROTO.asString(), "http");
                         });
+
+                        List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                        assertEquals(1, capturedProxyRequests.size());
+
+                        ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
+                        assertEquals("GET", capturedProxyRequest.method());
+                        assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertEquals(java.util.Optional.of("test-user"), capturedProxyRequest.principal().map(Principal::getName));
                     }
                 }
 
@@ -393,11 +498,25 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                     ClassicHttpRequest request = new HttpGet(baseUri());
                     try (CloseableHttpClient httpClient = HttpClients.custom()
                             .setProxy(proxyHost)
-                            .build()) {
+                            .build();
+
+                            ProxyRequest.Captor proxyRequestCaptor = customProxy.newCaptor()) {
 
                         HttpClientContext context = newProxyContext(proxyHost, "test-user", "wrong-password");
 
-                        sendRequest(httpClient, request, context, response -> assertEquals(407, response.getCode()));
+                        sendRequest(httpClient, request, context, response -> {
+                            assertEquals(407, response.getCode());
+
+                            assertHeader(response, HttpHeader.PROXY_AUTHENTICATE.asString(), "Basic realm=\"test\"");
+                        });
+
+                        List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                        assertEquals(1, capturedProxyRequests.size());
+
+                        ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
+                        assertEquals("GET", capturedProxyRequest.method());
+                        assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertIsEmpty(capturedProxyRequest.principal());
                     }
                 }
 
@@ -445,9 +564,19 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                                 CloseableHttpClient httpClient = HttpClients.custom()
                                         .setConnectionManager(connectionManager)
                                         .setProxy(proxyHost)
-                                        .build()) {
+                                        .build();
+
+                                ProxyRequest.Captor proxyRequestCaptor = httpsProxy.newCaptor()) {
 
                             sendRequest(httpClient, request, response -> assertEquals(407, response.getCode()));
+
+                            List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                            assertEquals(1, capturedProxyRequests.size());
+
+                            ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
+                            assertEquals("CONNECT", capturedProxyRequest.method());
+                            assertEquals(httpsServer.baseUri().resolve("/"), capturedProxyRequest.uri());
+                            assertIsEmpty(capturedProxyRequest.principal());
                         }
                     }
 
@@ -465,7 +594,9 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                                 CloseableHttpClient httpClient = HttpClients.custom()
                                         .setConnectionManager(connectionManager)
                                         .setProxy(proxyHost)
-                                        .build()) {
+                                        .build();
+
+                                ProxyRequest.Captor proxyRequestCaptor = httpsProxy.newCaptor()) {
 
                             HttpClientContext context = newProxyContext(proxyHost, "test-user", "test-pass");
 
@@ -475,6 +606,14 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                                 assertNull(response.getHeader(HttpHeader.X_FORWARDED_FOR.asString()));
                                 assertNull(response.getHeader(HttpHeader.X_FORWARDED_PROTO.asString()));
                             });
+
+                            List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                            assertEquals(1, capturedProxyRequests.size());
+
+                            ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
+                            assertEquals("CONNECT", capturedProxyRequest.method());
+                            assertEquals(httpsServer.baseUri().resolve("/"), capturedProxyRequest.uri());
+                            assertEquals(java.util.Optional.of("test-user"), capturedProxyRequest.principal().map(Principal::getName));
                         }
                     }
 
@@ -492,11 +631,21 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                                 CloseableHttpClient httpClient = HttpClients.custom()
                                         .setConnectionManager(connectionManager)
                                         .setProxy(proxyHost)
-                                        .build()) {
+                                        .build();
+
+                                ProxyRequest.Captor proxyRequestCaptor = httpsProxy.newCaptor()) {
 
                             HttpClientContext context = newProxyContext(proxyHost, "test-user", "wrong-password");
 
                             sendRequest(httpClient, request, context, response -> assertEquals(407, response.getCode()));
+
+                            List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                            assertEquals(1, capturedProxyRequests.size());
+
+                            ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
+                            assertEquals("CONNECT", capturedProxyRequest.method());
+                            assertEquals(httpsServer.baseUri().resolve("/"), capturedProxyRequest.uri());
+                            assertIsEmpty(capturedProxyRequest.principal());
                         }
                     }
                 }
@@ -527,13 +676,23 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                     ClassicHttpRequest request = new HttpGet(baseUri());
                     try (CloseableHttpClient httpClient = HttpClients.custom()
                             .setProxy(proxyHost)
-                            .build()) {
+                            .build();
+
+                            ProxyRequest.Captor proxyRequestCaptor = customProxy.newCaptor()) {
 
                         sendRequest(httpClient, request, response -> {
                             assertEquals(200, response.getCode());
                             assertHeader(response, HttpHeader.X_FORWARDED_FOR.asString(), notNullValue());
                             assertHeader(response, HttpHeader.X_FORWARDED_PROTO.asString(), "http");
                         });
+
+                        List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                        assertEquals(1, capturedProxyRequests.size());
+
+                        ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
+                        assertEquals("GET", capturedProxyRequest.method());
+                        assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertIsEmpty(capturedProxyRequest.principal());
                     }
                 }
 
@@ -545,13 +704,23 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                     request.addHeader(HttpHeader.PROXY_AUTHORIZATION.asString(), getBasicAuthorization("test-user", "test-pass"));
                     try (CloseableHttpClient httpClient = HttpClients.custom()
                             .setProxy(proxyHost)
-                            .build()) {
+                            .build();
+
+                            ProxyRequest.Captor proxyRequestCaptor = customProxy.newCaptor()) {
 
                         sendRequest(httpClient, request, response -> {
                             assertEquals(200, response.getCode());
                             assertHeader(response, HttpHeader.X_FORWARDED_FOR.asString(), notNullValue());
                             assertHeader(response, HttpHeader.X_FORWARDED_PROTO.asString(), "http");
                         });
+
+                        List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                        assertEquals(1, capturedProxyRequests.size());
+
+                        ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
+                        assertEquals("GET", capturedProxyRequest.method());
+                        assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertEquals(java.util.Optional.of("test-user"), capturedProxyRequest.principal().map(Principal::getName));
                     }
                 }
 
@@ -563,9 +732,19 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                     request.addHeader(HttpHeader.PROXY_AUTHORIZATION.asString(), getBasicAuthorization("test-user", "wrong-password"));
                     try (CloseableHttpClient httpClient = HttpClients.custom()
                             .setProxy(proxyHost)
-                            .build()) {
+                            .build();
+
+                            ProxyRequest.Captor proxyRequestCaptor = customProxy.newCaptor()) {
 
                         sendRequest(httpClient, request, response -> assertEquals(407, response.getCode()));
+
+                        List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                        assertEquals(1, capturedProxyRequests.size());
+
+                        ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
+                        assertEquals("GET", capturedProxyRequest.method());
+                        assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertIsEmpty(capturedProxyRequest.principal());
                     }
                 }
 
@@ -614,7 +793,9 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                                 CloseableHttpClient httpClient = HttpClients.custom()
                                         .setConnectionManager(connectionManager)
                                         .setProxy(proxyHost)
-                                        .build()) {
+                                        .build();
+
+                                ProxyRequest.Captor proxyRequestCaptor = httpsProxy.newCaptor()) {
 
                             sendRequest(httpClient, request, response -> {
                                 assertEquals(200, response.getCode());
@@ -622,6 +803,14 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                                 assertNull(response.getHeader(HttpHeader.X_FORWARDED_FOR.asString()));
                                 assertNull(response.getHeader(HttpHeader.X_FORWARDED_PROTO.asString()));
                             });
+
+                            List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                            assertEquals(1, capturedProxyRequests.size());
+
+                            ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
+                            assertEquals("CONNECT", capturedProxyRequest.method());
+                            assertEquals(httpsServer.baseUri().resolve("/"), capturedProxyRequest.uri());
+                            assertIsEmpty(capturedProxyRequest.principal());
                         }
                     }
 
@@ -639,7 +828,9 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                                 CloseableHttpClient httpClient = HttpClients.custom()
                                         .setConnectionManager(connectionManager)
                                         .setProxy(proxyHost)
-                                        .build()) {
+                                        .build();
+
+                                ProxyRequest.Captor proxyRequestCaptor = httpsProxy.newCaptor()) {
 
                             HttpClientContext context = newProxyContext(proxyHost, "test-user", "test-pass");
 
@@ -649,6 +840,14 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                                 assertNull(response.getHeader(HttpHeader.X_FORWARDED_FOR.asString()));
                                 assertNull(response.getHeader(HttpHeader.X_FORWARDED_PROTO.asString()));
                             });
+
+                            List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                            assertEquals(1, capturedProxyRequests.size());
+
+                            ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
+                            assertEquals("CONNECT", capturedProxyRequest.method());
+                            assertEquals(httpsServer.baseUri().resolve("/"), capturedProxyRequest.uri());
+                            assertEquals(java.util.Optional.of("test-user"), capturedProxyRequest.principal().map(Principal::getName));
                         }
                     }
 
@@ -666,11 +865,21 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                                 CloseableHttpClient httpClient = HttpClients.custom()
                                         .setConnectionManager(connectionManager)
                                         .setProxy(proxyHost)
-                                        .build()) {
+                                        .build();
+
+                                ProxyRequest.Captor proxyRequestCaptor = httpsProxy.newCaptor()) {
 
                             HttpClientContext context = newProxyContext(proxyHost, "test-user", "wrong-password");
 
                             sendRequest(httpClient, request, context, response -> assertEquals(407, response.getCode()));
+
+                            List<ProxyRequest> capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+                            assertEquals(1, capturedProxyRequests.size());
+
+                            ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
+                            assertEquals("CONNECT", capturedProxyRequest.method());
+                            assertEquals(httpsServer.baseUri().resolve("/"), capturedProxyRequest.uri());
+                            assertIsEmpty(capturedProxyRequest.principal());
                         }
                     }
                 }

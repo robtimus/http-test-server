@@ -18,7 +18,10 @@
 package com.github.robtimus.test.httpserver;
 
 import java.net.URI;
+import java.security.Principal;
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 import javax.net.ssl.SSLContext;
 import org.eclipse.jetty.http.HttpHeader;
 import org.eclipse.jetty.http.HttpStatus;
@@ -29,6 +32,7 @@ import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.handler.ConnectHandler;
 import org.eclipse.jetty.util.Callback;
+import com.github.robtimus.test.httpserver.ProxyRequest.Captor;
 import com.github.robtimus.test.httpserver.auth.AuthenticationResult;
 import com.github.robtimus.test.httpserver.auth.HttpAuthenticator;
 
@@ -43,10 +47,12 @@ public final class HttpTestProxy extends HttpServer {
     private static final Starter DEFAULT_STARTER = new Starter();
 
     private final URI proxyUri;
+    private final RequestCaptorRegistry requestCaptorRegistry;
 
-    private HttpTestProxy(Server server, URI proxyUri, SSLContext sslContext) {
+    private HttpTestProxy(Server server, URI proxyUri, SSLContext sslContext, RequestCaptorRegistry requestCaptorRegistry) {
         super(server, sslContext);
         this.proxyUri = proxyUri;
+        this.requestCaptorRegistry = requestCaptorRegistry;
     }
 
     /**
@@ -75,6 +81,31 @@ public final class HttpTestProxy extends HttpServer {
      */
     public URI proxyUri() {
         return proxyUri;
+    }
+
+    /**
+     * Returns an object that can be used to access HTTP requests as received by this {@code HttpTestProxy} instance.
+     * This allows these requests to be inspected after a request has been sent through this {@code HttpTestProxy} instance.
+     * The flow is usually:
+     * <ul>
+     *   <li>Call this method to create a new proxy request captor.</li>
+     *   <li>Send requests through this proxy.</li>
+     *   <li>Inspect the {@linkplain ProxyRequest.Captor#capturedRequests() captured requests}.</li>
+     *   <li>{@linkplain ProxyRequest.Captor#close() Close} the object to stop capturing HTTP requests.</li>
+     * </ul>
+     * This flow can easily be done using a try-with-resources block:
+     * <pre><code>
+     * try (ProxyRequest.Captor proxyRequestCaptor = testProxy.newCaptor()) {
+     *     // send requests
+     *     List&lt;ProxyRequest&gt; capturedProxyRequests = proxyRequestCaptor.capturedRequests();
+     *     // inspect capturedProxyRequests
+     * }
+     * </code></pre>
+     *
+     * @return A new proxy request captor object.
+     */
+    public ProxyRequest.Captor newCaptor() {
+        return requestCaptorRegistry.newCaptor();
     }
 
     /**
@@ -143,32 +174,39 @@ public final class HttpTestProxy extends HttpServer {
 
         @Override
         public HttpTestProxy start() throws Exception {
-            AuthenticatingConnectHandler connectHandler = new AuthenticatingConnectHandler(authenticator);
+            @SuppressWarnings ("squid:S1117") // false positive, there is no shadowing because the current class is static
+            RequestCaptorRegistry requestCaptorRegistry = new RequestCaptorRegistry();
 
-            AuthenticatingProxyHandler proxyHandler = new AuthenticatingProxyHandler(useForwardedHeader, authenticator);
+            AuthenticatingConnectHandler connectHandler = new AuthenticatingConnectHandler(authenticator, requestCaptorRegistry);
+
+            AuthenticatingProxyHandler proxyHandler = new AuthenticatingProxyHandler(useForwardedHeader, authenticator, requestCaptorRegistry);
             connectHandler.setHandler(proxyHandler);
 
-            return super.start(connectHandler, null, HttpTestProxy::new);
+            return super.start(connectHandler, null, (server, uri, sslContext) -> new HttpTestProxy(server, uri, sslContext, requestCaptorRegistry));
         }
     }
 
     private static final class AuthenticatingConnectHandler extends ConnectHandler {
 
         private final HttpAuthenticator authenticator;
+        private final RequestCaptorRegistry requestCaptorRegistry;
 
-        private AuthenticatingConnectHandler(HttpAuthenticator authenticator) {
+        private AuthenticatingConnectHandler(HttpAuthenticator authenticator, RequestCaptorRegistry requestCaptorRegistry) {
             this.authenticator = authenticator;
+            this.requestCaptorRegistry = requestCaptorRegistry;
         }
 
         @Override
         protected boolean handleAuthentication(Request request, Response response, String address) {
+            AuthenticationResult authenticationResult = null;
             if (authenticator != null) {
                 String proxyAuthorization = request.getHeaders().get(HttpHeader.PROXY_AUTHORIZATION);
-                AuthenticationResult authenticationResult = authenticator.authenticate(proxyAuthorization);
-                if (authenticationResult instanceof AuthenticationResult.Failure failure) {
-                    response.getHeaders().add(HttpHeader.PROXY_AUTHENTICATE, failure.challenge().value());
-                    return false;
-                }
+                authenticationResult = authenticator.authenticate(proxyAuthorization);
+            }
+            requestCaptorRegistry.capture(request, authenticationResult);
+            if (authenticationResult instanceof AuthenticationResult.Failure failure) {
+                response.getHeaders().add(HttpHeader.PROXY_AUTHENTICATE, failure.challenge().value());
+                return false;
             }
             return true;
         }
@@ -178,23 +216,26 @@ public final class HttpTestProxy extends HttpServer {
 
         private final boolean useForwardedHeader;
         private final HttpAuthenticator authenticator;
+        private final RequestCaptorRegistry requestCaptorRegistry;
 
-        private AuthenticatingProxyHandler(boolean useForwardedHeader, HttpAuthenticator authenticator) {
+        private AuthenticatingProxyHandler(boolean useForwardedHeader, HttpAuthenticator authenticator, RequestCaptorRegistry requestCaptorRegistry) {
             this.useForwardedHeader = useForwardedHeader;
             this.authenticator = authenticator;
+            this.requestCaptorRegistry = requestCaptorRegistry;
         }
 
         @Override
         public boolean handle(Request clientToProxyRequest, Response proxyToClientResponse, Callback proxyToClientCallback) {
+            AuthenticationResult authenticationResult = null;
             if (authenticator != null) {
                 String proxyAuthorization = clientToProxyRequest.getHeaders().get(HttpHeader.PROXY_AUTHORIZATION);
-                AuthenticationResult authenticationResult = authenticator.authenticate(proxyAuthorization);
-                if (authenticationResult instanceof AuthenticationResult.Failure failure) {
-                    proxyToClientResponse.getHeaders().add(HttpHeader.PROXY_AUTHENTICATE, failure.challenge().value());
-                    Response.writeError(clientToProxyRequest, proxyToClientResponse, proxyToClientCallback,
-                            HttpStatus.PROXY_AUTHENTICATION_REQUIRED_407);
-                    return true;
-                }
+                authenticationResult = authenticator.authenticate(proxyAuthorization);
+            }
+            requestCaptorRegistry.capture(clientToProxyRequest, authenticationResult);
+            if (authenticationResult instanceof AuthenticationResult.Failure failure) {
+                proxyToClientResponse.getHeaders().add(HttpHeader.PROXY_AUTHENTICATE, failure.challenge().value());
+                Response.writeError(clientToProxyRequest, proxyToClientResponse, proxyToClientCallback, HttpStatus.PROXY_AUTHENTICATION_REQUIRED_407);
+                return true;
             }
             return super.handle(clientToProxyRequest, proxyToClientResponse, proxyToClientCallback);
         }
@@ -219,6 +260,35 @@ public final class HttpTestProxy extends HttpServer {
                 if (localAddress != null) {
                     proxyToServerRequest.headers(headers -> headers.add(HttpHeader.X_FORWARDED_SERVER, localAddress));
                 }
+            }
+        }
+    }
+
+    private static final class RequestCaptorRegistry {
+
+        private final Set<ProxyRequest.Captor> requestCaptors = new HashSet<>();
+
+        private ProxyRequest.Captor newCaptor() {
+            ProxyRequest.Captor requestCaptor = new ProxyRequest.Captor(this::removeCaptor);
+            synchronized (requestCaptors) {
+                requestCaptors.add(requestCaptor);
+            }
+            return requestCaptor;
+        }
+
+        private void capture(org.eclipse.jetty.server.Request jettyRequest, AuthenticationResult authenticationResult) {
+            synchronized (requestCaptors) {
+                if (!requestCaptors.isEmpty()) {
+                    Principal principal = authenticationResult instanceof AuthenticationResult.Success success ? success.principal() : null;
+                    ProxyRequest capturedRequest = new ProxyRequest(jettyRequest, principal);
+                    requestCaptors.forEach(captor -> captor.addCapturedRequest(capturedRequest));
+                }
+            }
+        }
+
+        private void removeCaptor(Captor requestCaptor) {
+            synchronized (requestCaptors) {
+                requestCaptors.remove(requestCaptor);
             }
         }
     }

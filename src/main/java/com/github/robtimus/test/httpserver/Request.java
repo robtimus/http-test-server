@@ -21,7 +21,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
 import java.nio.charset.Charset;
 import java.security.Principal;
 import java.util.ArrayList;
@@ -31,7 +30,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -44,7 +42,6 @@ import org.eclipse.jetty.http.MultiPartCompliance;
 import org.eclipse.jetty.http.MultiPartConfig;
 import org.eclipse.jetty.http.MultiPartFormData;
 import org.eclipse.jetty.io.Content;
-import org.eclipse.jetty.util.URIUtil;
 import com.github.robtimus.test.httpserver.auth.HttpAuthenticator;
 
 /**
@@ -53,100 +50,23 @@ import com.github.robtimus.test.httpserver.auth.HttpAuthenticator;
  * @author Rob Spoor
  */
 @SuppressWarnings("nls")
-public final class Request {
+public final class Request extends AbstractRequest {
 
     private static final MultiPartConfig MULTI_PART_CONFIG = new MultiPartConfig.Builder()
             .complianceMode(MultiPartCompliance.RFC7578)
             .build();
 
-    private final org.eclipse.jetty.server.Request jettyRequest;
     private final RequestPath path;
-
-    private final HttpVersion httpVersion;
-    private final URI uri;
-    private final Parameters queryParameters;
-    private final Headers headers;
-    private final Cookies cookies;
     private final Optional<Body> body;
 
     private Optional<Principal> principal;
 
     Request(org.eclipse.jetty.server.Request jettyRequest, RequestPath path) throws IOException {
-        this.jettyRequest = jettyRequest;
+        super(jettyRequest);
         this.path = path;
-
-        this.httpVersion = getHttpVersion(jettyRequest);
-        this.uri = jettyRequest.getHttpURI().toURI();
-        // Don't use Request.extractQueryParameters, as that a) combines parameters, and b) turns no values into empty values
-        this.queryParameters = Parameters.parse(jettyRequest.getHttpURI().getQuery());
-        this.headers = new Headers(jettyRequest.getHeaders());
-        this.cookies = new Cookies(org.eclipse.jetty.server.Request.getCookies(jettyRequest));
         this.body = Optional.ofNullable(toBody(jettyRequest));
 
         this.principal = Optional.empty();
-    }
-
-    private static HttpVersion getHttpVersion(org.eclipse.jetty.server.Request jettyRequest) {
-        int version = jettyRequest.getConnectionMetaData().getHttpVersion().getVersion();
-        return new HttpVersion(version / 10, version % 10);
-    }
-
-    /**
-     * Returns the HTTP version.
-     *
-     * @return The HTTP version.
-     */
-    public HttpVersion httpVersion() {
-        return httpVersion;
-    }
-
-    /**
-     * Returns the HTTP method.
-     *
-     * @return The HTTP method.
-     */
-    public String method() {
-        return jettyRequest.getMethod();
-    }
-
-    /**
-     * Returns the request URI.
-     *
-     * @return The request URI.
-     */
-    public URI uri() {
-        return this.uri;
-    }
-
-    /**
-     * Returns the scheme.
-     *
-     * @return An {@link Optional} describing the scheme, or {@link Optional#empty()} if no scheme is present.
-     */
-    public Optional<String> scheme() {
-        return Optional.ofNullable(jettyRequest.getHttpURI().getScheme());
-    }
-
-    /**
-     * Returns the host name.
-     *
-     * @return An {@link Optional} describing the host name, or {@link Optional#empty()} if no host name is present.
-     */
-    public Optional<String> hostName() {
-        return Optional.ofNullable(jettyRequest.getHttpURI().getHost());
-    }
-
-    /**
-     * Returns the port.
-     *
-     * @return An {@link OptionalInt} describing the port, or {@link OptionalInt#empty()} if no port is present.
-     */
-    public OptionalInt port() {
-        return port(jettyRequest.getHttpURI().getPort());
-    }
-
-    static OptionalInt port(int port) {
-        return port == URIUtil.UNDEFINED_PORT ? OptionalInt.empty() : OptionalInt.of(port);
     }
 
     /**
@@ -159,33 +79,6 @@ public final class Request {
     }
 
     /**
-     * Returns the query parameters.
-     *
-     * @return The query parameters.
-     */
-    public Parameters queryParameters() {
-        return queryParameters;
-    }
-
-    /**
-     * Returns the request headers.
-     *
-     * @return The request headers.
-     */
-    public Headers headers() {
-        return headers;
-    }
-
-    /**
-     * Returns the request cookies.
-     *
-     * @return The request cookies.
-     */
-    public Cookies cookies() {
-        return cookies;
-    }
-
-    /**
      * Returns the request body.
      *
      * @return An {@link Optional} describing the request body, or {@link Optional#empty()} if no request body is present.
@@ -195,7 +88,8 @@ public final class Request {
     }
 
     /**
-     * Returns a {@link Principal} representing the current authenticated user. User authentication must be done through one of the following methods:
+     * {@inheritDoc}
+     * User authentication must be done through one of the following methods:
      * <ul>
      *   <li>{@link RequestHandler#requireAuthorization(HttpAuthenticator, RequestHandler)}</li>
      *   <li>{@link RequestHandler#requireAuthorization(HttpAuthenticator, RequestHandler, Supplier)}</li>
@@ -203,49 +97,15 @@ public final class Request {
      *   <li>{@link RequestHandler.ChainBuilder#requireAuthorization(HttpAuthenticator, Supplier)}</li>
      * </ul>
      *
-     * @return An {@link Optional} describing a {@link Principal} representing the current authenticated user,
-     *         or {@link Optional#empty()} if no authenticated user was provided.
+     * @return {@inheritDoc}
      */
+    @Override
     public Optional<Principal> principal() {
         return principal;
     }
 
-    /**
-     * Returns a {@link Principal} representing the current authenticated user of a specific type. Like for {@link #principal()},user authentication
-     * must be done through one of the following methods:
-     * <ul>
-     *   <li>{@link RequestHandler#requireAuthorization(HttpAuthenticator, RequestHandler)}</li>
-     *   <li>{@link RequestHandler#requireAuthorization(HttpAuthenticator, RequestHandler, Supplier)}</li>
-     * </ul>
-     *
-     * @param <P> The type of {@link Principal} to return.
-     * @param principalType The type of {@link Principal} to return.
-     * @return An {@link Optional} describing a {@link Principal} representing the current authenticated user of the given type,
-     *         or {@link Optional#empty()} if no authenticated user was provided or it was not an instance of the given type.
-     * @throws NullPointerException If the given type is {@code null}.
-     */
-    public <P extends Principal> Optional<P> principal(Class<P> principalType) {
-        return principal()
-                .filter(principalType::isInstance)
-                .map(principalType::cast);
-    }
-
     void setPrincipal(Principal principal) {
         this.principal = Optional.ofNullable(principal);
-    }
-
-    /**
-     * Returns the remote address of the client or last proxy that sent the request.
-     *
-     * @return An {@link Optional} describing the the remote address, or {@link Optional#empty()} if no remote address is present.
-     */
-    public Optional<String> remoteAddress() {
-        return Optional.of(org.eclipse.jetty.server.Request.getRemoteAddr(jettyRequest));
-    }
-
-    @Override
-    public String toString() {
-        return jettyRequest.getMethod() + " " + jettyRequest.getHttpURI();
     }
 
     private static Body toBody(org.eclipse.jetty.server.Request jettyRequest) throws IOException {

@@ -121,30 +121,11 @@ class RequestTest extends HttpTestServerTestBase {
         testRequest(httpRequest, request -> assertEquals(Optional.of(baseUri().getHost()), request.hostName()));
     }
 
-    @Nested
-    class PortTest {
+    @Test
+    void testPort() throws IOException {
+        ClassicHttpRequest httpRequest = new HttpGet(baseUri());
 
-        @Test
-        void testServerPort() throws IOException {
-            ClassicHttpRequest httpRequest = new HttpGet(baseUri());
-
-            testRequest(httpRequest, request -> assertEquals(OptionalInt.of(baseUri().getPort()), request.port()));
-        }
-
-        @Test
-        void testNoPort() {
-            URI uri = URI.create("http://localhost/path");
-
-            assertEquals(OptionalInt.empty(), Request.port(uri.getPort()));
-        }
-
-        @ParameterizedTest
-        @ValueSource(ints = { 80, 443, 8080, 8443 })
-        void testPort(int port) {
-            URI uri = URI.create("http://localhost:" + port + "/path");
-
-            assertEquals(OptionalInt.of(port), Request.port(uri.getPort()));
-        }
+        testRequest(httpRequest, request -> assertEquals(OptionalInt.of(baseUri().getPort()), request.port()));
     }
 
     @Nested
