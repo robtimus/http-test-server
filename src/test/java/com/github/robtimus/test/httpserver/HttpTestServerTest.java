@@ -58,6 +58,7 @@ import org.apache.hc.core5.concurrent.FutureCallback;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.io.HttpClientResponseHandler;
 import org.apache.hc.core5.http.nio.ssl.TlsStrategy;
+import org.apache.hc.core5.ssl.SSLContexts;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -203,6 +204,12 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                         .start()) {
 
                     testHttps(customServer);
+
+                    KeyStore trustStore = HttpServer.HttpsConfig.defaultTrustStore();
+                    SSLContext sslContext = SSLContexts.custom()
+                            .loadTrustMaterial(trustStore, null)
+                            .build();
+                    testHttps(customServer, sslContext);
                 }
             }
 
@@ -238,18 +245,23 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             }
 
             private void testHttps(HttpTestServer customServer) throws IOException {
-                testHttps(customServer, null);
+                Consumer<SSLContext> sslContextAsserter = null;
+                testHttps(customServer, sslContextAsserter);
             }
 
             private void testHttps(HttpTestServer customServer, Consumer<SSLContext> sslContextAsserter) throws IOException {
-                URI baseUri = customServer.baseUri();
-                assertEquals("https", baseUri.getScheme());
-
                 SSLContext sslContext = assertIsPresent(customServer.sslContext());
 
                 if (sslContextAsserter != null) {
                     sslContextAsserter.accept(sslContext);
                 }
+
+                testHttps(customServer, sslContext);
+            }
+
+            private void testHttps(HttpTestServer customServer, SSLContext sslContext) throws IOException {
+                URI baseUri = customServer.baseUri();
+                assertEquals("https", baseUri.getScheme());
 
                 customServer.addEndpoint(".*", (request, response) -> response.setStatusCode(200));
 

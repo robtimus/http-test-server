@@ -40,6 +40,7 @@ import org.eclipse.jetty.server.SecureRequestCustomizer;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.server.SslConnectionFactory;
+import org.eclipse.jetty.util.component.LifeCycle;
 import org.eclipse.jetty.util.resource.Resource;
 import org.eclipse.jetty.util.resource.ResourceFactory;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
@@ -71,7 +72,7 @@ public abstract sealed class HttpServer implements AutoCloseable permits HttpTes
     }
 
     @Override
-    public void close() throws Exception {
+    public final void close() throws Exception {
         server.stop();
     }
 
@@ -114,7 +115,7 @@ public abstract sealed class HttpServer implements AutoCloseable permits HttpTes
          * @return This object.
          */
         public Starter<S> withHttps() {
-            return withHttps(new HttpsConfig.WithDefaultKeyStore());
+            return withHttps(HttpsConfig.WithDefaultKeyStore.INSTANCE);
         }
 
         /**
@@ -300,9 +301,22 @@ public abstract sealed class HttpServer implements AutoCloseable permits HttpTes
             return new UsingSslContext(sslContext);
         }
 
+        /**
+         * Returns a key store that can be used as trust store when {@link Starter#withHttps()} is used.
+         * This method can be used instead of {@link HttpServer#sslContext()} with APIs that work with trust stores instead of directly with SSL
+         * contexts.
+         *
+         * @return A key store that can be used as trust store when {@link Starter#withHttps()} is used.
+         */
+        public static KeyStore defaultTrustStore() {
+            return WithDefaultKeyStore.INSTANCE.loadTrustStore();
+        }
+
         abstract void configure(SslContextFactory.Server sslContextFactory, ResourceFactory resourceFactory);
 
         private static final class WithDefaultKeyStore extends HttpsConfig {
+
+            private static final WithDefaultKeyStore INSTANCE = new WithDefaultKeyStore();
 
             @Override
             void configure(SslContextFactory.Server sslContextFactory, ResourceFactory resourceFactory) {
@@ -310,6 +324,17 @@ public abstract sealed class HttpServer implements AutoCloseable permits HttpTes
                 Resource keyStoreResource = resourceFactory.newMemoryResource(keyStoreResourceUrl);
                 sslContextFactory.setKeyStoreResource(keyStoreResource);
                 sslContextFactory.setKeyStorePassword("localhost");
+            }
+
+            private KeyStore loadTrustStore() {
+                SslContextFactory.Server sslContextFactory = new SslContextFactory.Server();
+                try (ResourceFactory.Closeable resourceFactory = ResourceFactory.closeable()) {
+                    configure(sslContextFactory, resourceFactory);
+                    LifeCycle.start(sslContextFactory);
+                    return sslContextFactory.getTrustStore();
+                } finally {
+                    LifeCycle.stop(sslContextFactory);
+                }
             }
 
             // No need to override toString(), instances of this class are not available externally
