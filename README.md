@@ -8,7 +8,7 @@ An HTTP server that can be used in unit tests. This can be used to test your HTT
 
 ## Initializing
 
-The most common approach is to use a static server, start that before all tests run, and stop it after all tests have run. Using JUnit:
+The most common approach is to use a static [`HttpTestServer`](https://robtimus.github.io/http-test-server/apidocs/com.github.robtimus.test.httpserver/com/github/robtimus/test/httpserver/HttpTestServer.html), start that before all tests run, and stop it after all tests have run. Using JUnit:
 
 ```java
 private static HttpTestServer server;
@@ -19,8 +19,8 @@ static void startServer() {
 }
 
 @AfterAll
-static void closeServer() throws Exception {
-    server.close();
+static void closeServer() {
+    assertDoesNotThrow(server::close);
 }
 ```
 
@@ -28,7 +28,7 @@ static void closeServer() throws Exception {
 
 By default, an HTTP test server uses a random port and does not support HTTPS or HTTP/2.0. Using `HttpTestServer.custom()` instead of `HttpTestServer.start()` allows you to set a custom port, enable HTTPS, enable HTTP/2.0 and/or disable HTTP/1.x.
 
-When you enable HTTPS, the `SSLContext` used by the server is available through `server.sslContext()`. When using `withHttps()`, this `SSLContext` can also be used by clients.
+When you enable HTTPS, the `SSLContext` used by the server is available through `server.sslContext()`. When using `withHttps()`, this `SSLContext` can also be used by clients, or you can use `HttpServer.HttpsConfig.defaultTrustStore()` to get a trust store instead.
 
 ### Using HTTP test servers for single tests
 
@@ -102,9 +102,9 @@ server.addEndpoint("/.*", RequestHandler.chain()
 
 ### httpbin.org endpoints
 
-Class `HttpBinEndpoints` contains several endpoints that mimic [httpbin.org](https://httpbin.org/). These can be used instead of httpbin.org itself to not be dependent on the availability of external resources.
+Class [`HttpBinEndpoints`](https://robtimus.github.io/http-test-server/apidocs/com.github.robtimus.test.httpserver/com/github/robtimus/test/httpserver/httpbin/HttpBinEndpoints.html) contains several endpoints that mimic [httpbin.org](https://httpbin.org/). These can be used instead of httpbin.org itself to not be dependent on the availability of external resources.
 
-Class `HttpBinUris` can be used in combination with `server.baseUri()` to return full URIs to the endpoints provided by `HttpBinEndpoints`. For example:
+Class [`HttpBinUris`](https://robtimus.github.io/http-test-server/apidocs/com.github.robtimus.test.httpserver/com/github/robtimus/test/httpserver/httpbin/HttpBinUris.html) can be used in combination with `server.baseUri()` to return full URIs to the endpoints provided by `HttpBinEndpoints`. For example:
 
 ```java
 server.addEndpoint(HttpBinEndpoints.anything());
@@ -137,7 +137,7 @@ void cleanupServer() {
 
 ## Proxy
 
-Similar to `HttpTestServer`, class `HttpTestProxy` provides an HTTP proxy server. It can be initialized with default settings using `HttpTestProxy.start()`, or configured using `HttpTestProxy.custom()`. The latter allows you to set a custom port, enable HTTPS, enable HTTP/2.0 and/or disable HTTP/1.x similar to `HttpTestServer.custom()`. In addition, it allows you to define proxy authentication, or let it use the [Forwarded](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Forwarded) instead of `X-Forwarded-*` headers like [X-Forwarded-For](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For).
+Class [`HttpTestProxy`](https://robtimus.github.io/http-test-server/apidocs/com.github.robtimus.test.httpserver/com/github/robtimus/test/httpserver/HttpTestProxy.html) provides an HTTP proxy server similar to `HttpTestServer`. It can be initialized with default settings using `HttpTestProxy.start()`, or configured using `HttpTestProxy.custom()`. The latter allows you to set a custom port, enable HTTPS, enable HTTP/2.0 and/or disable HTTP/1.x similar to `HttpTestServer.custom()`. In addition, it allows you to define proxy authentication, or let it use the [Forwarded](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Forwarded) instead of `X-Forwarded-*` headers like [X-Forwarded-For](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For).
 
 ## Capturing `RequestHandler` failures
 
