@@ -20,6 +20,7 @@ package com.github.robtimus.test.httpserver;
 import static com.github.robtimus.junit.support.OptionalAssertions.assertIsPresent;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -32,9 +33,12 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.URI;
 import java.nio.charset.Charset;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -48,6 +52,7 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.apache.hc.client5.http.auth.BasicUserPrincipal;
 import org.apache.hc.client5.http.classic.HttpClient;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
@@ -66,8 +71,11 @@ import org.apache.hc.core5.http.NameValuePair;
 import org.apache.hc.core5.http.io.entity.BufferedHttpEntity;
 import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.apache.hc.core5.http.message.BasicNameValuePair;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -589,6 +597,297 @@ class RequestTest extends HttpTestServerTestBase {
             }
         }
 
+        @Nested
+        class StoredOnDiskTest {
+
+            @TempDir
+            private Path tempDir;
+
+            private HttpTestServer server;
+
+            @BeforeEach
+            void startServer() {
+                server = assertDoesNotThrow(() -> HttpTestServer.custom()
+                        .withRequestBodyStorage(tempDir, 100)
+                        .start());
+            }
+
+            @AfterEach
+            void closeServer() throws Exception {
+                server.close();
+            }
+
+            @Test
+            void testNoBody() throws IOException {
+                ClassicHttpRequest httpRequest = new HttpGet(server.baseUri());
+
+                testRequest(httpRequest, request -> {
+                    assertEquals(Optional.empty(), request.body());
+
+                    // No files are stored, as empty bodies are ignored
+                    assertEquals(List.of(), listStorageFileSizes());
+                });
+            }
+
+            @Test
+            void testDefault() throws IOException {
+                ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
+                try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN)) {
+                    httpRequest.setEntity(entity);
+
+                    testRequest(httpRequest, request -> {
+                        Request.RawBody body = assertInstanceOf(Request.RawBody.class, assertIsPresent(request.body()));
+
+                        assertEqualContent("test", body.content());
+                        assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
+                        assertEquals(OptionalLong.of(4), body.contentLength());
+                        assertEquals(Optional.empty(), body.contentEncoding());
+                        assertChunked(entity.isChunked(), body);
+
+                        // No files are stored, as the content length does not exceed the threshold
+                        assertEquals(List.of(), listStorageFileSizes());
+                    });
+                }
+            }
+
+            @Test
+            void testNoContentType() throws IOException {
+                ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
+                try (HttpEntity entity = new StringEntity("test", (org.apache.hc.core5.http.ContentType) null)) {
+                    httpRequest.setEntity(entity);
+
+                    testRequest(httpRequest, request -> {
+                        Request.RawBody body = assertInstanceOf(Request.RawBody.class, assertIsPresent(request.body()));
+
+                        assertEqualContent("test", body.content());
+                        assertEquals(Optional.empty(), body.contentType());
+                        assertEquals(OptionalLong.of(4), body.contentLength());
+                        assertEquals(Optional.empty(), body.contentEncoding());
+                        assertChunked(entity.isChunked(), body);
+
+                        // No files are stored, as the content length does not exceed the threshold
+                        assertEquals(List.of(), listStorageFileSizes());
+                    });
+                }
+            }
+
+            @Test
+            void testWithContentEncoding() throws IOException {
+                ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
+                try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN, "gzip", false)) {
+                    httpRequest.setEntity(entity);
+
+                    testRequest(httpRequest, request -> {
+                        Request.RawBody body = assertInstanceOf(Request.RawBody.class, assertIsPresent(request.body()));
+
+                        assertEqualContent("test", body.content());
+                        assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
+                        assertEquals(OptionalLong.of(4), body.contentLength());
+                        assertEquals(Optional.of("gzip"), body.contentEncoding());
+                        assertChunked(entity.isChunked(), body);
+
+                        // No files are stored, as the content length does not exceed the threshold
+                        assertEquals(List.of(), listStorageFileSizes());
+                    });
+                }
+            }
+
+            @Test
+            void testChunked() throws IOException {
+                ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
+                try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN, true)) {
+                    httpRequest.setEntity(entity);
+
+                    testRequest(httpRequest, request -> {
+                        Request.RawBody body = assertInstanceOf(Request.RawBody.class, assertIsPresent(request.body()));
+
+                        assertEqualContent("test", body.content());
+                        assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
+                        assertEquals(OptionalLong.empty(), body.contentLength());
+                        assertEquals(Optional.empty(), body.contentEncoding());
+                        assertChunked(true, body);
+
+                        // A single file is stored, as the content length is not specified
+                        assertEquals(List.of(4L), listStorageFileSizes());
+                    });
+                }
+            }
+
+            @Test
+            void testUrlFormEncoded() throws IOException {
+                ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
+                List<NameValuePair> nameValuePairs = List.of(
+                        new BasicNameValuePair("param1", "value1"),
+                        new BasicNameValuePair("param2", "value2"),
+                        new BasicNameValuePair("param3", ""),
+                        new BasicNameValuePair("param4", null),
+                        new BasicNameValuePair("param2", "value2a"),
+                        new BasicNameValuePair("PARAM1", "VALUE1"));
+                try (HttpEntity entity = new UrlEncodedFormEntity(nameValuePairs)) {
+                    httpRequest.setEntity(entity);
+
+                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                    entity.writeTo(outputStream);
+                    byte[] rawRequestBytes = outputStream.toByteArray();
+
+                    testRequest(httpRequest, request -> {
+                        Request.UrlEncodedFormBody body = assertInstanceOf(Request.UrlEncodedFormBody.class, assertIsPresent(request.body()));
+
+                        assertEquals("application/x-www-form-urlencoded", assertIsPresent(body.contentType()).mimeType());
+                        assertEquals(OptionalLong.of(rawRequestBytes.length), body.contentLength());
+                        assertEquals(Optional.empty(), body.contentEncoding());
+                        assertChunked(entity.isChunked(), body);
+
+                        Parameters parameters = body.parameters();
+                        assertEquals(6, parameters.parameterCount());
+                        assertEquals(List.of("param1", "param2", "param3", "param4", "PARAM1"), parameters.names().toList());
+
+                        RawContent content = body.asRawContent();
+
+                        assertEqualContent(rawRequestBytes, content);
+
+                        // No files are stored, as the content length does not exceed the threshold
+                        assertEquals(List.of(), listStorageFileSizes());
+                    });
+                }
+            }
+
+            @Test
+            @SuppressWarnings("squid:S5961")
+            void testMultipartFormData() throws IOException {
+                byte[] file1 = new byte[1024];
+                byte[] file2 = new byte[1024];
+                byte[] file1a = new byte[1024];
+                Random random = new SecureRandom();
+                random.nextBytes(file1);
+                random.nextBytes(file2);
+                random.nextBytes(file1a);
+
+                ClassicHttpRequest httpRequest = new HttpPost(HttpBinUris.post(server.baseUri()));
+                try (HttpEntity entity = MultipartEntityBuilder.create()
+                        .addTextBody("param1", "value1")
+                        .addTextBody("param2", "value2")
+                        .addTextBody("param3", "")
+                        .addTextBody("param2", "value2a")
+                        .addTextBody("PARAM1", "VALUE1")
+                        .addBinaryBody("file1", file1, org.apache.hc.core5.http.ContentType.APPLICATION_PDF, "file1.pdf")
+                        .addBinaryBody("file2", file2)
+                        .addBinaryBody("file1", file1a)
+                        .build();
+                        HttpEntity bufferedEntity = new BufferedHttpEntity(entity)) {
+
+                    httpRequest.setEntity(bufferedEntity);
+
+                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                    bufferedEntity.writeTo(outputStream);
+                    byte[] rawRequestBytes = outputStream.toByteArray();
+
+                    testRequest(httpRequest, request -> {
+                        Request.MultipartFormDataBody body = assertInstanceOf(Request.MultipartFormDataBody.class, assertIsPresent(request.body()));
+
+                        assertEquals("multipart/form-data", assertIsPresent(body.contentType()).mimeType());
+                        assertEquals(OptionalLong.of(rawRequestBytes.length), body.contentLength());
+                        assertEquals(Optional.empty(), body.contentEncoding());
+                        assertChunked(bufferedEntity.isChunked(), body);
+
+                        Request.MultipartFormDataBody.Parts parts = body.parts();
+
+                        assertEquals(8, parts.partCount());
+                        assertEquals(List.of("param1", "param2", "param3", "PARAM1", "file1", "file2"), parts.names().toList());
+
+                        Request.MultipartFormDataBody.Part part1 = assertIsPresent(parts.firstPart("param1"));
+                        assertPart(part1, "param1", "value1", ContentType.TEXT_PLAIN,
+                                new Header("Content-Type", ContentType.TEXT_PLAIN.toString()),
+                                new Header("Content-Disposition", "form-data; name=\"param1\""));
+
+                        List<Request.MultipartFormDataBody.Part> partList = parts.parts("param1").toList();
+                        assertEquals(List.of(part1), partList);
+
+                        partList = parts.parts("param2").toList();
+                        assertEquals(2, partList.size());
+
+                        assertPart(partList.get(0), "param2", "value2", ContentType.TEXT_PLAIN,
+                                new Header("Content-Type", ContentType.TEXT_PLAIN.toString()),
+                                new Header("Content-Disposition", "form-data; name=\"param2\""));
+                        assertPart(partList.get(1), "param2", "value2a", ContentType.TEXT_PLAIN,
+                                new Header("Content-Type", ContentType.TEXT_PLAIN.toString()),
+                                new Header("Content-Disposition", "form-data; name=\"param2\""));
+
+                        partList = parts.parts("param3").toList();
+                        assertEquals(1, partList.size());
+
+                        assertPart(partList.get(0), "param3", "", ContentType.TEXT_PLAIN,
+                                new Header("Content-Type", ContentType.TEXT_PLAIN.toString()),
+                                new Header("Content-Disposition", "form-data; name=\"param3\""));
+
+                        partList = parts.parts("PARAM1").toList();
+                        assertEquals(1, partList.size());
+
+                        assertPart(partList.get(0), "PARAM1", "VALUE1", ContentType.TEXT_PLAIN,
+                                new Header("Content-Type", ContentType.TEXT_PLAIN.toString()),
+                                new Header("Content-Disposition", "form-data; name=\"PARAM1\""));
+
+                        partList = parts.parts("file1").toList();
+                        assertEquals(2, partList.size());
+
+                        assertPart(partList.get(0), "file1", file1, "file1.pdf", ContentType.APPLICATION_PDF,
+                                new Header("Content-Type", ContentType.APPLICATION_PDF.toString()),
+                                new Header("Content-Disposition", "form-data; name=\"file1\"; filename=\"file1.pdf\""));
+                        assertPart(partList.get(1), "file1", file1a, null, ContentType.APPLICATION_OCTET_STREAM,
+                                new Header("Content-Type", ContentType.APPLICATION_OCTET_STREAM.toString()),
+                                new Header("Content-Disposition", "form-data; name=\"file1\""));
+
+                        partList = parts.parts("file2").toList();
+                        assertEquals(1, partList.size());
+
+                        assertPart(partList.get(0), "file2", file2, null, ContentType.APPLICATION_OCTET_STREAM,
+                                new Header("Content-Type", ContentType.APPLICATION_OCTET_STREAM.toString()),
+                                new Header("Content-Disposition", "form-data; name=\"file2\""));
+
+                        /*
+                         * A single file for each part, as they have no separate content lengths.
+                         * File sizes:
+                         * - 6 for param1, param2, PARAM1
+                         * - 7 for param2
+                         * - 1024 for the files
+                         *
+                         * The empty file for param3 is omitted.
+                         */
+                        assertEquals(List.of(6L, 6L, 6L, 7L, 1024L, 1024L, 1024L), listStorageFileSizes());
+                    });
+                }
+            }
+
+            private void testRequest(ClassicHttpRequest httpRequest, IOConsumer<Request> requestAsserter) throws IOException {
+                FailureCaptor captor = FailureCaptor.create();
+
+                server.addEndpoint("(?<path>.*)", captor.captureFailure((request, response) -> {
+                    requestAsserter.accept(request);
+                    response.setStatusCode(204);
+                }));
+
+                sendRequest(httpRequest, httpResponse -> {
+                    captor.throwFailure();
+                    assertEquals(204, httpResponse.getCode());
+                });
+            }
+
+            private List<Long> listStorageFileSizes() throws IOException {
+                try (Stream<Path> stream = Files.walk(tempDir)) {
+                    return stream.filter(f -> !tempDir.equals(f))
+                            .map(f -> {
+                                try {
+                                    return Files.size(f);
+                                } catch (IOException e) {
+                                    throw new UncheckedIOException(e);
+                                }
+                            })
+                            .sorted()
+                            .toList();
+                }
+            }
+        }
+
         private void assertEqualContent(String expected, RawContent content) throws IOException {
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
             try (InputStream contentStream = content.stream()) {
@@ -679,7 +978,10 @@ class RequestTest extends HttpTestServerTestBase {
             response.setStatusCode(204);
         }));
 
-        sendRequest(httpRequest, httpResponse -> captor.throwFailure());
+        sendRequest(httpRequest, httpResponse -> {
+            captor.throwFailure();
+            assertEquals(204, httpResponse.getCode());
+        });
     }
 
     private void testRequest(HttpClient httpClient, ClassicHttpRequest httpRequest, IOConsumer<Request> requestAsserter) throws IOException {
@@ -690,7 +992,10 @@ class RequestTest extends HttpTestServerTestBase {
             response.setStatusCode(204);
         }));
 
-        sendRequest(httpClient, httpRequest, httpResponse -> captor.throwFailure());
+        sendRequest(httpClient, httpRequest, httpResponse -> {
+            captor.throwFailure();
+            assertEquals(204, httpResponse.getCode());
+        });
     }
 
     @Nested

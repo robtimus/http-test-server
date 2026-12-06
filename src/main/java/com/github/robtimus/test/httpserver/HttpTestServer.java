@@ -19,6 +19,7 @@ package com.github.robtimus.test.httpserver;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -162,6 +163,8 @@ public final class HttpTestServer extends HttpServer {
      */
     public static final class Starter extends HttpServer.Starter<HttpTestServer> {
 
+        private RawContent.Storage rawContentStorage = RawContent.Storage.inMemory();
+
         private Starter() {
             super("http-test-server");
         }
@@ -191,6 +194,23 @@ public final class HttpTestServer extends HttpServer {
         }
 
         /**
+         * Sets a directory to store request bodies in. This can prevent large request bodies from being stored in memory.
+         * <p>
+         * Sizes are based on content lengths. If a request contains no content length and has a non-empty body, they're bodies will be stored in the
+         * given directory.
+         *
+         * @param baseDir The base directory to store request bodies in. It must exist and be writable.
+         * @param sizeThreshold The threshold for storing request bodies. If request bodies are smaller they will be stored in memory instead.
+         *                      Use a negative value to store all request bodies in the given directory.
+         * @return This object.
+         */
+        public Starter withRequestBodyStorage(Path baseDir, long sizeThreshold) {
+            Objects.requireNonNull(baseDir);
+            rawContentStorage = RawContent.Storage.withBaseDir(baseDir, sizeThreshold);
+            return this;
+        }
+
+        /**
          * Starts a new HTTP test server with the settings from this starter.
          *
          * @return The started HTTP test server.
@@ -198,7 +218,7 @@ public final class HttpTestServer extends HttpServer {
          */
         @Override
         public HttpTestServer start() throws Exception {
-            DelegatingHandler handler = new DelegatingHandler();
+            DelegatingHandler handler = new DelegatingHandler(rawContentStorage);
             DefaultErrorHandler errorHandler = new DefaultErrorHandler();
 
             return super.start(handler, errorHandler, (server, uri, sslContext) -> new HttpTestServer(server, handler, uri, sslContext));
@@ -209,6 +229,11 @@ public final class HttpTestServer extends HttpServer {
 
         private final List<Endpoint> endpoints = new ArrayList<>();
         private final Map<Class<? extends Throwable>, ErrorHandler<?>> errorHandlers = new HashMap<>();
+        private final RawContent.Storage rawContentStorage;
+
+        private DelegatingHandler(RawContent.Storage rawContentStorage) {
+            this.rawContentStorage = rawContentStorage;
+        }
 
         @Override
         public boolean handle(org.eclipse.jetty.server.Request jettyRequest, org.eclipse.jetty.server.Response jettyResponse, Callback callback)
@@ -234,26 +259,28 @@ public final class HttpTestServer extends HttpServer {
                 callback.succeeded();
                 return true;
             }
-            Request request = new Request(jettyRequest, requestPath);
-            Response response = new Response(jettyRequest, jettyResponse);
-            try {
-                response.setStatusCode(StatusCode.OK);
-                requestHandler.handle(request, response);
-            } catch (OutOfMemoryError e) {
-                throw e;
-            } catch (Error | RuntimeException | IOException e) { // NOSONAR
-                ErrorHandler<Throwable> errorHandler = findErrorHandler(e);
-                if (errorHandler == null) {
-                    response.setStatusCode(StatusCode.INTERNAL_SERVER_ERROR);
-                    response.removeHeaders();
-                    response.removeBody();
-                } else {
-                    errorHandler.handle(e, request, response);
+            try (RawContent.Storage.Container rawContentStorageContainer = rawContentStorage.container()) {
+                Request request = new Request(jettyRequest, requestPath, rawContentStorageContainer);
+                Response response = new Response(jettyRequest, jettyResponse);
+                try {
+                    response.setStatusCode(StatusCode.OK);
+                    requestHandler.handle(request, response);
+                } catch (OutOfMemoryError e) {
+                    throw e;
+                } catch (Error | RuntimeException | IOException e) { // NOSONAR
+                    ErrorHandler<Throwable> errorHandler = findErrorHandler(e);
+                    if (errorHandler == null) {
+                        response.setStatusCode(StatusCode.INTERNAL_SERVER_ERROR);
+                        response.removeHeaders();
+                        response.removeBody();
+                    } else {
+                        errorHandler.handle(e, request, response);
+                    }
                 }
+                response.flush();
+                callback.succeeded();
+                return true;
             }
-            response.flush();
-            callback.succeeded();
-            return true;
         }
 
         private void addEndpoint(Endpoint endpoint) {

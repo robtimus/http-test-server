@@ -17,12 +17,21 @@
 
 package com.github.robtimus.test.httpserver;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.Charset;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import java.util.Objects;
 import java.util.OptionalLong;
 
@@ -31,6 +40,7 @@ import java.util.OptionalLong;
  *
  * @author Rob Spoor
  */
+@SuppressWarnings("nls")
 public abstract sealed class RawContent {
 
     private final Charset defaultCharset;
@@ -55,7 +65,15 @@ public abstract sealed class RawContent {
      * @throws NullPointerException If the given base64 encoder is {@code null}.
      * @throws IOException If an I/O error occurs.
      */
-    public abstract String asBase64(Base64.Encoder encoder) throws IOException;
+    public String asBase64(Base64.Encoder encoder) throws IOException {
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        try (InputStream inputStream = stream();
+                OutputStream base64Stream = encoder.wrap(outputStream)) {
+
+            inputStream.transferTo(base64Stream);
+        }
+        return outputStream.toString(UTF_8);
+    }
 
     /**
      * Converts the content and returns the result.
@@ -68,7 +86,11 @@ public abstract sealed class RawContent {
      * @throws X If the content could not be converted.
      * @throws IOException If an I/O error occurs.
      */
-    public abstract <R, X extends Exception> R converted(Converter<? extends R, X> converter) throws X, IOException;
+    public <R, X extends Exception> R converted(Converter<? extends R, X> converter) throws X, IOException {
+        try (InputStream inputStream = stream()) {
+            return converter.convert(inputStream);
+        }
+    }
 
     /**
      * Returns the content as a string. It will use a context-specific default charset if available, otherwise UTF-8.
@@ -88,7 +110,15 @@ public abstract sealed class RawContent {
      * @throws NullPointerException If the given charset is {@code null}.
      * @throws IOException If an I/O error occurs.
      */
-    public abstract String asString(Charset charset) throws IOException;
+    public String asString(Charset charset) throws IOException {
+        Objects.requireNonNull(charset);
+
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        try (InputStream inputStream = stream()) {
+            inputStream.transferTo(outputStream);
+        }
+        return outputStream.toString(charset);
+    }
 
     /**
      * Returns the size of the content in bytes.
@@ -98,7 +128,11 @@ public abstract sealed class RawContent {
      */
     public abstract OptionalLong byteSize() throws IOException;
 
-    abstract void writeTo(OutputStream outputStream) throws IOException;
+    void writeTo(OutputStream outputStream) throws IOException {
+        try (InputStream inputStream = stream()) {
+            inputStream.transferTo(outputStream);
+        }
+    }
 
     /**
      * A converter for the content of a {@link RawContent} object.
@@ -122,19 +156,113 @@ public abstract sealed class RawContent {
     }
 
     static RawContent fromBytes(byte[] content, Charset defaultCharset) {
-        return new InMemory(content, defaultCharset);
+        return new InMemoryContent(content, defaultCharset);
     }
 
     static RawContent fromString(String s, Charset charset) {
         return fromBytes(s.getBytes(charset), charset);
     }
 
-    private static final class InMemory extends RawContent {
+    private static RawContent fromInputStream(InputStream inputStream, Charset defaultCharset) throws IOException {
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        inputStream.transferTo(outputStream);
+        return new InMemoryContent(outputStream.toByteArray(), defaultCharset);
+    }
+
+    sealed interface Storage {
+
+        Container container();
+
+        sealed interface Container extends Closeable {
+
+            RawContent toRawContent(InputStream inputStream, Charset defaultCharset, OptionalLong contentLength) throws IOException;
+        }
+
+        static Storage inMemory() {
+            return InMemoryStorage.INSTANCE;
+        }
+
+        static Storage withBaseDir(Path baseDir, long sizeThreshold) {
+            return new FileStorage(baseDir, sizeThreshold);
+        }
+    }
+
+    private static final class InMemoryStorage implements Storage {
+
+        private static final InMemoryStorage INSTANCE = new InMemoryStorage();
+
+        private final Container container = new Container();
+
+        @Override
+        public Storage.Container container() {
+            return container;
+        }
+
+        private static final class Container implements Storage.Container {
+
+            @Override
+            public RawContent toRawContent(InputStream inputStream, Charset defaultCharset, OptionalLong contentLength) throws IOException {
+                return RawContent.fromInputStream(inputStream, defaultCharset);
+            }
+
+            @Override
+            public void close() {
+                // Nothing needs to be done
+            }
+        }
+    }
+
+    private static final class FileStorage implements Storage {
+
+        private final Path baseDir;
+        private final long sizeThreshold;
+
+        private FileStorage(Path baseDir, long sizeThreshold) {
+            this.baseDir = baseDir;
+            this.sizeThreshold = sizeThreshold;
+        }
+
+        @Override
+        public Storage.Container container() {
+            return new Container();
+        }
+
+        private final class Container implements Storage.Container {
+
+            private final List<Path> files = new ArrayList<>();
+
+            @Override
+            public RawContent toRawContent(InputStream inputStream, Charset defaultCharset, OptionalLong contentLength) throws IOException {
+                BufferedInputStream bufferedInputStream = new BufferedInputStream(inputStream);
+                bufferedInputStream.mark(1);
+                if (bufferedInputStream.read() == -1) {
+                    return RawContent.fromBytes(new byte[0], defaultCharset);
+                }
+                bufferedInputStream.reset();
+
+                long size = contentLength.orElse(Long.MAX_VALUE);
+                if (size < sizeThreshold) {
+                    return RawContent.fromInputStream(bufferedInputStream, defaultCharset);
+                }
+                Path file = Files.createTempFile(baseDir, "raw-content", "");
+                files.add(file);
+                Files.copy(bufferedInputStream, file, StandardCopyOption.REPLACE_EXISTING);
+                return new FileContent(file, defaultCharset);
+            }
+
+            @Override
+            public void close() throws IOException {
+                FileAction.runFor(files, Files::delete);
+            }
+        }
+    }
+
+    private static final class InMemoryContent extends RawContent {
 
         private final byte[] content;
         private final OptionalLong byteSize;
 
-        private InMemory(byte[] content, Charset defaultCharset) {
+        private InMemoryContent(byte[] content, Charset defaultCharset) {
             super(defaultCharset);
             this.content = content;
             this.byteSize = OptionalLong.of(content.length);
@@ -168,6 +296,26 @@ public abstract sealed class RawContent {
         @Override
         void writeTo(OutputStream outputStream) throws IOException {
             outputStream.write(content);
+        }
+    }
+
+    private static final class FileContent extends RawContent {
+
+        private final Path file;
+
+        private FileContent(Path file, Charset defaultCharset) {
+            super(defaultCharset);
+            this.file = file;
+        }
+
+        @Override
+        public InputStream stream() throws IOException {
+            return Files.newInputStream(file);
+        }
+
+        @Override
+        public OptionalLong byteSize() throws IOException {
+            return OptionalLong.of(Files.size(file));
         }
     }
 }

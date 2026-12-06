@@ -32,7 +32,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -868,7 +867,7 @@ public final class HttpBinEndpoints {
                 for (int i = 0; i < n; i++) {
                     json.put("id", i);
                     String jsonString = json.toString(0) + "\n";
-                    outputStream.write(jsonString.getBytes(StandardCharsets.UTF_8));
+                    outputStream.write(jsonString.getBytes(UTF_8));
                     outputStream.flush();
                 }
             }, ContentType.APPLICATION_JSON).withContentEncoding(HttpHeaderValue.CHUNKED.asString()));

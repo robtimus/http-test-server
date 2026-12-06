@@ -18,7 +18,6 @@
 package com.github.robtimus.test.httpserver;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
@@ -36,6 +35,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.eclipse.jetty.http.HttpFields;
 import org.eclipse.jetty.http.HttpHeader;
 import org.eclipse.jetty.http.MultiPart;
 import org.eclipse.jetty.http.MultiPartCompliance;
@@ -61,10 +61,12 @@ public final class Request extends AbstractRequest {
 
     private Optional<Principal> principal;
 
-    Request(org.eclipse.jetty.server.Request jettyRequest, RequestPath path) throws IOException {
+    Request(org.eclipse.jetty.server.Request jettyRequest, RequestPath path, RawContent.Storage.Container rawContentStorageContainer)
+            throws IOException {
+
         super(jettyRequest);
         this.path = path;
-        this.body = Optional.ofNullable(toBody(jettyRequest));
+        this.body = Optional.ofNullable(toBody(jettyRequest, rawContentStorageContainer));
 
         this.principal = Optional.empty();
     }
@@ -108,60 +110,67 @@ public final class Request extends AbstractRequest {
         this.principal = Optional.ofNullable(principal);
     }
 
-    private static Body toBody(org.eclipse.jetty.server.Request jettyRequest) throws IOException {
+    private static Body toBody(org.eclipse.jetty.server.Request jettyRequest, RawContent.Storage.Container rawContentStorageContainer)
+            throws IOException {
+
         Optional<ContentType> contentType = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.CONTENT_TYPE))
                 .map(ContentType::parseLenient);
 
         if (contentType.isPresent()) {
             ContentType contentTypeVale = contentType.get();
             if (contentTypeVale.matches(ContentType.APPLICATION_FORM_URLENCODED)) {
-                return toUrlEncodedFormBody(jettyRequest, contentType);
+                return toUrlEncodedFormBody(jettyRequest, contentType, rawContentStorageContainer);
             }
             if (contentTypeVale.matches(ContentType.MULTIPART_FORM_DATA)) {
-                return toMultipartFormDataBody(jettyRequest, contentType);
+                return toMultipartFormDataBody(jettyRequest, contentType, rawContentStorageContainer);
             }
         }
-        return toRawBody(jettyRequest, contentType);
+        return toRawBody(jettyRequest, contentType, rawContentStorageContainer);
     }
 
-    private static Body toUrlEncodedFormBody(org.eclipse.jetty.server.Request jettyRequest, Optional<ContentType> contentType)
-            throws IOException {
+    private static Body toUrlEncodedFormBody(org.eclipse.jetty.server.Request jettyRequest, Optional<ContentType> contentType,
+                                             RawContent.Storage.Container rawContentStorageContainer) throws IOException {
 
-        RawContent content = readRawContent(jettyRequest, contentType);
+        OptionalLong contentLength = getContentLength(jettyRequest);
+        RawContent rawContent = toRawContent(jettyRequest, contentType, contentLength, rawContentStorageContainer);
+
+        Optional<String> contentEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.CONTENT_ENCODING));
+        Optional<String> transferEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.TRANSFER_ENCODING));
+
+        return new Request.UrlEncodedFormBody(rawContent, contentType, contentLength, contentEncoding, transferEncoding);
+    }
+
+    private static Body toMultipartFormDataBody(org.eclipse.jetty.server.Request jettyRequest, Optional<ContentType> contentType,
+                                                RawContent.Storage.Container rawContentStorageContainer) throws IOException {
+
         OptionalLong contentLength = getContentLength(jettyRequest);
         Optional<String> contentEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.CONTENT_ENCODING));
         Optional<String> transferEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.TRANSFER_ENCODING));
 
-        return new Request.UrlEncodedFormBody(content, contentType, contentLength, contentEncoding, transferEncoding);
-    }
-
-    private static Body toMultipartFormDataBody(org.eclipse.jetty.server.Request jettyRequest, Optional<ContentType> contentType)
-            throws IOException {
-
-        OptionalLong contentLength = getContentLength(jettyRequest);
-        Optional<String> contentEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.CONTENT_ENCODING));
-        Optional<String> transferEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.TRANSFER_ENCODING));
-
-        return new Request.MultipartFormDataBody(getParts(jettyRequest, contentType.orElseThrow()),
+        return new Request.MultipartFormDataBody(getParts(jettyRequest, contentType.orElseThrow(), rawContentStorageContainer),
                 contentType, contentLength, contentEncoding, transferEncoding);
     }
 
-    private static Body toRawBody(org.eclipse.jetty.server.Request jettyRequest, Optional<ContentType> contentType) throws IOException {
-        byte[] content = readContent(jettyRequest);
+    private static Body toRawBody(org.eclipse.jetty.server.Request jettyRequest, Optional<ContentType> contentType,
+                                  RawContent.Storage.Container rawContentStorageContainer) throws IOException {
 
-        if (content.length == 0 && contentType.isEmpty()) {
+        OptionalLong contentLength = getContentLength(jettyRequest);
+        RawContent rawContent = toRawContent(jettyRequest, contentType, contentLength, rawContentStorageContainer);
+        // For requests, RawContent instances always have a byte size
+        long contentSize = rawContent.byteSize().orElseThrow();
+
+        if (contentSize == 0 && contentType.isEmpty()) {
             return null;
         }
 
-        RawContent rawContent = toRawContent(content, contentType);
-        OptionalLong contentLength = getContentLength(jettyRequest);
         Optional<String> contentEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.CONTENT_ENCODING));
         Optional<String> transferEncoding = Optional.ofNullable(jettyRequest.getHeaders().get(HttpHeader.TRANSFER_ENCODING));
 
         return new Request.RawBody(rawContent, contentType, contentLength, contentEncoding, transferEncoding);
     }
 
-    private static List<Request.MultipartFormDataBody.Part> getParts(org.eclipse.jetty.server.Request jettyRequest, ContentType contentType)
+    private static List<Request.MultipartFormDataBody.Part> getParts(org.eclipse.jetty.server.Request jettyRequest, ContentType contentType,
+                                                                     RawContent.Storage.Container rawContentStorageContainer)
             throws IOException {
 
         try (MultiPartFormData.Parts parts = MultiPartFormData.getParts(jettyRequest, jettyRequest, contentType.toString(), MULTI_PART_CONFIG)) {
@@ -171,7 +180,9 @@ public final class Request extends AbstractRequest {
                 Optional<String> fileName = Optional.ofNullable(part.getFileName());
                 Optional<ContentType> partContentType = Optional.ofNullable(part.getHeaders().get(HttpHeader.CONTENT_TYPE))
                         .map(ContentType::parseLenient);
-                RawContent rawContent = readRawContent(part.getContentSource(), partContentType);
+                OptionalLong contentLength = getContentLength(part.getHeaders());
+
+                RawContent rawContent = toRawContent(part.getContentSource(), partContentType, contentLength, rawContentStorageContainer);
                 Headers headers = new Headers(part.getHeaders());
 
                 result.add(new Request.MultipartFormDataBody.Part(name, rawContent, fileName, partContentType, headers));
@@ -181,28 +192,23 @@ public final class Request extends AbstractRequest {
     }
 
     private static OptionalLong getContentLength(org.eclipse.jetty.server.Request jettyRequest) {
-        long contentLength = jettyRequest.getHeaders().getLongField(HttpHeader.CONTENT_LENGTH);
+        return getContentLength(jettyRequest.getHeaders());
+    }
+
+    private static OptionalLong getContentLength(HttpFields headers) {
+        long contentLength = headers.getLongField(HttpHeader.CONTENT_LENGTH);
         return contentLength == -1 ? OptionalLong.empty() : OptionalLong.of(contentLength);
     }
 
-    private static byte[] readContent(Content.Source source) throws IOException {
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        try (InputStream inputStream = Content.Source.asInputStream(source)) {
-            inputStream.transferTo(outputStream);
-        }
-        return outputStream.toByteArray();
-    }
+    private static RawContent toRawContent(Content.Source source, Optional<ContentType> contentType, OptionalLong contentLength,
+                                           RawContent.Storage.Container rawContentStorageContainer) throws IOException {
 
-    private static RawContent readRawContent(Content.Source source, Optional<ContentType> contentType) throws IOException {
-        byte[] content = readContent(source);
-        return toRawContent(content, contentType);
-    }
-
-    private static RawContent toRawContent(byte[] content, Optional<ContentType> contentType) {
         Charset defaultCharset = contentType
                 .flatMap(ContentType::charset)
                 .orElse(UTF_8);
-        return RawContent.fromBytes(content, defaultCharset);
+        try (InputStream inputStream = Content.Source.asInputStream(source)) {
+            return rawContentStorageContainer.toRawContent(inputStream, defaultCharset, contentLength);
+        }
     }
 
     /**
