@@ -31,11 +31,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.nio.charset.Charset;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -58,11 +62,14 @@ import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.message.BasicHttpResponse;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import com.github.robtimus.filesystems.memory.MemoryFileSystemProvider;
 import com.github.robtimus.io.function.IOConsumer;
 import com.github.robtimus.junit.support.extension.testresource.EOL;
 import com.github.robtimus.junit.support.extension.testresource.TestResource;
@@ -742,6 +749,60 @@ class ResponseTest extends HttpTestServerTestBase {
         }
 
         @Nested
+        class FromFileTest {
+
+            @BeforeEach
+            @AfterEach
+            void clearMemoryFileSystem() {
+                MemoryFileSystemProvider.clear();
+            }
+
+            @Test
+            void testNullFile() {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                assertThrows(NullPointerException.class, () -> Response.Body.fromFile(null, contentType));
+            }
+
+            @Test
+            void testNullContentType() {
+                Path file = Path.of(URI.create("memory:/foo"));
+
+                assertThrows(NullPointerException.class, () -> Response.Body.fromFile(file, null));
+            }
+
+            @Test
+            void testNonExistingFile() {
+                Path file = Path.of(URI.create("memory:/foo"));
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                assertThrows(NoSuchFileException.class, () -> Response.Body.fromFile(file, contentType));
+            }
+
+            @Test
+            void testNonEmptyContent(@TestResource("lorum.txt") byte[] expected) throws IOException {
+                Path file = Path.of(URI.create("memory:/foo"));
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                MemoryFileSystemProvider.setContent(file, expected);
+
+                Response.Body body = Response.Body.fromFile(file, contentType).build();
+
+                assertEqualContent(expected, body);
+                assertEquals(Optional.of(contentType), body.contentType());
+                assertEquals(OptionalLong.of(expected.length), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.empty(), body.transferEncoding());
+
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                body.writeTo(outputStream);
+                assertArrayEquals(expected, outputStream.toByteArray());
+
+                assertEquals("contentType=" + contentType + ", contentLength=" + expected.length, body.toString());
+            }
+        }
+
+        @Nested
         class ProvidedByTest {
 
             @Test
@@ -787,6 +848,67 @@ class ResponseTest extends HttpTestServerTestBase {
                 ContentType contentType = ContentType.APPLICATION_OCTET_STREAM;
 
                 Response.Body body = Response.Body.providedBy(outputStream -> outputStream.write(data), contentType).build();
+
+                assertEqualContent(data, body);
+                assertEquals(Optional.of(contentType), body.contentType());
+                assertEquals(OptionalLong.empty(), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.empty(), body.transferEncoding());
+
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                body.writeTo(outputStream);
+                assertArrayEquals(data, outputStream.toByteArray());
+
+                assertEquals("contentType=" + contentType + ", contentLength=<unknown>", body.toString());
+            }
+        }
+
+        @Nested
+        class ProvidedByInputStreamTest {
+
+            @Test
+            void testNullInputStreamProvider() {
+                ContentType contentType = ContentType.TEXT_PLAIN;
+
+                assertThrows(NullPointerException.class, () -> Response.Body.providedByInputStream(null, contentType));
+            }
+
+            @Test
+            void testNullContentType() {
+                ContentProvider.AsInputStream contentProvider = () -> new ByteArrayInputStream(new byte[0]);
+
+                assertThrows(NullPointerException.class, () -> Response.Body.providedByInputStream(contentProvider, null));
+            }
+
+            @Test
+            void testNonEmptyContent() throws IOException {
+                byte[] data = new byte[100];
+                new SecureRandom().nextBytes(data);
+
+                ContentType contentType = ContentType.APPLICATION_OCTET_STREAM;
+
+                Response.Body body = Response.Body.providedByInputStream(() -> new ByteArrayInputStream(data), contentType).build();
+
+                assertEqualContent(data, body);
+                assertEquals(Optional.of(contentType), body.contentType());
+                assertEquals(OptionalLong.empty(), body.contentLength());
+                assertEquals(Optional.empty(), body.contentEncoding());
+                assertEquals(Optional.empty(), body.transferEncoding());
+
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                body.writeTo(outputStream);
+                assertArrayEquals(data, outputStream.toByteArray());
+
+                assertEquals("contentType=" + contentType + ", contentLength=<unknown>", body.toString());
+            }
+
+            @Test
+            void testEmptyContent() throws IOException {
+                byte[] data = new byte[0];
+
+                ContentType contentType = ContentType.APPLICATION_OCTET_STREAM;
+
+                Response.Body body = Response.Body.providedByInputStream(() -> new ByteArrayInputStream(data), contentType).build();
 
                 assertEqualContent(data, body);
                 assertEquals(Optional.of(contentType), body.contentType());

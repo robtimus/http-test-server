@@ -24,6 +24,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.Charset;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -413,6 +416,7 @@ public final class Response {
         /**
          * Creates a response body builder with the content taken from a resource.
          *
+         * @apiNote The resource's content is loaded into memory in order to determine the content length for bodies.
          * @param c The class to use for loading the resource.
          * @param resource The name of the resource.
          * @param contentType The content type for bodies created by the created response body builder.
@@ -426,24 +430,10 @@ public final class Response {
                 if (inputStream == null) {
                     throw new FileNotFoundException("Could not find resource '%s' for %s".formatted(resource, c));
                 }
-                return fromInputStream(inputStream, contentType);
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                inputStream.transferTo(outputStream);
+                return fromSharedBytes(outputStream.toByteArray(), Optional.of(contentType));
             }
-        }
-
-        /**
-         * Creates a response body builder with the content taken from an {@link InputStream}.
-         * The returned response body builder has no ties to the given {@link InputStream}, which should be closed after this method returns.
-         *
-         * @param inputStream An {@link InputStream} containing the content for bodies created by the created response body builder.
-         * @param contentType The content type for bodies created by the created response body builder.
-         * @return The created response body builder.
-         * @throws NullPointerException If the given {@link InputStream} or content type is {@code null}.
-         * @throws IOException If an I/O error occurs.
-         */
-        public static Builder fromInputStream(InputStream inputStream, ContentType contentType) throws IOException {
-            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            inputStream.transferTo(outputStream);
-            return fromSharedBytes(outputStream.toByteArray(), Optional.of(contentType));
         }
 
         private static Builder fromSharedBytes(byte[] content, Optional<ContentType> contentType) {
@@ -458,6 +448,30 @@ public final class Response {
                                                                                                         contentEncoding,
                                                                                                         transferEncoding))
                     .withContentLength(content.length);
+        }
+
+        /**
+         * Creates a response body builder with the content taken from a file.
+         *
+         * @apiNote The file's size is read when this method is called. If the file's contents are modified afterwards this will not reflect in any
+         *          response body created by the returned builder.
+         * @param file The file.
+         * @param contentType The content type for bodies created by the created response body builder.
+         * @return The created response body builder.
+         * @throws NullPointerException If the given file or content type is {@code null}.
+         * @throws NoSuchFileException If the file does not exist.
+         * @throws IOException If the file's size cannot be determined.
+         */
+        public static Builder fromFile(Path file, ContentType contentType) throws IOException {
+            Objects.requireNonNull(file);
+            Objects.requireNonNull(contentType);
+
+            ContentProvider contentProvider = outputStream -> Files.copy(file, outputStream);
+
+            long size = Files.size(file);
+
+            return providedBy(contentProvider, contentType)
+                    .withContentLength(size);
         }
 
         /**
@@ -478,6 +492,20 @@ public final class Response {
                                                                                                       contentLength,
                                                                                                       contentEncoding,
                                                                                                       transferEncoding));
+        }
+
+        /**
+         * Creates a response body builder with the content provided by a {@link ContentProvider.AsInputStream}.
+         * This method is an alias for {@link #providedBy(ContentProvider, ContentType)} to prevent any possible ambiguity when using lambdas or
+         * method references.
+         *
+         * @param contentProvider The {@link ContentProvider} that will provide the content for bodies created by the created response body builder.
+         * @param contentType The content type for bodies created by the created response body builder.
+         * @return The created response body builder.
+         * @throws NullPointerException If the given {@link ContentProvider} or content type is {@code null}.
+         */
+        public static Builder providedByInputStream(ContentProvider.AsInputStream contentProvider, ContentType contentType) {
+            return providedBy(contentProvider, contentType);
         }
 
         /**
@@ -533,6 +561,36 @@ public final class Response {
              * @throws IOException If an I/O error occurs.
              */
             void writeTo(OutputStream outputStream) throws IOException;
+
+            /**
+             * A provider for the content of a body as an {@link InputStream}.
+             *
+             * @author Rob Spoor
+             */
+            @FunctionalInterface
+            interface AsInputStream extends ContentProvider {
+
+                /**
+                 * Creates a new {@link InputStream}.
+                 *
+                 * @return The created {@link InputStream}.
+                 * @throws IOException If an I/O error occurs.
+                 */
+                InputStream openStream() throws IOException;
+
+                /**
+                 * {@inheritDoc}
+                 *
+                 * @implSpec This implementation will call {@link #openStream()}, transfer the contents to the given {@link OutputStream}, and close
+                 *           the created {@link InputStream}.
+                 */
+                @Override
+                default void writeTo(OutputStream outputStream) throws IOException {
+                    try (InputStream inputStream = openStream()) {
+                        inputStream.transferTo(outputStream);
+                    }
+                }
+            }
         }
 
         /**
