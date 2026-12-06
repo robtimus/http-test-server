@@ -108,7 +108,7 @@ public abstract sealed class RawContent {
      * @param <X> The type of exception that can be thrown.
      */
     @FunctionalInterface
-    interface Converter<R, X extends Exception> {
+    public interface Converter<R, X extends Exception> {
 
         /**
          * Converts the content of the given {@link InputStream}.
