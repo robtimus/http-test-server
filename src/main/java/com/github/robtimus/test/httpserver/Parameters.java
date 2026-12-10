@@ -20,6 +20,7 @@ package com.github.robtimus.test.httpserver;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import java.net.URLDecoder;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,7 +41,7 @@ public final class Parameters implements Iterable<Parameter> {
     private final List<Parameter> parameterList;
     private final Map<String, List<String>> parameterMap;
 
-    Parameters(List<Parameter> parameterList, Map<String, List<String>> parameterMap) {
+    private Parameters(List<Parameter> parameterList, Map<String, List<String>> parameterMap) {
         this.parameterList = parameterList;
         this.parameterMap = parameterMap;
     }
@@ -162,6 +163,19 @@ public final class Parameters implements Iterable<Parameter> {
         }
     }
 
+    /**
+     * Returns all parameters as a map. In this map, the keys are the parameter names and the values are the values per parameter name.
+     * If any parameter had no {@linkplain Parameter#value() value}, the map entry for that parameter's name will be a list containing {@code null}
+     * values.
+     * <p>
+     * The returned map and its values are all unmodifiable.
+     *
+     * @return All parameters as a map.
+     */
+    public Map<String, List<String>> toMap() {
+        return parameterMap;
+    }
+
     @Override
     public String toString() {
         return parameterList.toString();
@@ -195,6 +209,9 @@ public final class Parameters implements Iterable<Parameter> {
                 offset = indexOfSeparator + 1;
             }
         }
+
+        parameterMap.entrySet().forEach(e -> e.setValue(Collections.unmodifiableList(e.getValue())));
+        parameterMap = Collections.unmodifiableMap(parameterMap);
 
         return new Parameters(parameterList, parameterMap);
     }

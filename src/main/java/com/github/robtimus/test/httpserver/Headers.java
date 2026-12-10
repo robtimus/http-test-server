@@ -18,14 +18,19 @@
 package com.github.robtimus.test.httpserver;
 
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Iterator;
+import java.util.List;
 import java.util.ListIterator;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.stream.Collector;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.eclipse.jetty.http.HttpField;
@@ -162,6 +167,60 @@ public final class Headers implements Iterable<Header> {
         for (Iterator<HttpField> iterator = fields.iterator(); iterator.hasNext(); ) {
             action.accept(toHeader(iterator.next()));
         }
+    }
+
+    /**
+     * Returns all headers as a map. In this map, the keys are the header names and the values are the non-{@code null} values per header name.
+     * <p>
+     * The returned map and its values are all unmodifiable.
+     *
+     * @param mapType The type of map to return.
+     * @return All headers as a map.
+     */
+    public Map<String, List<String>> toMap(MapType mapType) {
+        return fields.stream()
+                .collect(Collectors.collectingAndThen(toMapCollector(mapType), Collections::unmodifiableMap));
+    }
+
+    private static Collector<HttpField, ?, Map<String, List<String>>> toMapCollector(MapType mapType) {
+        Collector<HttpField, ?, List<String>> valueCollector = Collectors.mapping(HttpField::getValue, Collectors.toUnmodifiableList());
+        return switch (mapType) {
+            case CASE_SENSITIVE_NAMES -> Collectors.groupingBy(HttpField::getName, valueCollector);
+            case CASE_INSENSITIVE_NAMES -> Collectors.groupingBy(
+                    HttpField::getName,
+                    () -> new TreeMap<>(String.CASE_INSENSITIVE_ORDER),
+                    valueCollector);
+            case LOWER_CASE_NAMES -> Collectors.groupingBy(HttpField::getLowerCaseName, valueCollector);
+        };
+    }
+
+    /**
+     * The available map types for {@link Headers#toMap(MapType)}.
+     *
+     * @author Rob Spoor
+     */
+    public enum MapType {
+        /**
+         * Maps returned from {@link Headers#toMap(MapType)} will group headers case sensitively by name.
+         * As a result, two headers for which the names  differ only in case and for which {@link Headers#values(String)} would return the same
+         * elements, would be split into two separate map entries.
+         */
+        CASE_SENSITIVE_NAMES,
+        /**
+         * Maps returned from {@link Headers#toMap(MapType)} will group headers case insensitively by name.
+         * As a result, two headers for which the names  differ only in case and for which {@link Headers#values(String)} would return the same
+         * elements, would be combined into a single map entry; the case of the entry's key is unspecified.
+         * <p>
+         * Maps returned for this map type do not necessarily adhere to the general contract of {@link Map#equals(Object)}, similarly to a
+         * {@link TreeMap} that is constructed with a {@link Comparator} that is not consistent with object equality.
+         */
+        CASE_INSENSITIVE_NAMES,
+        /**
+         * Maps returned from {@link Headers#toMap(MapType)} will group headers by their lower case names.
+         * As a result, two headers for which the names  differ only in case and for which {@link Headers#values(String)} would return the same
+         * elements, would be combined into a single map entry with the common lower case name.
+         */
+        LOWER_CASE_NAMES,
     }
 
     @Override

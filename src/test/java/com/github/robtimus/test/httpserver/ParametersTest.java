@@ -19,14 +19,19 @@ package com.github.robtimus.test.httpserver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Nested;
@@ -53,6 +58,11 @@ class ParametersTest {
             assertNoParameters(parameters, "test");
 
             assertEquals("[]", parameters.toString());
+
+            Map<String, List<String>> parameterMap = parameters.toMap();
+            assertEquals(Collections.emptyMap(), parameterMap);
+            assertUnmodifiable(parameterMap);
+            assertEquals(Collections.emptyMap(), parameterMap);
         }
 
         @Test
@@ -82,6 +92,18 @@ class ParametersTest {
 
             assertEquals("[param1=value1, param2=value2, param3=, param4, param2=value2a, PARAM1=VALUE1, name with spaces=value with spaces]",
                     parameters.toString());
+
+            Map<String, List<String>> parameterMap = parameters.toMap();
+            Map<String, List<String>> expectedParameterMap = Map.of(
+                    "param1", List.of("value1"),
+                    "param2", List.of("value2", "value2a"),
+                    "param3", List.of(""),
+                    "param4", Arrays.asList((String) null),
+                    "PARAM1", List.of("VALUE1"),
+                    "name with spaces", List.of("value with spaces"));
+            assertEquals(expectedParameterMap, parameterMap);
+            assertUnmodifiable(parameterMap);
+            assertEquals(expectedParameterMap, parameterMap);
         }
 
         private void assertNoParameters(Parameters queryParameters, String name) {
@@ -128,6 +150,25 @@ class ParametersTest {
         private void assertParameterNames(Parameters queryParameters, List<String> expectedNames) {
             List<String> names = queryParameters.names().toList();
             assertEquals(expectedNames, names);
+        }
+
+        private void assertUnmodifiable(Map<String, List<String>> parameterMap) {
+            if (!parameterMap.isEmpty()) {
+                assertThrows(UnsupportedOperationException.class, parameterMap::clear);
+            }
+
+            String newKey = UUID.randomUUID().toString();
+            List<String> newValues = List.of("foo");
+            assertThrows(UnsupportedOperationException.class, () -> parameterMap.put(newKey, newValues));
+
+            Set<String> keys = Set.copyOf(parameterMap.keySet());
+            for (String key : keys) {
+                assertThrows(UnsupportedOperationException.class, () -> parameterMap.remove(key));
+            }
+            for (List<String> values : parameterMap.values()) {
+                assertThrows(UnsupportedOperationException.class, () -> values.add("bar"));
+                assertThrows(UnsupportedOperationException.class, () -> values.remove(0));
+            }
         }
     }
 }
