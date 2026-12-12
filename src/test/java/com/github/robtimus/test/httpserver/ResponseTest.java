@@ -945,12 +945,12 @@ class ResponseTest extends HttpTestServerTestBase {
                                                                   Optional.empty(),
                                                                   Optional.empty());
 
-                Response.Body responseBody = Response.Body.fromRawRequestBody(requestBody);
+                Response.Body responseBody = Response.Body.fromRawRequestBody(requestBody).build();
 
                 assertSame(requestBody.contentType(), responseBody.contentType());
                 assertSame(requestBody.contentLength(), responseBody.contentLength());
                 assertSame(requestBody.contentEncoding(), responseBody.contentEncoding());
-                assertSame(requestBody.transferEncoding(), responseBody.transferEncoding());
+                assertEquals(Optional.empty(), responseBody.transferEncoding());
 
                 ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
                 responseBody.writeTo(outputStream);
@@ -969,12 +969,12 @@ class ResponseTest extends HttpTestServerTestBase {
                                                                   Optional.empty(),
                                                                   Optional.empty());
 
-                Response.Body responseBody = Response.Body.fromRawRequestBody(requestBody);
+                Response.Body responseBody = Response.Body.fromRawRequestBody(requestBody).build();
 
                 assertSame(requestBody.contentType(), responseBody.contentType());
                 assertSame(requestBody.contentLength(), responseBody.contentLength());
                 assertSame(requestBody.contentEncoding(), responseBody.contentEncoding());
-                assertSame(requestBody.transferEncoding(), responseBody.transferEncoding());
+                assertEquals(Optional.empty(), responseBody.transferEncoding());
 
                 ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
                 responseBody.writeTo(outputStream);

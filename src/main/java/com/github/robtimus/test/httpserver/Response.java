@@ -509,18 +509,25 @@ public final class Response {
         }
 
         /**
-         * Returns a response body based on a raw request body.
+         * Returns a response body builder based on a raw request body. This will copy the request's {@linkplain Request.RawBody#content() content},
+         * {@linkplain Request.RawBody#contentType() content type}, {@linkplain Request.RawBody#contentLength() content length} and
+         * {@linkplain Request.RawBody#contentEncoding() content encoding}, but not the
+         * {@linkplain Request.RawBody#transferEncoding() transfer encoding}.
          *
          * @param rawReqestBody The raw request body to base the response body on.
          * @return A response body based on a raw request body.
          * @throws NullPointerException If the given raw request body is {@code null}.
          */
-        public static Body fromRawRequestBody(Request.RawBody rawReqestBody) {
-            return new RawContentBody(rawReqestBody.content(),
-                                      rawReqestBody.contentType(),
-                                      rawReqestBody.contentLength(),
-                                      rawReqestBody.contentEncoding(),
-                                      rawReqestBody.transferEncoding());
+        public static Builder fromRawRequestBody(Request.RawBody rawReqestBody) {
+            Objects.requireNonNull(rawReqestBody);
+
+            return new Builder((contentLength, contentEncoding, transferEncoding) -> new RawContentBody(rawReqestBody.content(),
+                                                                                                        rawReqestBody.contentType(),
+                                                                                                        contentLength,
+                                                                                                        contentEncoding,
+                                                                                                        transferEncoding))
+                    .withContentLength(rawReqestBody.contentLength())
+                    .withContentEncoding(rawReqestBody.contentEncoding());
         }
 
         /**
@@ -637,6 +644,11 @@ public final class Response {
                 return this;
             }
 
+            private Builder withContentLength(OptionalLong contentLength) {
+                this.contentLength = contentLength;
+                return this;
+            }
+
             /**
              * Sets the content encoding for created response bodies.
              *
@@ -656,6 +668,11 @@ public final class Response {
              */
             public Builder withoutContentEncoding() {
                 this.contentEncoding = Optional.empty();
+                return this;
+            }
+
+            private Builder withContentEncoding(Optional<String> contentEncoding) {
+                this.contentEncoding = contentEncoding;
                 return this;
             }
 
