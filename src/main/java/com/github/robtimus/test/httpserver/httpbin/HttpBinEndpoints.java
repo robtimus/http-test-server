@@ -53,7 +53,6 @@ import java.util.stream.Stream;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.GZIPOutputStream;
 import org.eclipse.jetty.http.HttpHeader;
-import org.eclipse.jetty.http.HttpHeaderValue;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import com.github.robtimus.test.httpserver.ContentType;
@@ -870,7 +869,7 @@ public final class HttpBinEndpoints {
                     outputStream.write(jsonString.getBytes(UTF_8));
                     outputStream.flush();
                 }
-            }, ContentType.APPLICATION_JSON).withContentEncoding(HttpHeaderValue.CHUNKED.asString()));
+            }, ContentType.APPLICATION_JSON));
         });
     }
 
