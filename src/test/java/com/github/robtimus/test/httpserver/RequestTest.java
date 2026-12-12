@@ -60,6 +60,7 @@ import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
 import org.apache.hc.client5.http.cookie.BasicCookieStore;
 import org.apache.hc.client5.http.cookie.CookieStore;
+import org.apache.hc.client5.http.entity.GzipCompressingEntity;
 import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
 import org.apache.hc.client5.http.entity.mime.MultipartEntityBuilder;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
@@ -434,17 +435,23 @@ class RequestTest extends HttpTestServerTestBase {
         @Test
         void testWithContentEncoding() throws IOException {
             ClassicHttpRequest httpRequest = new HttpPost(baseUri());
-            try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN, "gzip", false)) {
-                httpRequest.setEntity(entity);
+            try (HttpEntity stringEntity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN);
+                    HttpEntity gzipEntity = new GzipCompressingEntity(stringEntity)) {
+
+                httpRequest.setEntity(gzipEntity);
 
                 testRequest(httpRequest, request -> {
                     Request.RawBody body = assertInstanceOf(Request.RawBody.class, assertIsPresent(request.body()));
 
-                    assertEqualContent("test", body.content());
+                    ByteArrayOutputStream expectedBodyOutputStream = new ByteArrayOutputStream();
+                    gzipEntity.writeTo(expectedBodyOutputStream);
+                    byte[] expectedBody = expectedBodyOutputStream.toByteArray();
+
+                    assertEqualContent(expectedBody, body.content());
                     assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
-                    assertEquals(OptionalLong.of(4), body.contentLength());
+                    assertEquals(OptionalLong.empty(), body.contentLength());
                     assertEquals(Optional.of("gzip"), body.contentEncoding());
-                    assertChunked(entity.isChunked(), body);
+                    assertChunked(true, body);
                 });
             }
         }
@@ -674,20 +681,26 @@ class RequestTest extends HttpTestServerTestBase {
             @Test
             void testWithContentEncoding() throws IOException {
                 ClassicHttpRequest httpRequest = new HttpPost(server.baseUri());
-                try (HttpEntity entity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN, "gzip", false)) {
-                    httpRequest.setEntity(entity);
+                try (HttpEntity stringEntity = new StringEntity("test", org.apache.hc.core5.http.ContentType.TEXT_PLAIN);
+                        HttpEntity gzipEntity = new GzipCompressingEntity(stringEntity)) {
+
+                    httpRequest.setEntity(gzipEntity);
 
                     testRequest(httpRequest, request -> {
                         Request.RawBody body = assertInstanceOf(Request.RawBody.class, assertIsPresent(request.body()));
 
-                        assertEqualContent("test", body.content());
-                        assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
-                        assertEquals(OptionalLong.of(4), body.contentLength());
-                        assertEquals(Optional.of("gzip"), body.contentEncoding());
-                        assertChunked(entity.isChunked(), body);
+                        ByteArrayOutputStream expectedBodyOutputStream = new ByteArrayOutputStream();
+                        gzipEntity.writeTo(expectedBodyOutputStream);
+                        byte[] expectedBody = expectedBodyOutputStream.toByteArray();
 
-                        // No files are stored, as the content length does not exceed the threshold
-                        assertEquals(List.of(), listStorageFileSizes());
+                        assertEqualContent(expectedBody, body.content());
+                        assertEquals("text/plain", assertIsPresent(body.contentType()).mimeType());
+                        assertEquals(OptionalLong.empty(), body.contentLength());
+                        assertEquals(Optional.of("gzip"), body.contentEncoding());
+                        assertChunked(true, body);
+
+                        // A single file is stored, as the content length is not specified
+                        assertEquals(List.of((long) expectedBody.length), listStorageFileSizes());
                     });
                 }
             }
