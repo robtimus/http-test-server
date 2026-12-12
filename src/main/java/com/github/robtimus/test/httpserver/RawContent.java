@@ -34,6 +34,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalLong;
+import org.eclipse.jetty.http.MultiPartConfig;
 
 /**
  * A representation of raw, unprocessed content.
@@ -176,6 +177,10 @@ public abstract sealed class RawContent {
         sealed interface Container extends Closeable {
 
             RawContent toRawContent(InputStream inputStream, Charset defaultCharset, OptionalLong contentLength) throws IOException;
+
+            // This interface is not visible so there is no need to transitively require Jetty
+            @SuppressWarnings("exports")
+            MultiPartConfig.Builder configure(MultiPartConfig.Builder builder);
         }
 
         static Storage inMemory() {
@@ -203,6 +208,11 @@ public abstract sealed class RawContent {
             @Override
             public RawContent toRawContent(InputStream inputStream, Charset defaultCharset, OptionalLong contentLength) throws IOException {
                 return RawContent.fromInputStream(inputStream, defaultCharset);
+            }
+
+            @Override
+            public MultiPartConfig.Builder configure(MultiPartConfig.Builder builder) {
+                return builder.maxMemoryPartSize(Long.MAX_VALUE);
             }
 
             @Override
@@ -251,8 +261,16 @@ public abstract sealed class RawContent {
             }
 
             @Override
+            public MultiPartConfig.Builder configure(MultiPartConfig.Builder builder) {
+                return builder.maxMemoryPartSize(sizeThreshold)
+                        .useFilesForPartsWithoutFileName(true)
+                        .location(baseDir);
+            }
+
+            @Override
             public void close() throws IOException {
                 FileAction.runFor(files, Files::delete);
+                // Jetty will clean up its own files
             }
         }
     }

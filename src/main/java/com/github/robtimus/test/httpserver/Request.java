@@ -52,10 +52,6 @@ import com.github.robtimus.test.httpserver.auth.HttpAuthenticator;
 @SuppressWarnings("nls")
 public final class Request extends AbstractRequest {
 
-    private static final MultiPartConfig MULTI_PART_CONFIG = new MultiPartConfig.Builder()
-            .complianceMode(MultiPartCompliance.RFC7578)
-            .build();
-
     private final RequestPath path;
     private final Optional<Body> body;
 
@@ -173,7 +169,11 @@ public final class Request extends AbstractRequest {
                                                                      RawContent.Storage.Container rawContentStorageContainer)
             throws IOException {
 
-        try (MultiPartFormData.Parts parts = MultiPartFormData.getParts(jettyRequest, jettyRequest, contentType.toString(), MULTI_PART_CONFIG)) {
+        MultiPartConfig multiPartConfig = rawContentStorageContainer.configure(new MultiPartConfig.Builder())
+                .complianceMode(MultiPartCompliance.RFC7578)
+                .build();
+
+        try (MultiPartFormData.Parts parts = MultiPartFormData.getParts(jettyRequest, jettyRequest, contentType.toString(), multiPartConfig)) {
             List<Request.MultipartFormDataBody.Part> result = new ArrayList<>();
             for (MultiPart.Part part : parts) {
                 String name = Objects.requireNonNull(part.getName(), "found a part with no name");
