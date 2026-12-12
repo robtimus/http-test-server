@@ -495,7 +495,7 @@ public final class Response {
         }
 
         /**
-         * Creates a response body builder with the content provided by a {@link ContentProvider.AsInputStream}.
+         * Creates a response body builder with the content provided by an {@link InputStream}.
          * This method is an alias for {@link #providedBy(ContentProvider, ContentType)} to prevent any possible ambiguity when using lambdas or
          * method references.
          *
@@ -744,7 +744,10 @@ public final class Response {
 
         @Override
         public void writeTo(OutputStream outputStream) throws IOException {
-            contentProvider.writeTo(outputStream);
+            // The output stream is not owned by us, so we should not let the content provider potentially close it
+            try (OutputStream noCloseOutputStream = new NoCloseOutputStreamWrapper(outputStream)) {
+                contentProvider.writeTo(noCloseOutputStream);
+            }
         }
     }
 }
