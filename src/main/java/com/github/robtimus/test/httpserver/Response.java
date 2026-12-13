@@ -34,6 +34,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.zip.DeflaterOutputStream;
+import java.util.zip.GZIPOutputStream;
 import org.eclipse.jetty.http.HttpFields;
 import org.eclipse.jetty.http.HttpHeader;
 
@@ -376,6 +378,23 @@ public final class Response {
          */
         public abstract void writeTo(OutputStream outputStream) throws IOException;
 
+        /**
+         * Returns a new response body that encodes the content of this response body.
+         * It will have the same {@linkplain #contentType() ContentEncoder type} and {@linkplain #transferEncoding() transfer encoding},
+         * but its {@linkplain #contentLength() content length} is {@linkplain ContentEncoder#encodedContentLength(long) determined} by the given
+         * content encoder, and its {@linkplain #contentEncoding() content encoding} will be non-empty and end with the given content encoder's
+         * {@linkplain ContentEncoder#encoding() encoding}.
+         *
+         * @param contentEncoder The {@link ContentEncoder} to use.
+         * @return A new response body that encodes the content of this response body.
+         * @throws NullPointerException If the given {@link ContentEncoder} is {@code null}.
+         */
+        public Body encodeWith(ContentEncoder contentEncoder) {
+            Objects.requireNonNull(contentEncoder);
+
+            return new EncodedBody(this, contentEncoder);
+        }
+
         @Override
         public String toString() {
             return "contentType=" + contentType().map(ContentType::toString).orElse("<unknown>")
@@ -601,6 +620,90 @@ public final class Response {
         }
 
         /**
+         * An object for encoding content of response bodies.
+         *
+         * @author Rob Spoor
+         */
+        public abstract static class ContentEncoder {
+
+            /** A content encoder that encodes using {@code gzip}. */
+            public static final ContentEncoder GZIP = new ContentEncoder("gzip") {
+
+                @Override
+                public OutputStream encode(OutputStream outputStream) throws IOException {
+                    return new GZIPOutputStream(outputStream);
+                }
+
+                @Override
+                public OptionalLong encodedContentLength(long contentLength) {
+                    return OptionalLong.empty();
+                }
+            };
+
+            /** A content encoder that encodes using the {@code deflate} compression algorithm. */
+            public static final ContentEncoder DEFLATE = new ContentEncoder("deflate") {
+
+                @Override
+                public OutputStream encode(OutputStream outputStream) throws IOException {
+                    return new DeflaterOutputStream(outputStream);
+                }
+
+                @Override
+                public OptionalLong encodedContentLength(long contentLength) {
+                    return OptionalLong.empty();
+                }
+            };
+
+            private final String encoding;
+
+            /**
+             * Creates a new content encoder.
+             *
+             * @param encoding The encoding to use for {@link Body#contentEncoding()}.
+             * @throws NullPointerException If the given encoding is {@code null}.
+             * @throws IllegalArgumentException If the given encoding is {@linkplain String#isBlank() blank}.
+             */
+            protected ContentEncoder(String encoding) {
+                if (encoding.isBlank()) {
+                    throw new IllegalArgumentException("Encoding is blank");
+                }
+                this.encoding = encoding;
+            }
+
+            /**
+             * Returns the encoding to use for {@link Body#contentEncoding()}.
+             *
+             * @return The encoding to use for {@link Body#contentEncoding()}.
+             */
+            public String encoding() {
+                return encoding;
+            }
+
+            /**
+             * Wraps an {@link OutputStream} for encoding data.
+             * <p>
+             * The returned {@link OutputStream} should close the given {@link OutputStream} when it is closed.
+             *
+             * @param outputStream The {@link OutputStream} to wrap.
+             * @return A wrapper around the given {@link OutputStream} that encodes data written to it.
+             * @throws NullPointerException If the given {@link OutputStream} is {@code null}.
+             * @throws IOException If an I/O error occurs.
+             */
+            public abstract OutputStream encode(OutputStream outputStream) throws IOException;
+
+            /**
+             * Calculates the new content length after encoding if possible.
+             * Most content encoders will simply return {@link OptionalLong#empty()}, but for some algorithms the length can be calculated based on
+             * the original content length. For instance, a Base64 content encoder could return {@code ceiling(contentLength * 4 / 3)}.
+             *
+             * @param contentLength The original, non-negative content length.
+             * @return An {@link OptionalLong} describing the content length after encoding,
+             *         or {@link OptionalLong#empty()} if it could not be determined without actually encoding any content.
+             */
+            public abstract OptionalLong encodedContentLength(long contentLength);
+        }
+
+        /**
          * A builder for response bodies. It allows specifying optional values like the content length and content encoding.
          *
          * @author Rob Spoor
@@ -764,6 +867,44 @@ public final class Response {
             // The output stream is not owned by us, so we should not let the content provider potentially close it
             try (OutputStream noCloseOutputStream = new NoCloseOutputStreamWrapper(outputStream)) {
                 contentProvider.writeTo(noCloseOutputStream);
+            }
+        }
+    }
+
+    private static final class EncodedBody extends Body {
+
+        private final Body delegate;
+        private final ContentEncoder contentEncoder;
+
+        private EncodedBody(Body delegate, ContentEncoder contentEncoder) {
+            super(delegate.contentType,
+                    contentLength(delegate, contentEncoder),
+                    contentEncoding(delegate, contentEncoder),
+                    delegate.transferEncoding);
+
+            this.delegate = delegate;
+            this.contentEncoder = contentEncoder;
+        }
+
+        private static OptionalLong contentLength(Body delegate, ContentEncoder contentEncoder) {
+            return delegate.contentLength.isPresent()
+                    ? contentEncoder.encodedContentLength(delegate.contentLength.getAsLong())
+                    : OptionalLong.empty();
+        }
+
+        private static Optional<String> contentEncoding(Body delegate, ContentEncoder contentEncoder) {
+            return delegate.contentEncoding
+                    .map(encoding -> encoding + ", " + contentEncoder.encoding)
+                    .or(() -> Optional.of(contentEncoder.encoding));
+        }
+
+        @Override
+        public void writeTo(OutputStream outputStream) throws IOException {
+            // The output stream is not owned by us, so we should not let the content provider potentially close it
+            try (OutputStream noCloseOutputStream = new NoCloseOutputStreamWrapper(outputStream);
+                    OutputStream encoderOutputStream = contentEncoder.encode(noCloseOutputStream)) {
+
+                delegate.writeTo(encoderOutputStream);
             }
         }
     }

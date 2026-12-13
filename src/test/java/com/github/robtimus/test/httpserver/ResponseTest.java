@@ -36,6 +36,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
 import java.nio.charset.Charset;
 import java.nio.file.NoSuchFileException;
@@ -50,6 +51,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.zip.DeflaterOutputStream;
 import java.util.zip.GZIPOutputStream;
 import org.apache.hc.client5.http.classic.HttpClient;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
@@ -73,6 +75,7 @@ import com.github.robtimus.filesystems.memory.MemoryFileSystemProvider;
 import com.github.robtimus.io.function.IOConsumer;
 import com.github.robtimus.junit.support.extension.testresource.EOL;
 import com.github.robtimus.junit.support.extension.testresource.TestResource;
+import com.github.robtimus.test.httpserver.Response.Body.ContentEncoder;
 import com.github.robtimus.test.httpserver.Response.Body.ContentProvider;
 
 @SuppressWarnings("nls")
@@ -655,11 +658,14 @@ class ResponseTest extends HttpTestServerTestBase {
             }
 
             @Test
-            void testNonEmptyContent(@TestResource("lorum.txt") byte[] content, @TestResource("lorum.txt") byte[] expected) throws IOException {
+            void testNonEmptyContent(@TestResource("lorum.txt") byte[] content) throws IOException {
+                byte[] expected = content.clone();
+
                 ContentType contentType = ContentType.TEXT_PLAIN;
 
                 Response.Body body = Response.Body.fromBytes(content, contentType).build();
 
+                // Clear content to show the body does not store a direct reference
                 Arrays.fill(content, (byte) 0);
 
                 assertEqualContent(expected, body);
@@ -692,6 +698,86 @@ class ResponseTest extends HttpTestServerTestBase {
                 assertArrayEquals(new byte[0], outputStream.toByteArray());
 
                 assertEquals("contentType=" + contentType + ", contentLength=0", body.toString());
+            }
+
+            @Nested
+            class EncodedTest {
+
+                @Test
+                void testGZIP(@TestResource("lorum.txt") byte[] content) throws IOException {
+                    byte[] expected = gzip(content);
+
+                    ContentType contentType = ContentType.TEXT_PLAIN;
+
+                    Response.Body body = Response.Body.fromBytes(content, contentType).build()
+                            .encodeWith(ContentEncoder.GZIP);
+
+                    // Clear content to show the body does not store a direct reference
+                    Arrays.fill(content, (byte) 0);
+
+                    assertEqualContent(expected, body);
+                    assertEquals(Optional.of(contentType), body.contentType());
+                    assertEquals(OptionalLong.empty(), body.contentLength());
+                    assertEquals(Optional.of("gzip"), body.contentEncoding());
+                    assertEquals(Optional.empty(), body.transferEncoding());
+
+                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                    body.writeTo(outputStream);
+                    assertArrayEquals(expected, outputStream.toByteArray());
+
+                    assertEquals("contentType=" + contentType + ", contentLength=<unknown>", body.toString());
+                }
+
+                @Test
+                void testDeflate(@TestResource("lorum.txt") byte[] content) throws IOException {
+                    byte[] expected = deflate(content);
+
+                    ContentType contentType = ContentType.TEXT_PLAIN;
+
+                    Response.Body body = Response.Body.fromBytes(content, contentType).build()
+                            .encodeWith(ContentEncoder.DEFLATE);
+
+                    // Clear content to show the body does not store a direct reference
+                    Arrays.fill(content, (byte) 0);
+
+                    assertEqualContent(expected, body);
+                    assertEquals(Optional.of(contentType), body.contentType());
+                    assertEquals(OptionalLong.empty(), body.contentLength());
+                    assertEquals(Optional.of("deflate"), body.contentEncoding());
+                    assertEquals(Optional.empty(), body.transferEncoding());
+
+                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                    body.writeTo(outputStream);
+                    assertArrayEquals(expected, outputStream.toByteArray());
+
+                    assertEquals("contentType=" + contentType + ", contentLength=<unknown>", body.toString());
+                }
+
+                @Test
+                void testEncodedTwice(@TestResource("lorum.txt") byte[] content) throws IOException {
+                    byte[] expected = deflate(gzip(content));
+
+                    ContentType contentType = ContentType.TEXT_PLAIN;
+
+                    Response.Body body = Response.Body.fromBytes(content, contentType).build()
+                            .encodeWith(ContentEncoder.GZIP)
+                            .encodeWith(ContentEncoder.DEFLATE);
+
+                    // Clear content to show the body does not store a direct reference
+                    Arrays.fill(content, (byte) 0);
+
+                    assertEqualContent(expected, body);
+                    assertEquals(Optional.of(contentType), body.contentType());
+                    assertEquals(OptionalLong.empty(), body.contentLength());
+                    assertEquals(Optional.of("gzip, deflate"), body.contentEncoding());
+                    assertEquals(Optional.empty(), body.transferEncoding());
+
+                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                    body.writeTo(outputStream);
+                    assertArrayEquals(expected, outputStream.toByteArray());
+
+                    assertEquals("contentType=" + contentType + ", contentLength=<unknown>", body.toString());
+                }
             }
         }
 
@@ -860,6 +946,86 @@ class ResponseTest extends HttpTestServerTestBase {
                 assertArrayEquals(data, outputStream.toByteArray());
 
                 assertEquals("contentType=" + contentType + ", contentLength=<unknown>", body.toString());
+            }
+
+            @Nested
+            class EncodedTest {
+
+                @Test
+                void testGZIP() throws IOException {
+                    byte[] data = new byte[100];
+                    new SecureRandom().nextBytes(data);
+
+                    byte[] expected = gzip(data);
+
+                    ContentType contentType = ContentType.APPLICATION_OCTET_STREAM;
+
+                    Response.Body body = Response.Body.providedBy(outputStream -> outputStream.write(data), contentType).build()
+                            .encodeWith(ContentEncoder.GZIP);
+
+                    assertEqualContent(expected, body);
+                    assertEquals(Optional.of(contentType), body.contentType());
+                    assertEquals(OptionalLong.empty(), body.contentLength());
+                    assertEquals(Optional.of("gzip"), body.contentEncoding());
+                    assertEquals(Optional.empty(), body.transferEncoding());
+
+                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                    body.writeTo(outputStream);
+                    assertArrayEquals(expected, outputStream.toByteArray());
+
+                    assertEquals("contentType=" + contentType + ", contentLength=<unknown>", body.toString());
+                }
+
+                @Test
+                void testDeflate() throws IOException {
+                    byte[] data = new byte[100];
+                    new SecureRandom().nextBytes(data);
+
+                    byte[] expected = deflate(data);
+
+                    ContentType contentType = ContentType.APPLICATION_OCTET_STREAM;
+
+                    Response.Body body = Response.Body.providedBy(outputStream -> outputStream.write(data), contentType).build()
+                            .encodeWith(ContentEncoder.DEFLATE);
+
+                    assertEqualContent(expected, body);
+                    assertEquals(Optional.of(contentType), body.contentType());
+                    assertEquals(OptionalLong.empty(), body.contentLength());
+                    assertEquals(Optional.of("deflate"), body.contentEncoding());
+                    assertEquals(Optional.empty(), body.transferEncoding());
+
+                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                    body.writeTo(outputStream);
+                    assertArrayEquals(expected, outputStream.toByteArray());
+
+                    assertEquals("contentType=" + contentType + ", contentLength=<unknown>", body.toString());
+                }
+
+                @Test
+                void testEncodedTwice() throws IOException {
+                    byte[] data = new byte[100];
+                    new SecureRandom().nextBytes(data);
+
+                    byte[] expected = deflate(gzip(data));
+
+                    ContentType contentType = ContentType.APPLICATION_OCTET_STREAM;
+
+                    Response.Body body = Response.Body.providedBy(outputStream -> outputStream.write(data), contentType).build()
+                            .encodeWith(ContentEncoder.GZIP)
+                            .encodeWith(ContentEncoder.DEFLATE);
+
+                    assertEqualContent(expected, body);
+                    assertEquals(Optional.of(contentType), body.contentType());
+                    assertEquals(OptionalLong.empty(), body.contentLength());
+                    assertEquals(Optional.of("gzip, deflate"), body.contentEncoding());
+                    assertEquals(Optional.empty(), body.transferEncoding());
+
+                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                    body.writeTo(outputStream);
+                    assertArrayEquals(expected, outputStream.toByteArray());
+
+                    assertEquals("contentType=" + contentType + ", contentLength=<unknown>", body.toString());
+                }
             }
         }
 
@@ -1212,6 +1378,54 @@ class ResponseTest extends HttpTestServerTestBase {
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
             body.writeTo(outputStream);
             assertArrayEquals(expected, outputStream.toByteArray());
+        }
+
+        private byte[] gzip(byte[] content) throws IOException {
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            try (GZIPOutputStream gzipOutputStream = new GZIPOutputStream(outputStream)) {
+                gzipOutputStream.write(content);
+            }
+            return outputStream.toByteArray();
+        }
+
+        private byte[] deflate(byte[] content) throws IOException {
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            try (DeflaterOutputStream gzipOutputStream = new DeflaterOutputStream(outputStream)) {
+                gzipOutputStream.write(content);
+            }
+            return outputStream.toByteArray();
+        }
+    }
+
+    @Nested
+    class ContentEncoderTest {
+
+        @Test
+        void testBlankEncoding() {
+            class TestEncoder extends ContentEncoder {
+
+                TestEncoder() {
+                    super(" ");
+                }
+
+                @Override
+                public OutputStream encode(OutputStream outputStream) throws IOException {
+                    return outputStream;
+                }
+
+                @Override
+                public OptionalLong encodedContentLength(long contentLength) {
+                    return OptionalLong.empty();
+                }
+            }
+
+            assertThrows(IllegalArgumentException.class, TestEncoder::new);
+        }
+
+        @Test
+        void testEncoding() {
+            assertEquals("gzip", ContentEncoder.GZIP.encoding());
+            assertEquals("deflate", ContentEncoder.DEFLATE.encoding());
         }
     }
 
