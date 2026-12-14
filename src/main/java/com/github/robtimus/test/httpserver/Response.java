@@ -49,14 +49,18 @@ public final class Response {
 
     private final org.eclipse.jetty.server.Request jettyRequest;
     private final org.eclipse.jetty.server.Response jettyResponse;
+    private final StatusCode defaultStatusCode;
     private final Headers headers;
     private Optional<Body> body;
 
-    Response(org.eclipse.jetty.server.Request jettyRequest, org.eclipse.jetty.server.Response jettyResponse) {
+    Response(org.eclipse.jetty.server.Request jettyRequest, org.eclipse.jetty.server.Response jettyResponse, StatusCode defaultStatusCode) {
         this.jettyRequest = jettyRequest;
         this.jettyResponse = jettyResponse;
+        this.defaultStatusCode = defaultStatusCode;
         this.headers = new Headers(jettyResponse.getHeaders());
         this.body = Optional.empty();
+
+        setStatusCode(defaultStatusCode);
     }
 
     /**
@@ -293,6 +297,15 @@ public final class Response {
      */
     public Optional<Body> body() {
         return body;
+    }
+
+    /**
+     * Resets the response to its original state.
+     */
+    public void reset() {
+        setStatusCode(defaultStatusCode);
+        removeHeaders();
+        removeBody();
     }
 
     @Override

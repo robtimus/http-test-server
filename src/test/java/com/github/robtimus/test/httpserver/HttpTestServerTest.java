@@ -588,6 +588,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             sendRequest(request, response -> {
                 assertEquals(500, response.getCode());
 
+                assertDateHeader(response);
                 assertNoHeader(response, "x-test");
 
                 assertNoEntity(response);
@@ -611,6 +612,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             sendRequest(request, response -> {
                 assertEquals(500, response.getCode());
 
+                assertDateHeader(response);
                 assertNoHeader(response, "x-test");
 
                 assertNoEntity(response);
@@ -629,6 +631,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             ClassicHttpRequest request = new HttpGet(baseUri());
             sendRequest(request, response -> {
                 assertEquals(500, response.getCode());
+
                 assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Internal Server Error");
             });
 
@@ -640,6 +643,8 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         @ValueSource(classes = { IOException.class, Exception.class, Throwable.class })
         void testSuperTypeMatch(Class<? extends Throwable> superType) throws IOException {
             addEndpoint(".*", (request, response) -> {
+                response.addHeader("x-test", "1");
+
                 throw new IOException();
             });
 
@@ -648,6 +653,9 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             ClassicHttpRequest request = new HttpGet(baseUri());
             sendRequest(request, response -> {
                 assertEquals(500, response.getCode());
+
+                assertHeader(response, "x-test", "1");
+
                 assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Internal Server Error");
             });
         }

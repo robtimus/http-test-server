@@ -23,6 +23,7 @@ import static org.hamcrest.Matchers.arrayContainingInAnyOrder;
 import static org.hamcrest.Matchers.arrayWithSize;
 import static org.hamcrest.Matchers.emptyArray;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -307,6 +308,20 @@ public abstract class HttpTestServerTestBase {
 
         org.apache.hc.core5.http.Header[] headers = response.getHeaders(name);
         assertThat(headers, arrayContainingInAnyOrder(headerMatchers));
+    }
+
+    protected static void assertDateHeader(HttpMessage response) {
+        assertDateHeader(response, date -> {
+            Duration diff = Duration.between(date, ZonedDateTime.now());
+            assertThat(diff.abs(), lessThanOrEqualTo(Duration.ofSeconds(1)));
+        });
+    }
+
+    protected static void assertDateHeader(HttpMessage response, Consumer<ZonedDateTime> dateAsserter) {
+        org.apache.hc.core5.http.Header[] headers = response.getHeaders("Date");
+        assertThat(headers, arrayWithSize(1));
+        ZonedDateTime date = assertDoesNotThrow(() -> ZonedDateTime.parse(headers[0].getValue(), DateTimeFormatter.RFC_1123_DATE_TIME));
+        dateAsserter.accept(date);
     }
 
     protected static void assertNoHeader(HttpMessage response, String name) {

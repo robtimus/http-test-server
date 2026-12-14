@@ -134,6 +134,9 @@ public final class HttpTestServer extends HttpServer {
     /**
      * Sets an error handler for a specific error type.
      * <p>
+     * Any modifications made to the response before the error handler is invoked will remain. Call {@link Response#reset()} in the error handler or
+     * wrap the error handler with {@link ErrorHandler#resetResponseThen(ErrorHandler)} to reset the response.
+     * <p>
      * By default, if no error handler is set, any exception thrown from a {@link RequestHandler} will cause a 500 response with no body will be
      * returned. Such a response will also be returned if the error handler itself throws an exception.
      *
@@ -261,18 +264,16 @@ public final class HttpTestServer extends HttpServer {
             }
             try (RawContent.Storage.Container rawContentStorageContainer = rawContentStorage.container()) {
                 Request request = new Request(jettyRequest, requestPath, rawContentStorageContainer);
-                Response response = new Response(jettyRequest, jettyResponse);
+                Response response = new Response(jettyRequest, jettyResponse, StatusCode.OK);
                 try {
-                    response.setStatusCode(StatusCode.OK);
                     requestHandler.handle(request, response);
                 } catch (OutOfMemoryError e) {
                     throw e;
                 } catch (Error | RuntimeException | IOException e) { // NOSONAR
                     ErrorHandler<Throwable> errorHandler = findErrorHandler(e);
                     if (errorHandler == null) {
+                        response.reset();
                         response.setStatusCode(StatusCode.INTERNAL_SERVER_ERROR);
-                        response.removeHeaders();
-                        response.removeBody();
                     } else {
                         errorHandler.handle(e, request, response);
                     }
