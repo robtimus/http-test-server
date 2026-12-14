@@ -203,7 +203,7 @@ public abstract sealed class HttpServer implements AutoCloseable permits HttpTes
         }
 
         private static ConnectionFactory[] getHttpConnectionFactories(Set<SupportedVersion> supportedVersions) {
-            HttpConfiguration httpConfiguration = new HttpConfiguration();
+            HttpConfiguration httpConfiguration = minimalHttpConfiguration();
 
             // For HTTP, HTTP/1.1 should come before HTTP/2,
             // see https://jetty.org/docs/jetty/12.1/programming-guide/server/http.html#connector-protocol
@@ -222,7 +222,7 @@ public abstract sealed class HttpServer implements AutoCloseable permits HttpTes
         private static ConnectionFactory[] getHttpsConnectionFactories(Set<SupportedVersion> supportedVersions,
                                                                        SslContextFactory.Server sslContextFactory) {
 
-            HttpConfiguration httpsConfiguration = new HttpConfiguration();
+            HttpConfiguration httpsConfiguration = minimalHttpConfiguration();
             httpsConfiguration.addCustomizer(new SecureRequestCustomizer());
 
             List<ConnectionFactory> connectionFactories = new ArrayList<>(4);
@@ -249,6 +249,14 @@ public abstract sealed class HttpServer implements AutoCloseable permits HttpTes
             connectionFactories.add(0, tls);
 
             return connectionFactories.toArray(ConnectionFactory[]::new);
+        }
+
+        private static HttpConfiguration minimalHttpConfiguration() {
+            HttpConfiguration httpConfiguration = new HttpConfiguration();
+            httpConfiguration.setSendServerVersion(false);
+            httpConfiguration.setSendXPoweredBy(false);
+            httpConfiguration.setSendDateHeader(true);
+            return httpConfiguration;
         }
 
         static URI createUri(String scheme, String hostname, int port) {

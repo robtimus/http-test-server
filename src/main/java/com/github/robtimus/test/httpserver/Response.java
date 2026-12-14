@@ -195,6 +195,7 @@ public final class Response {
     /**
      * Removes all response headers with the given name.
      *
+     * @apiNote Deleting the {@code Date} header is not possible. Attempting to delete it will instead default back to its original value.
      * @param name The name of the response headers to remove.
      * @return This object.
      */
@@ -206,6 +207,7 @@ public final class Response {
     /**
      * Removes all response headers.
      *
+     * @apiNote Deleting the {@code Date} header is not possible. Attempting to delete it will instead default back to its original value.
      * @return This object.
      */
     public Response removeHeaders() {
