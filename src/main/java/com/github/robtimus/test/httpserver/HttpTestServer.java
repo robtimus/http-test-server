@@ -132,10 +132,8 @@ public final class HttpTestServer extends HttpServer {
     }
 
     /**
-     * Sets an error handler for a specific error type.
-     * <p>
-     * Any modifications made to the response before the error handler is invoked will remain. Call {@link Response#reset()} in the error handler or
-     * wrap the error handler with {@link ErrorHandler#resetResponseThen(ErrorHandler)} to reset the response.
+     * Sets an error handler for a specific error type. The error handler will {@linkplain ErrorHandler#resetResponse() determine} whether responses
+     * will be {@linkplain Response#reset() reset} before the error handler is invoked.
      * <p>
      * By default, if no error handler is set, any exception thrown from a {@link RequestHandler} will cause a 500 response with no body will be
      * returned. Such a response will also be returned if the error handler itself throws an exception.
@@ -275,6 +273,9 @@ public final class HttpTestServer extends HttpServer {
                         response.reset();
                         response.setStatusCode(StatusCode.INTERNAL_SERVER_ERROR);
                     } else {
+                        if (errorHandler.resetResponse()) {
+                            response.reset();
+                        }
                         errorHandler.handle(e, request, response);
                     }
                 }

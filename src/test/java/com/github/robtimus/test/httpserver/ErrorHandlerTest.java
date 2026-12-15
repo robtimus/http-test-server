@@ -18,12 +18,18 @@
 package com.github.robtimus.test.httpserver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import java.io.IOException;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.core5.http.ClassicHttpRequest;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("nls")
@@ -45,28 +51,52 @@ class ErrorHandlerTest extends HttpTestServerTestBase {
         });
     }
 
-    @Test
-    void resetResponseThen() throws IOException {
-        RequestHandler handler = (request, response) -> {
-            response.setStatusCode(StatusCode.BAD_REQUEST);
-            response.addHeader("X-Test", 10);
-            response.setBody(Response.Body.fromString("Hello World", ContentType.TEXT_PLAIN));
-            throw new IOException();
-        };
+    @Nested
+    class ResetResponseTest {
 
-        ErrorHandler<IOException> delegate = mock();
+        @Test
+        void testAlreadyResetsResponse() {
+            ErrorHandler<?> errorHandler = ErrorHandler.internalServerError();
 
-        addEndpoint(".*", handler);
-        setErrorHandler(IOException.class, ErrorHandler.resetResponseThen(delegate));
+            assertTrue(errorHandler.resetResponse());
+            assertSame(errorHandler, errorHandler.resetResponse(true));
+        }
 
-        ClassicHttpRequest request = new HttpGet(baseUri());
-        sendRequest(request, response -> {
-            assertEquals(200, response.getCode());
-            assertDateHeader(response);
-            assertNoHeader(response, "X-Test");
-            assertNoEntity(response);
-        });
+        @Test
+        @SuppressWarnings("squid:S9357") // lambdas cannot be spied
+        void testResetResponseTurnedOffAndOn() {
+            ErrorHandler<IOException> errorHandler = spy(new ErrorHandler<>() {
 
-        verify(delegate).handle(any(), any(), any());
+                @Override
+                public void handle(IOException throwable, Request request, Response response) {
+                    // does nothing
+                }
+            });
+
+            IOException exception = new IOException();
+            Request request = mock();
+            Response response = mock();
+
+            assertTrue(errorHandler.resetResponse());
+
+            ErrorHandler<IOException> noResetResponseErrorHandler = errorHandler.resetResponse(false);
+
+            assertNotSame(errorHandler, noResetResponseErrorHandler);
+            assertFalse(noResetResponseErrorHandler.resetResponse());
+
+            noResetResponseErrorHandler.handle(exception, request, response);
+            verify(errorHandler).handle(exception, request, response);
+
+            assertSame(noResetResponseErrorHandler, noResetResponseErrorHandler.resetResponse(false));
+
+            ErrorHandler<IOException> resetResponseErrorHandler = noResetResponseErrorHandler.resetResponse(true);
+
+            assertNotSame(errorHandler, resetResponseErrorHandler);
+            assertNotSame(noResetResponseErrorHandler, resetResponseErrorHandler);
+            assertTrue(resetResponseErrorHandler.resetResponse());
+
+            resetResponseErrorHandler.handle(exception, request, response);
+            verify(errorHandler, times(2)).handle(exception, request, response);
+        }
     }
 }

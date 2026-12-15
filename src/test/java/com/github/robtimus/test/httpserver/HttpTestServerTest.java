@@ -35,6 +35,10 @@ import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.security.KeyStore;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -579,7 +583,10 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             addEndpoint(".*", (request, response) -> {
                 response.setStatusCode(204);
 
+                response.setHeader("Date", ZonedDateTime.ofInstant(Instant.EPOCH, ZoneId.systemDefault()));
                 response.addHeader("x-test", "1");
+
+                response.setBody(Response.Body.fromString("test", ContentType.TEXT_PLAIN));
 
                 throw new IOException();
             });
@@ -600,7 +607,10 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             addEndpoint(".*", (request, response) -> {
                 response.setStatusCode(204);
 
+                response.setHeader("Date", ZonedDateTime.ofInstant(Instant.EPOCH, ZoneId.systemDefault()));
                 response.addHeader("x-test", "1");
+
+                response.setBody(Response.Body.fromString("test", ContentType.TEXT_PLAIN));
 
                 throw new IOException();
             });
@@ -624,13 +634,25 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         void testDirectMatch(Class<? extends Throwable> errorType) throws IOException {
             RequestHandler requestHandler = mock(RequestHandler.class);
             doThrow(errorType).when(requestHandler).handle(any(), any());
-            addEndpoint(".*", requestHandler);
+            addEndpoint(".*", (request, response) -> {
+                response.setStatusCode(204);
+
+                response.setHeader("Date", ZonedDateTime.ofInstant(Instant.EPOCH, ZoneId.systemDefault()));
+                response.addHeader("x-test", "1");
+
+                response.setBody(Response.Body.fromString("test", ContentType.TEXT_PLAIN));
+
+                requestHandler.handle(request, response);
+            });
 
             setErrorHandler(errorType, ErrorHandler.internalServerError());
 
             ClassicHttpRequest request = new HttpGet(baseUri());
             sendRequest(request, response -> {
                 assertEquals(500, response.getCode());
+
+                assertDateHeader(response);
+                assertNoHeader(response, "x-test");
 
                 assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Internal Server Error");
             });
@@ -643,7 +665,12 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         @ValueSource(classes = { IOException.class, Exception.class, Throwable.class })
         void testSuperTypeMatch(Class<? extends Throwable> superType) throws IOException {
             addEndpoint(".*", (request, response) -> {
+                response.setStatusCode(204);
+
+                response.setHeader("Date", ZonedDateTime.ofInstant(Instant.EPOCH, ZoneId.systemDefault()));
                 response.addHeader("x-test", "1");
+
+                response.setBody(Response.Body.fromString("test", ContentType.TEXT_PLAIN));
 
                 throw new IOException();
             });
@@ -654,7 +681,8 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             sendRequest(request, response -> {
                 assertEquals(500, response.getCode());
 
-                assertHeader(response, "x-test", "1");
+                assertDateHeader(response);
+                assertNoHeader(response, "x-test");
 
                 assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "Internal Server Error");
             });
@@ -664,6 +692,13 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         void testErrorHandlerThrows() throws IOException {
             IOException exception = new IOException();
             addEndpoint(".*", (request, response) -> {
+                response.setStatusCode(204);
+
+                response.setHeader("Date", ZonedDateTime.ofInstant(Instant.EPOCH, ZoneId.systemDefault()));
+                response.addHeader("x-test", "1");
+
+                response.setBody(Response.Body.fromString("test", ContentType.TEXT_PLAIN));
+
                 throw exception;
             });
 
@@ -679,9 +714,38 @@ class HttpTestServerTest extends HttpTestServerTestBase {
             sendRequest(request, response -> {
                 assertEquals(500, response.getCode());
 
+                assertDateHeader(response);
                 assertNoHeader(response, "x-test");
 
                 assertNoEntity(response);
+            });
+        }
+
+        @Test
+        void testNoResetResponse() throws IOException {
+            ZonedDateTime date = ZonedDateTime.ofInstant(Instant.EPOCH, ZoneId.systemDefault());
+
+            addEndpoint(".*", (request, response) -> {
+                response.setStatusCode(204);
+
+                response.setHeader("Date", date);
+                response.addHeader("x-test", "1");
+
+                response.setBody(Response.Body.fromString("test", ContentType.TEXT_PLAIN));
+
+                throw new IOException();
+            });
+
+            setErrorHandler(IOException.class, ErrorHandler.resetResponse((error, request, response) -> response.setStatusCode(500), false));
+
+            ClassicHttpRequest request = new HttpGet(baseUri());
+            sendRequest(request, response -> {
+                assertEquals(500, response.getCode());
+
+                assertDateHeader(response, d -> assertEquals(0, ChronoUnit.SECONDS.between(date, d)));
+                assertHeader(response, "x-test", "1");
+
+                assertEntity(response, ContentType.TEXT_PLAIN.mimeType(), "test");
             });
         }
     }
