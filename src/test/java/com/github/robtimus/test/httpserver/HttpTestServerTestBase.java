@@ -106,12 +106,21 @@ public abstract class HttpTestServerTestBase {
         server.addEndpoint(pathRegex, requestHandler);
     }
 
+    protected static void addEndpoint(String pathRegex, RequestHandler requestHandler, Consumer<Endpoint.Config> configConfigurer) {
+        server.addEndpoint(pathRegex, requestHandler, configConfigurer);
+    }
+
     protected static void clearEndpoints() {
         server.clearEndpoints();
     }
 
     protected static <X extends Throwable> void setErrorHandler(Class<X> errorType, ErrorHandler<? super X> errorHandler) {
         server.setErrorHandler(errorType, errorHandler);
+    }
+
+    protected static <X extends Throwable> void setErrorHandler(Class<X> errorType, ErrorHandler<? super X> errorHandler,
+                                                                Consumer<ErrorHandler.Config> configConfigurer) {
+        server.setErrorHandler(errorType, errorHandler, configConfigurer);
     }
 
     protected static void clearErrorHandlers() {

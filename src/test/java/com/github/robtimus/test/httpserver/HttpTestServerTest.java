@@ -117,20 +117,56 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         });
     }
 
-    @Test
-    @SuppressWarnings("resource")
-    void testMultipleMatchingEndpoints() throws IOException {
-        URI uri = baseUri().resolve("/path/");
+    @Nested
+    class MultipleMatchingEndpointsTest {
 
-        addEndpoint("/path/.*", (request, response) -> response.setStatusCode(200));
-        addEndpoint("/non-match", (request, response) -> response.setStatusCode(500));
-        addEndpoint(".*", (request, response) -> response.setStatusCode(400));
+        @Test
+        @SuppressWarnings("resource")
+        void testDefaultPriorities() throws IOException {
+            URI uri = baseUri().resolve("/path/");
 
-        ClassicHttpRequest request = new HttpGet(uri);
-        sendRequest(request, response -> {
-            assertEquals(200, response.getCode());
-            assertEquals(0, response.getEntity().getContentLength());
-        });
+            addEndpoint("/path/.*", (request, response) -> response.setStatusCode(200));
+            addEndpoint("/non-match", (request, response) -> response.setStatusCode(500));
+            addEndpoint(".*", (request, response) -> response.setStatusCode(400));
+
+            ClassicHttpRequest request = new HttpGet(uri);
+            sendRequest(request, response -> {
+                assertEquals(200, response.getCode());
+                assertEquals(0, response.getEntity().getContentLength());
+            });
+        }
+
+        @Test
+        @SuppressWarnings("resource")
+        void testHigherPriority() throws IOException {
+            URI uri = baseUri().resolve("/path/");
+
+            addEndpoint("/path/.*", (request, response) -> response.setStatusCode(200));
+            addEndpoint("/non-match", (request, response) -> response.setStatusCode(500));
+            addEndpoint(".*", (request, response) -> response.setStatusCode(400), Endpoint.Config::maxPriority);
+
+            ClassicHttpRequest request = new HttpGet(uri);
+            sendRequest(request, response -> {
+                assertEquals(400, response.getCode());
+                assertEquals(0, response.getEntity().getContentLength());
+            });
+        }
+
+        @Test
+        @SuppressWarnings("resource")
+        void testLowerPriority() throws IOException {
+            URI uri = baseUri().resolve("/path/");
+
+            addEndpoint("/path/.*", (request, response) -> response.setStatusCode(200), Endpoint.Config::minPriority);
+            addEndpoint("/non-match", (request, response) -> response.setStatusCode(500));
+            addEndpoint(".*", (request, response) -> response.setStatusCode(400));
+
+            ClassicHttpRequest request = new HttpGet(uri);
+            sendRequest(request, response -> {
+                assertEquals(400, response.getCode());
+                assertEquals(0, response.getEntity().getContentLength());
+            });
+        }
     }
 
     @Test
@@ -736,7 +772,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 throw new IOException();
             });
 
-            setErrorHandler(IOException.class, ErrorHandler.resetResponse((error, request, response) -> response.setStatusCode(500), false));
+            setErrorHandler(IOException.class, (error, request, response) -> response.setStatusCode(500), c -> c.resetResponse(false));
 
             ClassicHttpRequest request = new HttpGet(baseUri());
             sendRequest(request, response -> {

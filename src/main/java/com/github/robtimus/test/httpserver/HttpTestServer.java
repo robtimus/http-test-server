@@ -21,10 +21,12 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -82,9 +84,7 @@ public final class HttpTestServer extends HttpServer {
 
     /**
      * Adds an endpoint.
-     * <p>
-     * If a request's path matches the {@linkplain Endpoint#pathPattern() path pattern} of multiple endpoints, the first added endpoint's
-     * {@linkplain Endpoint#requestHandler() request handler} will be called.
+     * This method is equivalent to calling {@link #addEndpoint(Endpoint, Consumer)} with an operation that does nothing.
      *
      * @param endpoint The endpoint to add.
      * @throws NullPointerException If the given endpoint is {@code null}.
@@ -92,11 +92,12 @@ public final class HttpTestServer extends HttpServer {
     public void addEndpoint(Endpoint endpoint) {
         Objects.requireNonNull(endpoint);
 
-        delegatingHandler.addEndpoint(endpoint);
+        delegatingHandler.addEndpoint(endpoint, new Endpoint.Config());
     }
 
     /**
      * Adds an endpoint.
+     * This method is equivalent to calling {@link #addEndpoint(Endpoint)} using an {@link Endpoint} that wraps the given pattern and request handler.
      *
      * @param pathPattern The {@linkplain Endpoint#pathPattern() path pattern} for the endpoint.
      * @param requestHandler The {@linkplain Endpoint#requestHandler() request handler} for the endpoint.
@@ -109,7 +110,8 @@ public final class HttpTestServer extends HttpServer {
     }
 
     /**
-     * Adds an endpoint. This method is shorthand for calling {@link #addEndpoint(Pattern, RequestHandler)} using a newly compiled {@link Pattern}.
+     * Adds an endpoint.
+     * This method is equivalent to calling {@link #addEndpoint(Pattern, RequestHandler)} using a newly compiled {@link Pattern}.
      *
      * @param pathRegex The {@linkplain Endpoint#pathPattern() path pattern} for the endpoint, as a regex.
      * @param requestHandler The {@linkplain Endpoint#requestHandler() request handler} for the endpoint.
@@ -118,10 +120,60 @@ public final class HttpTestServer extends HttpServer {
      * @see Endpoint
      */
     public void addEndpoint(String pathRegex, RequestHandler requestHandler) {
-        Objects.requireNonNull(pathRegex);
-        Objects.requireNonNull(requestHandler);
-
         addEndpoint(Pattern.compile(pathRegex), requestHandler);
+    }
+
+    /**
+     * Adds an endpoint.
+     * <p>
+     * If a request's path matches the {@linkplain Endpoint#pathPattern() path pattern} of multiple endpoints, the
+     * {@linkplain Endpoint.Config#priority(int) priority} of endpoints determines which endpoint's
+     * {@linkplain Endpoint#requestHandler() request handler} will be called. If multiple endpoints have the same priority, the request handler of the
+     * endpoint that was added first will be called.
+     *
+     * @param endpoint The endpoint to add.
+     * @param configConfigurer An operation that can be used to further configure the endpoint.
+     * @throws NullPointerException If the given endpoint or operation is {@code null}.
+     */
+    public void addEndpoint(Endpoint endpoint, Consumer<Endpoint.Config> configConfigurer) {
+        Objects.requireNonNull(endpoint);
+        Objects.requireNonNull(configConfigurer);
+
+        Endpoint.Config config = new Endpoint.Config();
+        configConfigurer.accept(config);
+
+        delegatingHandler.addEndpoint(endpoint, config);
+    }
+
+    /**
+     * Adds an endpoint.
+     * This method is equivalent to calling {@link #addEndpoint(Endpoint, Consumer)} using an {@link Endpoint} that wraps the given pattern and
+     * request handler.
+     *
+     * @param pathPattern The {@linkplain Endpoint#pathPattern() path pattern} for the endpoint.
+     * @param requestHandler The {@linkplain Endpoint#requestHandler() request handler} for the endpoint.
+     * @param configConfigurer An operation that can be used to further configure the endpoint.
+     * @throws NullPointerException If the given path pattern, request handler or operation is {@code null}.
+     * @see #addEndpoint(Endpoint)
+     * @see Endpoint
+     */
+    public void addEndpoint(Pattern pathPattern, RequestHandler requestHandler, Consumer<Endpoint.Config> configConfigurer) {
+        addEndpoint(new Endpoint(pathPattern, requestHandler), configConfigurer);
+    }
+
+    /**
+     * Adds an endpoint.
+     * This method is equivalent to calling {@link #addEndpoint(Pattern, RequestHandler, Consumer)} using a newly compiled {@link Pattern}.
+     *
+     * @param pathRegex The {@linkplain Endpoint#pathPattern() path pattern} for the endpoint, as a regex.
+     * @param requestHandler The {@linkplain Endpoint#requestHandler() request handler} for the endpoint.
+     * @param configConfigurer An operation that can be used to further configure the endpoint.
+     * @throws NullPointerException If the given path regex, request handler or operation is {@code null}.
+     * @throws PatternSyntaxException If the given path regex is invalid.
+     * @see Endpoint
+     */
+    public void addEndpoint(String pathRegex, RequestHandler requestHandler, Consumer<Endpoint.Config> configConfigurer) {
+        addEndpoint(Pattern.compile(pathRegex), requestHandler, configConfigurer);
     }
 
     /**
@@ -132,11 +184,8 @@ public final class HttpTestServer extends HttpServer {
     }
 
     /**
-     * Sets an error handler for a specific error type. The error handler will {@linkplain ErrorHandler#resetResponse() determine} whether responses
-     * will be {@linkplain Response#reset() reset} before the error handler is invoked.
-     * <p>
-     * By default, if no error handler is set, any exception thrown from a {@link RequestHandler} will cause a 500 response with no body will be
-     * returned. Such a response will also be returned if the error handler itself throws an exception.
+     * Sets an error handler for a specific error type.
+     * This method is equivalent to calling {@link #setErrorHandler(Class, ErrorHandler, Consumer)} with an operation that does nothing.
      *
      * @param <X> The error type.
      * @param errorType The error type.
@@ -147,7 +196,34 @@ public final class HttpTestServer extends HttpServer {
         Objects.requireNonNull(errorType);
         Objects.requireNonNull(errorHandler);
 
-        delegatingHandler.setErrorHandler(errorType, errorHandler);
+        delegatingHandler.setErrorHandler(errorType, errorHandler, new ErrorHandler.Config());
+    }
+
+    /**
+     * Sets an error handler for a specific error type.
+     * Before the error handler will be invoked, the current response will be {@linkplain Response#reset() reset} unless the given operation calls
+     * {@link ErrorHandler.Config#resetResponse(boolean) config.resetResponse(true)}.
+     * will be {@linkplain Response#reset() reset} before the error handler is invoked.
+     * <p>
+     * By default, if no error handler is set, any exception thrown from a {@link RequestHandler} will cause a 500 response with no body will be
+     * returned. Such a response will also be returned if the error handler itself throws an exception.
+     *
+     * @param <X> The error type.
+     * @param errorType The error type.
+     * @param errorHandler The error handler for the given error type.
+     * @param configConfigurer An operation that can be used to further configure the error handler.
+     * @throws NullPointerException If the given error type, error handler or operation is {@code null}.
+     */
+    public <X extends Throwable> void setErrorHandler(Class<X> errorType, ErrorHandler<? super X> errorHandler,
+                                                      Consumer<ErrorHandler.Config> configConfigurer) {
+        Objects.requireNonNull(errorType);
+        Objects.requireNonNull(errorHandler);
+        Objects.requireNonNull(configConfigurer);
+
+        ErrorHandler.Config config = new ErrorHandler.Config();
+        configConfigurer.accept(config);
+
+        delegatingHandler.setErrorHandler(errorType, errorHandler, config);
     }
 
     /**
@@ -228,8 +304,8 @@ public final class HttpTestServer extends HttpServer {
 
     private static final class DelegatingHandler extends Handler.Abstract {
 
-        private final List<Endpoint> endpoints = new ArrayList<>();
-        private final Map<Class<? extends Throwable>, ErrorHandler<?>> errorHandlers = new HashMap<>();
+        private final List<EndpointRegistration> endpoints = new ArrayList<>();
+        private final Map<Class<? extends Throwable>, ErrorHandlerRegistration<?>> errorHandlers = new HashMap<>();
         private final RawContent.Storage rawContentStorage;
 
         private DelegatingHandler(RawContent.Storage rawContentStorage) {
@@ -245,7 +321,7 @@ public final class HttpTestServer extends HttpServer {
             RequestHandler requestHandler = null;
             RequestPath requestPath = null;
             synchronized (endpoints) {
-                for (Endpoint endpoint : endpoints) {
+                for (EndpointRegistration endpoint : endpoints) {
                     Pattern pathPattern = endpoint.pathPattern();
                     Matcher matcher = pathPattern.matcher(path);
                     if (matcher.matches()) {
@@ -268,7 +344,7 @@ public final class HttpTestServer extends HttpServer {
                 } catch (OutOfMemoryError e) {
                     throw e;
                 } catch (Error | RuntimeException | IOException e) { // NOSONAR
-                    ErrorHandler<Throwable> errorHandler = findErrorHandler(e);
+                    ErrorHandlerRegistration<Throwable> errorHandler = findErrorHandler(e);
                     if (errorHandler == null) {
                         response.reset();
                         response.setStatusCode(StatusCode.INTERNAL_SERVER_ERROR);
@@ -285,9 +361,12 @@ public final class HttpTestServer extends HttpServer {
             }
         }
 
-        private void addEndpoint(Endpoint endpoint) {
+        private void addEndpoint(Endpoint endpoint, Endpoint.Config config) {
             synchronized (endpoints) {
-                endpoints.add(endpoint);
+                // Use the endpoint size as id
+                // Since the only modifications to endpoints is adding elements or clearing, any id in the list will be unique
+                endpoints.add(new EndpointRegistration(endpoint, config, endpoints.size()));
+                endpoints.sort(EndpointRegistration.COMPARATOR);
             }
         }
 
@@ -297,22 +376,22 @@ public final class HttpTestServer extends HttpServer {
             }
         }
 
-        private <X extends Throwable> void setErrorHandler(Class<X> errorType, ErrorHandler<? super X> errorHandler) {
+        private <X extends Throwable> void setErrorHandler(Class<X> errorType, ErrorHandler<? super X> errorHandler, ErrorHandler.Config config) {
             synchronized (errorHandlers) {
-                errorHandlers.put(errorType, errorHandler);
+                errorHandlers.put(errorType, new ErrorHandlerRegistration<>(errorHandler, config));
             }
         }
 
         @SuppressWarnings("unchecked")
-        private ErrorHandler<Throwable> findErrorHandler(Throwable throwable) {
+        private ErrorHandlerRegistration<Throwable> findErrorHandler(Throwable throwable) {
             synchronized (errorHandlers) {
                 Class<?> errorType = throwable.getClass();
                 while (errorType != Object.class) {
-                    ErrorHandler<?> errorHandler = errorHandlers.get(errorType);
+                    ErrorHandlerRegistration<?> errorHandler = errorHandlers.get(errorType);
                     if (errorHandler != null) {
                         // The actual type may not be throwable, but setErrorHandler ensures that instances of errorType are accepted by errorHandler,
                         // and the loop ensures that throwable is such an instance.
-                        return (ErrorHandler<Throwable>) errorHandler;
+                        return (ErrorHandlerRegistration<Throwable>) errorHandler;
                     }
                     errorType = errorType.getSuperclass();
                 }
@@ -323,6 +402,30 @@ public final class HttpTestServer extends HttpServer {
         private void clearErrorHandlers() {
             synchronized (errorHandlers) {
                 errorHandlers.clear();
+            }
+        }
+
+        private record EndpointRegistration(Pattern pathPattern, RequestHandler requestHandler, int priority, int id) {
+
+            private static final Comparator<EndpointRegistration> COMPARATOR = Comparator
+                    // Higher priorities come first
+                    .comparingInt(EndpointRegistration::priority).reversed()
+                    .thenComparingInt(EndpointRegistration::id);
+
+            private EndpointRegistration(Endpoint endpoint, Endpoint.Config config, int id) {
+                this(endpoint.pathPattern(), endpoint.requestHandler(), config.priority(), id);
+            }
+        }
+
+        private record ErrorHandlerRegistration<X extends Throwable>(ErrorHandler<X> handler, boolean resetResponse) implements ErrorHandler<X> {
+
+            private ErrorHandlerRegistration(ErrorHandler<X> handler, ErrorHandler.Config config) {
+                this(handler, config.resetResponse());
+            }
+
+            @Override
+            public void handle(X throwable, Request request, Response response) {
+                handler.handle(throwable, request, response);
             }
         }
     }
