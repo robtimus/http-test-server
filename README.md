@@ -129,7 +129,7 @@ By default, any exception thrown from a `RequestHandler` will be turned into a 5
 ```java
 server.setErrorHandler(FileNotFoundException.class, (ex, request, response) -> response
         .setStatusCode(StatusCode.NOT_FOUND)
-        .setBody(Response.Body.fromString("Not found: " + request.path().value(), ContentType.TEXT_PLAIN)));
+        .setBody(Response.Body.fromString("Not found: " + request.path(), ContentType.TEXT_PLAIN)));
 ```
 
 Any changes made to the response before the exception occurred will be discarded. To keep these, use the following instead:
@@ -137,7 +137,7 @@ Any changes made to the response before the exception occurred will be discarded
 ```java
 server.setErrorHandler(FileNotFoundException.class, (ex, request, response) -> response
         .setStatusCode(StatusCode.NOT_FOUND)
-        .setBody(Response.Body.fromString("Not found: " + request.path().value(), ContentType.TEXT_PLAIN)),
+        .setBody(Response.Body.fromString("Not found: " + request.path(), ContentType.TEXT_PLAIN)),
         ErrorHandler.Config::preserveResponse);
 ```
 

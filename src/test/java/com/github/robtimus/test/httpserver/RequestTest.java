@@ -148,7 +148,7 @@ class RequestTest extends HttpTestServerTestBase {
             testRequest(httpRequest, request -> {
                 RequestPath requestPath = request.path();
                 assertEquals(1, requestPath.matchedGroupCount());
-                assertEquals("/", requestPath.value());
+                assertEquals("/", requestPath.toString());
                 assertEquals("/", requestPath.matchedGroup(0));
                 assertEquals("/", requestPath.matchedGroup(1));
                 assertEquals("/", requestPath.matchedGroup("path"));
@@ -164,7 +164,7 @@ class RequestTest extends HttpTestServerTestBase {
             testRequest(httpRequest, request -> {
                 RequestPath requestPath = request.path();
                 assertEquals(1, requestPath.matchedGroupCount());
-                assertEquals(path, requestPath.value());
+                assertEquals(path, requestPath.toString());
                 assertEquals(path, requestPath.matchedGroup(0));
                 assertEquals(path, requestPath.matchedGroup(1));
                 assertEquals(path, requestPath.matchedGroup("path"));
@@ -181,7 +181,7 @@ class RequestTest extends HttpTestServerTestBase {
             testRequest(httpRequest, request -> {
                 RequestPath pathMatchResult = request.path();
                 assertEquals(1, pathMatchResult.matchedGroupCount());
-                assertEquals(path, pathMatchResult.value());
+                assertEquals(path, pathMatchResult.toString());
                 assertEquals(path, pathMatchResult.matchedGroup(0));
                 assertEquals(path, pathMatchResult.matchedGroup(1));
                 assertEquals(path, pathMatchResult.matchedGroup("path"));

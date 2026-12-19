@@ -412,7 +412,7 @@ public interface RequestHandler {
     static RequestHandler notFound() {
         return (request, response) -> {
             response.setStatusCode(StatusCode.NOT_FOUND);
-            String bodyText = "%s: %s".formatted(StatusCode.NOT_FOUND.reasonPhrase(), request.path().value());
+            String bodyText = "%s: %s".formatted(StatusCode.NOT_FOUND.reasonPhrase(), request.path());
             response.setBody(Response.Body.fromString(bodyText, ContentType.TEXT_PLAIN));
         };
     }

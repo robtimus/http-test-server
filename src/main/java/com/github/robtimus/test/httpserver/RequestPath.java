@@ -25,11 +25,10 @@ import java.util.regex.Pattern;
  * A representation of the path of an HTTP request.
  * This includes the result of matching this request's path with an endpoint's {@link Endpoint#pathPattern() path pattern}.
  * This allows retrieving values for any capturing groups defined in the path pattern without having to parse the path.
- * The raw matched path is available through {@link #value()}.
+ * The raw matched path is available through {@link #toString()}.
  *
  * @author Rob Spoor
  */
-@SuppressWarnings("nls")
 public final class RequestPath {
 
     private final Matcher matcher;
@@ -47,15 +46,6 @@ public final class RequestPath {
      * Although Matcher is technically modifiable, using it is safe since Matchers are used only once and will not be modified afterwards.
      * This class also has no start(), end() or group() methods since the entire path is matched.
      */
-
-    /**
-     * Returns the raw matched path. This is equivalent to calling {@link #matchedGroup(int) matchedGroup(0)}.
-     *
-     * @return The raw matched path.
-     */
-    public String value() {
-        return matcher.group();
-    }
 
     /**
      * Returns the {@link Pattern} used for matching the path.
@@ -156,8 +146,13 @@ public final class RequestPath {
         return matcher.toMatchResult();
     }
 
+    /**
+     * Returns the raw matched path. This is equivalent to calling {@link #matchedGroup(int) matchedGroup(0)}.
+     *
+     * @return The raw matched path.
+     */
     @Override
     public String toString() {
-        return getClass().getName() + "[matchedPattern=" + matchedPattern() + ", value=" + value() + "]";
+        return matcher.group();
     }
 }

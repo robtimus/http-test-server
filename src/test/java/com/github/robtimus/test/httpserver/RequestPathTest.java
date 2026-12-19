@@ -46,11 +46,6 @@ class RequestPathTest {
     }
 
     @Test
-    void testValue() {
-        assertEquals(requestPath.value(), requestPath.matchedGroup(0));
-    }
-
-    @Test
     void testMatchedPattern() {
         assertSame(pattern, requestPath.matchedPattern());
     }
@@ -185,7 +180,6 @@ class RequestPathTest {
 
     @Test
     void testToString() {
-        assertEquals("com.github.robtimus.test.httpserver.RequestPath[matchedPattern=" + pattern + ", value=ABCD-efgh-123-456]",
-                requestPath.toString());
+        assertEquals(requestPath.toString(), requestPath.matchedGroup(0));
     }
 }
