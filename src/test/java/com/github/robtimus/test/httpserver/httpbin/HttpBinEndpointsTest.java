@@ -732,7 +732,7 @@ class HttpBinEndpointsTest extends HttpBinTestBase {
                 ClassicHttpRequest request = new HttpGet(HttpBinUris.userAgent(baseUri()));
                 // The default HTTP client always sends a user agent
                 try (CloseableHttpClient httpClient = HttpClients.custom()
-                        .disableDefaultUserAgent()
+                        .addRequestInterceptorLast((req, entity, context) -> req.removeHeaders("User-Agent"))
                         .build()) {
 
                     sendRequest(httpClient, request, response -> {

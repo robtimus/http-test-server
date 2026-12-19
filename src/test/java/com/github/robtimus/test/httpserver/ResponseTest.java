@@ -43,9 +43,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -64,6 +62,7 @@ import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.message.BasicHttpResponse;
+import org.eclipse.jetty.http.HttpDateTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -168,7 +167,7 @@ class ResponseTest extends HttpTestServerTestBase {
             for (int i = -2; i <= 2; i++) {
                 ZonedDateTime dateTime = now.plusHours(i);
                 assertSame(response, response.addHeader("test-header", dateTime));
-                expectedValues.add(DateTimeFormatter.RFC_1123_DATE_TIME.format(dateTime));
+                expectedValues.add(HttpDateTime.format(dateTime));
             }
         }, response -> assertHeaders(response, "test-header", expectedValues));
     }
@@ -235,7 +234,7 @@ class ResponseTest extends HttpTestServerTestBase {
                 ZonedDateTime dateTime = now.plusHours(i);
                 assertSame(response, response.setHeader("test-header", dateTime));
             }
-        }, response -> assertHeader(response, "test-header", DateTimeFormatter.RFC_1123_DATE_TIME.format(now.plusHours(2))));
+        }, response -> assertHeader(response, "test-header", HttpDateTime.format(now.plusHours(2))));
     }
 
     @Test
@@ -392,7 +391,7 @@ class ResponseTest extends HttpTestServerTestBase {
         }
 
         private String format(Instant instant) {
-            return DateTimeFormatter.RFC_1123_DATE_TIME.format(instant.atZone(ZoneOffset.UTC));
+            return HttpDateTime.format(instant);
         }
     }
 

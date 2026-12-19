@@ -30,12 +30,12 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.GZIPOutputStream;
+import org.eclipse.jetty.http.HttpDateTime;
 import org.eclipse.jetty.http.HttpFields;
 import org.eclipse.jetty.http.HttpHeader;
 
@@ -140,7 +140,7 @@ public final class Response {
      * @throws NullPointerException If the given name or value is {@code null}.
      */
     public Response addHeader(String name, ZonedDateTime value) {
-        return addHeader(name, DateTimeFormatter.RFC_1123_DATE_TIME.format(value));
+        return addHeader(name, HttpDateTime.format(value));
     }
 
     /**
@@ -193,7 +193,7 @@ public final class Response {
      * @throws NullPointerException If the given name or value is {@code null}.
      */
     public Response setHeader(String name, ZonedDateTime value) {
-        return setHeader(name, DateTimeFormatter.RFC_1123_DATE_TIME.format(value));
+        return setHeader(name, HttpDateTime.format(value));
     }
 
     /**
@@ -234,7 +234,7 @@ public final class Response {
         jettyHeaders.add(HttpHeader.SET_COOKIE, cookie.toString());
 
         if (!jettyHeaders.contains(HttpHeader.EXPIRES)) {
-            jettyHeaders.add(HttpHeader.EXPIRES, DateTimeFormatter.RFC_1123_DATE_TIME.format(Instant.EPOCH.atZone(ZoneOffset.UTC)));
+            jettyHeaders.add(HttpHeader.EXPIRES, HttpDateTime.format(Instant.EPOCH.atZone(ZoneOffset.UTC)));
         }
         return this;
     }

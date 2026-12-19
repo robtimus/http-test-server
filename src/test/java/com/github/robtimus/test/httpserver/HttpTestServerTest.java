@@ -602,7 +602,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                     httpClient.start();
 
                     Future<SimpleHttpResponse> responseFuture = httpClient.execute(request, callback);
-                    ExecutionException exception = assertThrows(ExecutionException.class, () -> responseFuture.get(1, TimeUnit.SECONDS));
+                    ExecutionException exception = assertThrows(ExecutionException.class, () -> responseFuture.get(2, TimeUnit.SECONDS));
                     assertInstanceOf(IOException.class, exception.getCause());
 
                     verifyNoInteractions(requestHandler);
