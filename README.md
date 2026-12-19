@@ -43,7 +43,7 @@ try (HttpTestServer server = HttpTestServer.start()) {
 
 ## Using HTTP test servers in tests
 
-After an HTTP test server is started, you can retrieve its base URI using `server.baseUri()` to configure your HTTP client. However, by default, every request will result in a 502 response. You need to add an _endpoint_ to handle requests: a combination of a URI pattern and a [`RequestHandler`](https://robtimus.github.io/http-test-server/apidocs/com.github.robtimus.test.httpserver/com/github/robtimus/test/httpserver/RequestHandler.html). The latter gives you access to the request and response. For instance:
+After an HTTP test server is started, you can retrieve its base URI using `server.baseUri()` to configure your HTTP client. However, by default, every request will result in a 501 (Not Implemented) response. You need to add an _endpoint_ to handle requests: a combination of a URI pattern and a [`RequestHandler`](https://robtimus.github.io/http-test-server/apidocs/com.github.robtimus.test.httpserver/com/github/robtimus/test/httpserver/RequestHandler.html). The latter gives you access to the request and response. For instance:
 
 ```java
 server.addEndpoint("/.*", (request, response) -> {
