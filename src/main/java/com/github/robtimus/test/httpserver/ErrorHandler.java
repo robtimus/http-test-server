@@ -76,5 +76,14 @@ public interface ErrorHandler<X extends Throwable> {
             this.resetResponse = resetResponse;
             return this;
         }
+
+        /**
+         * Disables {@linkplain #resetResponse(boolean) resetting responses} before invoking the error handler.
+         *
+         * @return This object.
+         */
+        public Config preserveResponse() {
+            return resetResponse(false);
+        }
     }
 }

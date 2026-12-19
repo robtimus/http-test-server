@@ -112,6 +112,16 @@ server.addEndpoint(HttpBinEndpoints.anything());
 URI anythingUri = HttpBinUris.anything(server.baseUri(), new Parameter("name", "value"));
 ```
 
+### Endpoint resolution order
+
+By default endpoints are resolved using the order they are added using `server.addEndpoint`. This means that any catch-all endpoint (with regex `.*`) will take precedence over any endpoint that is added later. This makes it tedious to register a different default handler because it would need to be repeated for every test. To prevent this, endpoints can be given a _priority_. For instance, the following can be used in a JUnit `BeforeAll` method to return a 404 response instead of the default 501 response:
+
+```java
+server.addEndpoint(".*", RequestHandler.notFound(), Endpoint.Config::minPriority);
+```
+
+Any endpoint added without an explicit priority or with a higher priority will be allowed to overrule this default.
+
 ### Error handling
 
 By default, any exception thrown from a `RequestHandler` will be turned into a 500 response. To provide your own error responses, use `server.setErrorHandler`. For instance, to return a custom response for `FileNotFoundException`:
@@ -121,6 +131,15 @@ server.setErrorHandler(FileNotFoundException.class, (ex, request, response) -> {
     response.setStatusCode(StatusCode.NOT_FOUND)
             .setBody(Response.Body.fromString("Not found: " + request.path().value(), ContentType.TEXT_PLAIN));
 });
+```
+
+Any changes made to the response before the exception occurred will be discarded. To keep these, use the following instead:
+
+```java
+server.setErrorHandler(FileNotFoundException.class, (ex, request, response) -> {
+    response.setStatusCode(StatusCode.NOT_FOUND)
+            .setBody(Response.Body.fromString("Not found: " + request.path().value(), ContentType.TEXT_PLAIN));
+}, ErrorHandler.Config::preserveResponse);
 ```
 
 ### Cleanup

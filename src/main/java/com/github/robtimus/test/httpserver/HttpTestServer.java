@@ -202,8 +202,9 @@ public final class HttpTestServer extends HttpServer {
     /**
      * Sets an error handler for a specific error type.
      * Before the error handler will be invoked, the current response will be {@linkplain Response#reset() reset} unless the given operation calls
-     * {@link ErrorHandler.Config#resetResponse(boolean) config.resetResponse(true)}.
-     * will be {@linkplain Response#reset() reset} before the error handler is invoked.
+     * {@link ErrorHandler.Config#resetResponse(boolean) config.resetResponse(false)} or
+     * {@link ErrorHandler.Config#preserveResponse() config.preserveResponse()} (which are
+     * identical calls).
      * <p>
      * By default, if no error handler is set, any exception thrown from a {@link RequestHandler} will cause a 500 response with no body will be
      * returned. Such a response will also be returned if the error handler itself throws an exception.

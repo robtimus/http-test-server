@@ -758,7 +758,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
         }
 
         @Test
-        void testNoResetResponse() throws IOException {
+        void testPreserveResetResponse() throws IOException {
             ZonedDateTime date = ZonedDateTime.ofInstant(Instant.EPOCH, ZoneId.systemDefault());
 
             addEndpoint(".*", (request, response) -> {
@@ -772,7 +772,7 @@ class HttpTestServerTest extends HttpTestServerTestBase {
                 throw new IOException();
             });
 
-            setErrorHandler(IOException.class, (error, request, response) -> response.setStatusCode(500), c -> c.resetResponse(false));
+            setErrorHandler(IOException.class, (error, request, response) -> response.setStatusCode(500), ErrorHandler.Config::preserveResponse);
 
             ClassicHttpRequest request = new HttpGet(baseUri());
             sendRequest(request, response -> {
