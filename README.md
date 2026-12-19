@@ -127,19 +127,18 @@ Any endpoint added without an explicit priority or with a higher priority will b
 By default, any exception thrown from a `RequestHandler` will be turned into a 500 response. To provide your own error responses, use `server.setErrorHandler`. For instance, to return a custom response for `FileNotFoundException`:
 
 ```java
-server.setErrorHandler(FileNotFoundException.class, (ex, request, response) -> {
-    response.setStatusCode(StatusCode.NOT_FOUND)
-            .setBody(Response.Body.fromString("Not found: " + request.path().value(), ContentType.TEXT_PLAIN));
-});
+server.setErrorHandler(FileNotFoundException.class, (ex, request, response) -> response
+        .setStatusCode(StatusCode.NOT_FOUND)
+        .setBody(Response.Body.fromString("Not found: " + request.path().value(), ContentType.TEXT_PLAIN)));
 ```
 
 Any changes made to the response before the exception occurred will be discarded. To keep these, use the following instead:
 
 ```java
-server.setErrorHandler(FileNotFoundException.class, (ex, request, response) -> {
-    response.setStatusCode(StatusCode.NOT_FOUND)
-            .setBody(Response.Body.fromString("Not found: " + request.path().value(), ContentType.TEXT_PLAIN));
-}, ErrorHandler.Config::preserveResponse);
+server.setErrorHandler(FileNotFoundException.class, (ex, request, response) -> response
+        .setStatusCode(StatusCode.NOT_FOUND)
+        .setBody(Response.Body.fromString("Not found: " + request.path().value(), ContentType.TEXT_PLAIN)),
+        ErrorHandler.Config::preserveResponse);
 ```
 
 ### Cleanup
