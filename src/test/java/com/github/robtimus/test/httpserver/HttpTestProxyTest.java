@@ -208,6 +208,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                 ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
                 assertEquals("GET", capturedProxyRequest.method());
                 assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                assertEquals("/", capturedProxyRequest.path());
                 assertIsEmpty(capturedProxyRequest.principal());
             }
         }
@@ -284,6 +285,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                         ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
                         assertEquals("GET", capturedProxyRequest.method());
                         assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertEquals("/", capturedProxyRequest.path());
                         assertIsEmpty(capturedProxyRequest.principal());
                     }
                 }
@@ -310,6 +312,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                         ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
                         assertEquals("CONNECT", capturedProxyRequest.method());
                         assertEquals(customServer.baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertEquals("/", capturedProxyRequest.path());
                         assertIsEmpty(capturedProxyRequest.principal());
                     }
                 }
@@ -458,6 +461,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                         ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
                         assertEquals("GET", capturedProxyRequest.method());
                         assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertEquals("/", capturedProxyRequest.path());
                         assertIsEmpty(capturedProxyRequest.principal());
                     }
                 }
@@ -487,6 +491,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                         ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
                         assertEquals("GET", capturedProxyRequest.method());
                         assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertEquals("/", capturedProxyRequest.path());
                         assertEquals(java.util.Optional.of("test-user"), capturedProxyRequest.principal().map(Principal::getName));
                     }
                 }
@@ -516,6 +521,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                         ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
                         assertEquals("GET", capturedProxyRequest.method());
                         assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertEquals("/", capturedProxyRequest.path());
                         assertIsEmpty(capturedProxyRequest.principal());
                     }
                 }
@@ -576,6 +582,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                             ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
                             assertEquals("CONNECT", capturedProxyRequest.method());
                             assertEquals(httpsServer.baseUri().resolve("/"), capturedProxyRequest.uri());
+                            assertEquals("/", capturedProxyRequest.path());
                             assertIsEmpty(capturedProxyRequest.principal());
                         }
                     }
@@ -613,6 +620,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                             ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
                             assertEquals("CONNECT", capturedProxyRequest.method());
                             assertEquals(httpsServer.baseUri().resolve("/"), capturedProxyRequest.uri());
+                            assertEquals("/", capturedProxyRequest.path());
                             assertEquals(java.util.Optional.of("test-user"), capturedProxyRequest.principal().map(Principal::getName));
                         }
                     }
@@ -645,6 +653,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                             ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
                             assertEquals("CONNECT", capturedProxyRequest.method());
                             assertEquals(httpsServer.baseUri().resolve("/"), capturedProxyRequest.uri());
+                            assertEquals("/", capturedProxyRequest.path());
                             assertIsEmpty(capturedProxyRequest.principal());
                         }
                     }
@@ -692,6 +701,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                         ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
                         assertEquals("GET", capturedProxyRequest.method());
                         assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertEquals("/", capturedProxyRequest.path());
                         assertIsEmpty(capturedProxyRequest.principal());
                     }
                 }
@@ -720,6 +730,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                         ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
                         assertEquals("GET", capturedProxyRequest.method());
                         assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertEquals("/", capturedProxyRequest.path());
                         assertEquals(java.util.Optional.of("test-user"), capturedProxyRequest.principal().map(Principal::getName));
                     }
                 }
@@ -744,6 +755,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                         ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
                         assertEquals("GET", capturedProxyRequest.method());
                         assertEquals(baseUri().resolve("/"), capturedProxyRequest.uri());
+                        assertEquals("/", capturedProxyRequest.path());
                         assertIsEmpty(capturedProxyRequest.principal());
                     }
                 }
@@ -810,6 +822,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                             ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
                             assertEquals("CONNECT", capturedProxyRequest.method());
                             assertEquals(httpsServer.baseUri().resolve("/"), capturedProxyRequest.uri());
+                            assertEquals("/", capturedProxyRequest.path());
                             assertIsEmpty(capturedProxyRequest.principal());
                         }
                     }
@@ -847,6 +860,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                             ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
                             assertEquals("CONNECT", capturedProxyRequest.method());
                             assertEquals(httpsServer.baseUri().resolve("/"), capturedProxyRequest.uri());
+                            assertEquals("/", capturedProxyRequest.path());
                             assertEquals(java.util.Optional.of("test-user"), capturedProxyRequest.principal().map(Principal::getName));
                         }
                     }
@@ -879,6 +893,7 @@ class HttpTestProxyTest extends HttpTestServerTestBase {
                             ProxyRequest capturedProxyRequest = capturedProxyRequests.get(0);
                             assertEquals("CONNECT", capturedProxyRequest.method());
                             assertEquals(httpsServer.baseUri().resolve("/"), capturedProxyRequest.uri());
+                            assertEquals("/", capturedProxyRequest.path());
                             assertIsEmpty(capturedProxyRequest.principal());
                         }
                     }

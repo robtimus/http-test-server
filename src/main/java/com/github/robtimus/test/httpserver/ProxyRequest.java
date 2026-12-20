@@ -33,11 +33,22 @@ import com.github.robtimus.test.httpserver.auth.HttpAuthenticator;
  */
 public final class ProxyRequest extends AbstractRequest {
 
+    private final String path;
     private final Optional<Principal> principal;
 
     ProxyRequest(org.eclipse.jetty.server.Request jettyRequest, Principal principal) {
         super(jettyRequest);
+        this.path = jettyRequest.getHttpURI().getPath();
         this.principal = Optional.ofNullable(principal);
+    }
+
+    /**
+     * Returns the request's path.
+     *
+     * @return The request's path.
+     */
+    public String path() {
+        return path;
     }
 
     /**
