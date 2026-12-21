@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -37,6 +38,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.URI;
+import java.net.URLDecoder;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -185,12 +187,46 @@ class RequestTest extends HttpTestServerTestBase {
                     URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort() + path + "?param1=value1&param2=value2"));
 
             testRequest(httpRequest, request -> {
-                Request.Path pathMatchResult = request.path();
-                assertEquals(1, pathMatchResult.matchedGroupCount());
-                assertEquals(path, pathMatchResult.toString());
-                assertEquals(path, pathMatchResult.matchedGroup(0));
-                assertEquals(path, pathMatchResult.matchedGroup(1));
-                assertEquals(path, pathMatchResult.matchedGroup("path"));
+                Request.Path requestPath = request.path();
+                assertEquals(1, requestPath.matchedGroupCount());
+                assertEquals(path, requestPath.toString());
+                assertEquals(path, requestPath.matchedGroup(0));
+                assertEquals(path, requestPath.matchedGroup(1));
+                assertEquals(path, requestPath.matchedGroup("path"));
+            });
+        }
+
+        @Test
+        void testURLEncodedPath() throws IOException {
+            // Jetty does not allow encoded / or % in paths, let's work with that
+            String unencodedValue = "value with spaces, 😀 and &?";
+            String encodedValue = "value+with+spaces,%20%F0%9F%98%80%20and+%26%3F";
+            assertEquals(unencodedValue, URLDecoder.decode(encodedValue, UTF_8));
+            URI uri = baseUri();
+            ClassicHttpRequest httpRequest = new HttpGet(
+                    URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort() + "/path/" + encodedValue));
+
+            FailureCaptor captor = FailureCaptor.create();
+
+            addEndpoint("/path/(?<value>[^/]*)(?:/trailing/(?<trailing>[^/]+))?", captor.captureFailure((request, response) -> {
+                Request.Path requestPath = request.path();
+
+                assertEquals("/path/" + encodedValue, requestPath.toString());
+
+                assertEquals(unencodedValue, requestPath.matchedGroup(1));
+                assertEquals(unencodedValue, requestPath.matchedGroup("value"));
+                assertEquals(unencodedValue, requestPath.matchedGroup("value", Request.Path.MatchFormat.URL_DECODED));
+                assertEquals(encodedValue, requestPath.matchedGroup("value", Request.Path.MatchFormat.RAW));
+
+                assertNull(requestPath.matchedGroup(2));
+                assertNull(requestPath.matchedGroup("trailing"));
+
+                response.setStatusCode(204);
+            }));
+
+            sendRequest(httpRequest, httpResponse -> {
+                captor.throwFailure();
+                assertEquals(204, httpResponse.getCode());
             });
         }
 
