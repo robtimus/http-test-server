@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -51,6 +52,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.hc.client5.http.auth.BasicUserPrincipal;
@@ -73,11 +77,13 @@ import org.apache.hc.core5.http.io.entity.BufferedHttpEntity;
 import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.apache.hc.core5.http.message.BasicNameValuePair;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.github.robtimus.io.function.IOConsumer;
@@ -146,7 +152,7 @@ class RequestTest extends HttpTestServerTestBase {
             ClassicHttpRequest httpRequest = new HttpGet(URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort()));
 
             testRequest(httpRequest, request -> {
-                RequestPath requestPath = request.path();
+                Request.Path requestPath = request.path();
                 assertEquals(1, requestPath.matchedGroupCount());
                 assertEquals("/", requestPath.toString());
                 assertEquals("/", requestPath.matchedGroup(0));
@@ -162,7 +168,7 @@ class RequestTest extends HttpTestServerTestBase {
             ClassicHttpRequest httpRequest = new HttpGet(URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort() + path));
 
             testRequest(httpRequest, request -> {
-                RequestPath requestPath = request.path();
+                Request.Path requestPath = request.path();
                 assertEquals(1, requestPath.matchedGroupCount());
                 assertEquals(path, requestPath.toString());
                 assertEquals(path, requestPath.matchedGroup(0));
@@ -179,13 +185,166 @@ class RequestTest extends HttpTestServerTestBase {
                     URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort() + path + "?param1=value1&param2=value2"));
 
             testRequest(httpRequest, request -> {
-                RequestPath pathMatchResult = request.path();
+                Request.Path pathMatchResult = request.path();
                 assertEquals(1, pathMatchResult.matchedGroupCount());
                 assertEquals(path, pathMatchResult.toString());
                 assertEquals(path, pathMatchResult.matchedGroup(0));
                 assertEquals(path, pathMatchResult.matchedGroup(1));
                 assertEquals(path, pathMatchResult.matchedGroup("path"));
             });
+        }
+
+        @Nested
+        class ComplexPathTest {
+
+            private static Pattern pattern;
+            private static Request.Path requestPath;
+
+            @BeforeAll
+            static void init() {
+                pattern = Pattern.compile("([A-Za-z]+)-(?<name>[A-Za-z]+)-(\\d+)-(?<number>\\d+)");
+                Matcher matcher = pattern.matcher("ABCD-efgh-123-456");
+                assertTrue(matcher.matches());
+                requestPath = new Request.Path(matcher);
+            }
+
+            @Test
+            void testMatchedPattern() {
+                assertSame(pattern, requestPath.matchedPattern());
+            }
+
+            @Nested
+            class MatchedStartTest {
+
+                @ParameterizedTest
+                @CsvSource({
+                        "0, 0",
+                        "1, 0",
+                        "2, 5",
+                        "3, 10",
+                        "4, 14"
+                })
+                void testValidGroup(int group, int expected) {
+                    assertEquals(expected, requestPath.matchedStart(group));
+                }
+
+                @ParameterizedTest
+                @ValueSource(ints = { -1, 5 })
+                void testInvalidGroup(int group) {
+                    assertThrows(IndexOutOfBoundsException.class, () -> requestPath.matchedStart(group));
+                }
+
+                @ParameterizedTest
+                @CsvSource({
+                        "name, 5",
+                        "number, 14"
+                })
+                void testValidName(String name, int expected) {
+                    assertEquals(expected, requestPath.matchedStart(name));
+                }
+
+                @ParameterizedTest
+                @ValueSource(strings = { "first", "last" })
+                void testInvalidName(String name) {
+                    assertThrows(IllegalArgumentException.class, () -> requestPath.matchedStart(name));
+                }
+            }
+
+            @Nested
+            class MatchedEndTest {
+
+                @ParameterizedTest
+                @CsvSource({
+                        "0, 17",
+                        "1, 4",
+                        "2, 9",
+                        "3, 13",
+                        "4, 17"
+                })
+                void testValidGroup(int group, int expected) {
+                    assertEquals(expected, requestPath.matchedEnd(group));
+                }
+
+                @ParameterizedTest
+                @ValueSource(ints = { -1, 5 })
+                void testInvalidGroup(int group) {
+                    assertThrows(IndexOutOfBoundsException.class, () -> requestPath.matchedEnd(group));
+                }
+
+                @ParameterizedTest
+                @CsvSource({
+                        "name, 9",
+                        "number, 17"
+                })
+                void testValidName(String name, int expected) {
+                    assertEquals(expected, requestPath.matchedEnd(name));
+                }
+
+                @ParameterizedTest
+                @ValueSource(strings = { "first", "last" })
+                void testInvalidName(String name) {
+                    assertThrows(IllegalArgumentException.class, () -> requestPath.matchedEnd(name));
+                }
+            }
+
+            @Nested
+            class MatchedGroupTest {
+
+                @ParameterizedTest
+                @CsvSource({
+                        "0, ABCD-efgh-123-456",
+                        "1, ABCD",
+                        "2, efgh",
+                        "3, 123",
+                        "4, 456"
+                })
+                void testValidGroup(int group, String expected) {
+                    assertEquals(expected, requestPath.matchedGroup(group));
+                }
+
+                @ParameterizedTest
+                @ValueSource(ints = { -1, 5 })
+                void testInvalidGroup(int group) {
+                    assertThrows(IndexOutOfBoundsException.class, () -> requestPath.matchedGroup(group));
+                }
+
+                @ParameterizedTest
+                @CsvSource({
+                        "name, efgh",
+                        "number, 456"
+                })
+                void testValidName(String name, String expected) {
+                    assertEquals(expected, requestPath.matchedGroup(name));
+                }
+
+                @ParameterizedTest
+                @ValueSource(strings = { "first", "last" })
+                void testInvalidName(String name) {
+                    assertThrows(IllegalArgumentException.class, () -> requestPath.matchedGroup(name));
+                }
+            }
+
+            @Test
+            void testGroupCount() {
+                assertEquals(4, requestPath.matchedGroupCount());
+            }
+
+            @Test
+            void testAsMatchResult() {
+                MatchResult matchResult = requestPath.asMatchResult();
+
+                assertEquals(requestPath.matchedGroupCount(), matchResult.groupCount());
+                for (int i = 0; i < requestPath.matchedGroupCount(); i++) {
+                    assertEquals(requestPath.matchedStart(i), matchResult.start(i));
+                    assertEquals(requestPath.matchedEnd(i), matchResult.end(i));
+                    assertEquals(requestPath.matchedGroup(i), matchResult.group(i));
+                }
+            }
+
+            @Test
+            void testToString() {
+                assertEquals(requestPath.toString(), requestPath.matchedGroup(0));
+            }
         }
     }
 

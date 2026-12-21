@@ -320,14 +320,14 @@ public final class HttpTestServer extends HttpServer {
             String path = jettyRequest.getHttpURI().getPath();
 
             RequestHandler requestHandler = null;
-            RequestPath requestPath = null;
+            Request.Path requestPath = null;
             synchronized (endpoints) {
                 for (EndpointRegistration endpoint : endpoints) {
                     Pattern pathPattern = endpoint.pathPattern();
                     Matcher matcher = pathPattern.matcher(path);
                     if (matcher.matches()) {
                         requestHandler = endpoint.requestHandler();
-                        requestPath = new RequestPath(matcher);
+                        requestPath = new Request.Path(matcher);
                         break;
                     }
                 }
