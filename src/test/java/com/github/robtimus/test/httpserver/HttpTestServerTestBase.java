@@ -52,6 +52,7 @@ import java.util.TreeSet;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -104,6 +105,10 @@ public abstract class HttpTestServerTestBase {
 
     protected static void addEndpoint(String pathRegex, RequestHandler requestHandler) {
         server.addEndpoint(pathRegex, requestHandler);
+    }
+
+    protected static void addEndpoint(Pattern pattern, RequestHandler requestHandler) {
+        server.addEndpoint(pattern, requestHandler);
     }
 
     protected static void addEndpoint(String pathRegex, RequestHandler requestHandler, Consumer<Endpoint.Config> configConfigurer) {

@@ -219,6 +219,9 @@ public final class Request extends AbstractRequest {
      * A representation of the path of an HTTP request.
      * This includes the result of matching the request's path with an endpoint's {@link Endpoint#pathPattern() path pattern}.
      * This allows retrieving values for any capturing groups defined in the path pattern without having to parse the path.
+     * In addition, values for named-capturing groups are available in URL-decoded form using {@link #parameter(String)}, as these can be considered
+     * as a form of path parameters.
+     * <p>
      * The raw matched path is available through {@link #toString()}.
      *
      * @author Rob Spoor
@@ -231,17 +234,6 @@ public final class Request extends AbstractRequest {
             this.matcher = matcher;
         }
 
-        /*
-         * This class is based on both Matcher and MatchResult.
-         * Ideally, the matched* methods could have been replaced by MatchResult completely, but methods for working with named-capturing groups
-         * haven't been added until Java 20. By creating a new class backed by a Matcher, these methods can still be exposed and used with earlier
-         * Java versions without exposing a modifiable Matcher. Unfortunately, namedGroups() cannot be exposed, as that's not even available in
-         * Matcher until Java 20.
-         *
-         * Although Matcher is technically modifiable, using it is safe since Matchers are used only once and will not be modified afterwards.
-         * This class also has no start(), end() or group() methods since the entire path is matched.
-         */
-
         /**
          * Returns the {@link Pattern} used for matching the path.
          *
@@ -252,124 +244,27 @@ public final class Request extends AbstractRequest {
         }
 
         /**
-         * Returns the start index of the subsequence captured by the given group when matching the path.
+         * Returns the {@link MatchResult} for matching the path. This provides access to raw, non-decoded captured subsequences and their start and
+         * end indexes in the full path.
          *
-         * @param group The index of a capturing group in the {@link Pattern} used for matching the path.
-         * @return The index of the first character captured by the group, or -1 if the group did not match anything.
-         * @throws IndexOutOfBoundsException If there is no capturing group in the pattern with the given index.
-         * @see Matcher#start(int)
+         * @return The {@link MatchResult} for matching the path.
          */
-        public int matchedStart(int group) {
-            return matcher.start(group);
-        }
-
-        /**
-         * Returns the start index of the subsequence captured by the given named-capturing group when matching the path.
-         *
-         * @param name The name of a named-capturing group in the {@link Pattern} used for matching the path.
-         * @return The index of the first character captured by the group, or -1 if the group did not match anything.
-         * @throws IllegalArgumentException If there is no capturing group in the pattern with the given name.
-         * @see Matcher#start(String)
-         */
-        public int matchedStart(String name) {
-            return matcher.start(name);
-        }
-
-        /**
-         * Returns the offset after the last character of the subsequence captured by the given group when matching the path.
-         *
-         * @param group The index of a capturing group in the {@link Pattern} used for matching the path.
-         * @return The offset after the last character captured by the group, or -1 if the group did not match anything.
-         * @throws IndexOutOfBoundsException If there is no capturing group in the pattern with the given index.
-         * @see Matcher#end(int)
-         */
-        public int matchedEnd(int group) {
-            return matcher.end(group);
-        }
-
-        /**
-         * Returns the offset after the last character of the subsequence captured by the given named-capturing group when matching the path.
-         *
-         * @param name The name of a named-capturing group in the {@link Pattern} used for matching the path.
-         * @return The offset after the last character captured by the group, or -1 if the group did not match anything.
-         * @throws IllegalArgumentException If there is no capturing group in the pattern with the given name.
-         * @see Matcher#end(String)
-         */
-        public int matchedEnd(String name) {
-            return matcher.end(name);
-        }
-
-        /**
-         * Returns the input subsequence captured by the given group when matching the path.
-         * This method will URL-decode any captured subsequence.
-         *
-         * @param group The index of a capturing group in the {@link Pattern} used for matching the path.
-         * @return The (possibly empty) subsequence captured by the group, or {@code null} if the group failed to match part of the input.
-         * @throws IndexOutOfBoundsException If there is no capturing group in the pattern with the given index.
-         * @see Matcher#group(int)
-         */
-        public String matchedGroup(int group) {
-            return matchedGroup(group, MatchFormat.URL_DECODED);
-        }
-
-        /**
-         * Returns the input subsequence captured by the given group when matching the path.
-         *
-         * @param group The index of a capturing group in the {@link Pattern} used for matching the path.
-         * @param format The format to use for the captured subsequence: raw or URL-decoded.
-         * @return The (possibly empty) subsequence captured by the group, or {@code null} if the group failed to match part of the input.
-         * @throws IndexOutOfBoundsException If there is no capturing group in the pattern with the given index.
-         * @throws NullPointerException If the given format is {@code null}.
-         * @see Matcher#group(int)
-         */
-        public String matchedGroup(int group, MatchFormat format) {
-            return transform(matcher.group(group), format);
-        }
-
-        /**
-         * Returns the input subsequence captured by the given named-capturing group when matching the path.
-         * This method will URL-decode any captured subsequence.
-         *
-         * @param name The name of a named-capturing group in the {@link Pattern} used for matching the path.
-         * @return The (possibly empty) subsequence captured by the group, or {@code null} if the group failed to match part of the input.
-         * @throws IllegalArgumentException If there is no capturing group in the pattern with the given name.
-         * @see Matcher#group(String)
-         */
-        public String matchedGroup(String name) {
-            return matchedGroup(name, MatchFormat.URL_DECODED);
-        }
-
-        /**
-         * Returns the input subsequence captured by the given named-capturing group when matching the path.
-         *
-         * @param name The name of a named-capturing group in the {@link Pattern} used for matching the path.
-         * @param format The format to use for the captured subsequence: raw or URL-decoded.
-         * @return The (possibly empty) subsequence captured by the group, or {@code null} if the group failed to match part of the input.
-         * @throws IllegalArgumentException If there is no capturing group in the pattern with the given name.
-         * @throws NullPointerException If the given format is {@code null}.
-         * @see Matcher#group(String)
-         */
-        public String matchedGroup(String name, MatchFormat format) {
-            return transform(matcher.group(name), format);
-        }
-
-        /**
-         * Returns the number of capturing groups in the {@link Pattern} used for matching the path.
-         *
-         * @return The number of capturing groups in the {@link Pattern} used for matching the path.
-         */
-        public int matchedGroupCount() {
-            return matcher.groupCount();
-        }
-
-        /**
-         * Returns this match result as a {@link MatchResult} instance. This can be used in APIs that accept {@link MatchResult}.
-         *
-         * @apiNote Any captured subsequence will be returned in raw, non-decoded format.
-         * @return This match result as a {@link MatchResult} instance.
-         */
-        public MatchResult asMatchResult() {
+        public MatchResult matchResult() {
             return matcher.toMatchResult();
+        }
+
+        /**
+         * Returns the URL-decoded value captured by a named-capturing group when matching the path.
+         *
+         * @param name The name of a named-capturing group in the {@link Pattern} used for matching the path.
+         * @return The (possibly empty) URL-decoded value captured by the group, or {@code null} if the group failed to match part of the input.
+         *         This should only be possible for optional named-capturing groups.
+         * @throws IllegalArgumentException If there is no capturing group in the pattern with the given name.
+         * @see Matcher#group(String)
+         */
+        public String parameter(String name) {
+            String value = matcher.group(name);
+            return value == null ? null : URLDecoder.decode(value, UTF_8);
         }
 
         /**
@@ -380,29 +275,6 @@ public final class Request extends AbstractRequest {
         @Override
         public String toString() {
             return matcher.group();
-        }
-
-        private String transform(String rawValue, MatchFormat format) {
-            if (rawValue == null) {
-                return rawValue;
-            }
-            return switch (format) {
-                case RAW -> rawValue;
-                case URL_DECODED -> URLDecoder.decode(rawValue, UTF_8);
-            };
-        }
-
-        /**
-         * The possible way to format captured subsequences when calling {@link Path#matchedGroup(int, MatchFormat)} or
-         * {@link Path#matchedGroup(String, MatchFormat)}.
-         *
-         * @author Rob Spoor
-         */
-        public enum MatchFormat {
-            /** Indicates captured subsequences should be returned in their raw, non-decoded form. */
-            RAW,
-            /** Indicates captured subsequences should be URL-decoded. */
-            URL_DECODED,
         }
     }
 
