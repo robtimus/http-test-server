@@ -186,22 +186,29 @@ public record Endpoint(Pattern pathPattern, RequestHandler requestHandler) {
         }
 
         private static void appendLiteral(StringBuilder regex, String parameterizedPath, int start, int end) {
-            // The following is based on Pattern.quote but will use the existing StringBuilder
+            // The following is based on Pattern.quote but will use the existing StringBuilder.
+            // It will also omit unnecessary quoted empty strings (\Q\E).
             int indexOfQuoteEnd = parameterizedPath.indexOf("\\E", start);
             if (indexOfQuoteEnd == -1 || indexOfQuoteEnd >= end) {
-                regex.append("\\Q").append(parameterizedPath, start, end).append("\\E");
+                appendSafeLiteral(regex, parameterizedPath, start, end);
                 return;
             }
 
-            regex.append("\\Q");
             int index = start;
             do {
-                regex.append(parameterizedPath, index, indexOfQuoteEnd).append("\\E\\\\E\\Q");
+                appendSafeLiteral(regex, parameterizedPath, index, indexOfQuoteEnd).append("\\\\E");
                 index = indexOfQuoteEnd + 2;
                 indexOfQuoteEnd = parameterizedPath.indexOf("\\E", index);
             } while (indexOfQuoteEnd != -1 && indexOfQuoteEnd < end);
 
-            regex.append(parameterizedPath, index, end).append("\\E");
+            appendSafeLiteral(regex, parameterizedPath, index, end);
+        }
+
+        private static StringBuilder appendSafeLiteral(StringBuilder regex, String parameterizedPath, int start, int end) {
+            if (start < end) {
+                regex.append("\\Q").append(parameterizedPath, start, end).append("\\E");
+            }
+            return regex;
         }
     }
 }

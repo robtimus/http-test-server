@@ -17,7 +17,6 @@
 
 package com.github.robtimus.test.httpserver;
 
-import static java.util.regex.Pattern.quote;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -46,7 +45,8 @@ class EndpointTest {
 
                 Pattern pattern = Endpoint.PathPattern.ofParameterizedPath(input);
 
-                assertEquals(quote(input), pattern.pattern());
+                assertEquals("\\Q/foo\\E", pattern.pattern());
+                assertEquals(Pattern.quote(input), pattern.pattern());
             }
 
             @Test
@@ -55,7 +55,14 @@ class EndpointTest {
 
                 Pattern pattern = Endpoint.PathPattern.ofParameterizedPath(input);
 
-                assertEquals(quote("/foo/") + "(?<param>[^/]+)" + quote("/bar"), pattern.pattern());
+                assertEquals("\\Q/foo/\\E"
+                        + "(?<param>[^/]+)"
+                        + "\\Q/bar\\E",
+                        pattern.pattern());
+                assertEquals(Pattern.quote("/foo/")
+                        + "(?<param>[^/]+)"
+                        + Pattern.quote("/bar"),
+                        pattern.pattern());
 
                 Matcher matcher = pattern.matcher("/foo/value/bar");
                 assertTrue(matcher.matches());
@@ -68,7 +75,17 @@ class EndpointTest {
 
                 Pattern pattern = Endpoint.PathPattern.ofParameterizedPath(input, Map.of("param1", "\\d+"));
 
-                assertEquals(quote("/foo/") + "(?<param1>\\d+)" + quote("/bar/") + "(?<param2>[^/]+)" + quote("/baz"),
+                assertEquals("\\Q/foo/\\E"
+                        + "(?<param1>\\d+)"
+                        + "\\Q/bar/\\E"
+                        + "(?<param2>[^/]+)"
+                        + "\\Q/baz\\E",
+                        pattern.pattern());
+                assertEquals(Pattern.quote("/foo/")
+                        + "(?<param1>\\d+)"
+                        + Pattern.quote("/bar/")
+                        + "(?<param2>[^/]+)"
+                        + Pattern.quote("/baz"),
                         pattern.pattern());
 
                 Matcher matcher = pattern.matcher("/foo/123/bar/value/baz");
@@ -83,7 +100,14 @@ class EndpointTest {
 
                 Pattern pattern = Endpoint.PathPattern.ofParameterizedPath(input);
 
-                assertEquals(quote("/foo\\Q/") + "(?<param>[^/]+)" + quote("/bar\\Q"), pattern.pattern());
+                assertEquals("\\Q/foo\\Q/\\E"
+                        + "(?<param>[^/]+)"
+                        + "\\Q/bar\\Q\\E",
+                        pattern.pattern());
+                assertEquals(Pattern.quote("/foo\\Q/")
+                        + "(?<param>[^/]+)"
+                        + Pattern.quote("/bar\\Q"),
+                        pattern.pattern());
 
                 Matcher matcher = pattern.matcher("/foo\\Q/value/bar\\Q");
                 assertTrue(matcher.matches());
@@ -99,7 +123,18 @@ class EndpointTest {
 
                     Pattern pattern = Endpoint.PathPattern.ofParameterizedPath(input);
 
-                    assertEquals(quote("/foo\\E/") + "(?<param1>[^/]+)" + quote("/bar\\E/") + "(?<param2>[^/]+)" + quote("/baz\\E"),
+                    assertEquals("\\Q/foo\\E\\\\E\\Q/\\E"
+                            + "(?<param1>[^/]+)"
+                            + "\\Q/bar\\E\\\\E\\Q/\\E"
+                            + "(?<param2>[^/]+)"
+                            + "\\Q/baz\\E\\\\E",
+                            pattern.pattern());
+                    assertEquals(Pattern.quote("/foo\\E/")
+                            + "(?<param1>[^/]+)"
+                            + Pattern.quote("/bar\\E/")
+                            + "(?<param2>[^/]+)"
+                            // Pattern.quote returns a string that ends with \\E\Q\E, but the created pattern omits the trailing \Q\E
+                            + Pattern.quote("/baz\\E").replace("\\\\E\\Q\\E", "\\\\E"),
                             pattern.pattern());
 
                     Matcher matcher = pattern.matcher("/foo\\E/value1/bar\\E/value2/baz\\E");
@@ -114,7 +149,18 @@ class EndpointTest {
 
                     Pattern pattern = Endpoint.PathPattern.ofParameterizedPath(input);
 
-                    assertEquals(quote("/\\Efoo\\E/") + "(?<param1>[^/]+)" + quote("/\\Ebar\\E/") + "(?<param2>[^/]+)" + quote("/\\Ebaz\\E"),
+                    assertEquals("\\Q/\\E\\\\E\\Qfoo\\E\\\\E\\Q/\\E"
+                            + "(?<param1>[^/]+)"
+                            + "\\Q/\\E\\\\E\\Qbar\\E\\\\E\\Q/\\E"
+                            + "(?<param2>[^/]+)"
+                            + "\\Q/\\E\\\\E\\Qbaz\\E\\\\E",
+                            pattern.pattern());
+                    assertEquals(Pattern.quote("/\\Efoo\\E/")
+                            + "(?<param1>[^/]+)"
+                            + Pattern.quote("/\\Ebar\\E/")
+                            + "(?<param2>[^/]+)"
+                            // Pattern.quote returns a string that ends with \\E\Q\E, but the created pattern omits the trailing \Q\E
+                            + Pattern.quote("/\\Ebaz\\E").replace("\\\\E\\Q\\E", "\\\\E"),
                             pattern.pattern());
 
                     Matcher matcher = pattern.matcher("/\\Efoo\\E/value1/\\Ebar\\E/value2/\\Ebaz\\E");
@@ -129,7 +175,18 @@ class EndpointTest {
 
                     Pattern pattern = Endpoint.PathPattern.ofParameterizedPath(input);
 
-                    assertEquals(quote("/foo\\E/") + "(?<param1>[^/]+)" + quote("/bar/") + "(?<param2>[^/]+)" + quote("/baz"), pattern.pattern());
+                    assertEquals("\\Q/foo\\E\\\\E\\Q/\\E"
+                            + "(?<param1>[^/]+)"
+                            + "\\Q/bar/\\E"
+                            + "(?<param2>[^/]+)"
+                            + "\\Q/baz\\E",
+                            pattern.pattern());
+                    assertEquals(Pattern.quote("/foo\\E/")
+                            + "(?<param1>[^/]+)"
+                            + Pattern.quote("/bar/")
+                            + "(?<param2>[^/]+)"
+                            + Pattern.quote("/baz"),
+                            pattern.pattern());
 
                     Matcher matcher = pattern.matcher("/foo\\E/value1/bar/value2/baz");
                     assertTrue(matcher.matches());
@@ -143,7 +200,18 @@ class EndpointTest {
 
                     Pattern pattern = Endpoint.PathPattern.ofParameterizedPath(input);
 
-                    assertEquals(quote("/\\Efoo\\E/") + "(?<param1>[^/]+)" + quote("/bar/") + "(?<param2>[^/]+)" + quote("/baz"), pattern.pattern());
+                    assertEquals("\\Q/\\E\\\\E\\Qfoo\\E\\\\E\\Q/\\E"
+                            + "(?<param1>[^/]+)"
+                            + "\\Q/bar/\\E"
+                            + "(?<param2>[^/]+)"
+                            + "\\Q/baz\\E",
+                            pattern.pattern());
+                    assertEquals(Pattern.quote("/\\Efoo\\E/")
+                            + "(?<param1>[^/]+)"
+                            + Pattern.quote("/bar/")
+                            + "(?<param2>[^/]+)"
+                            + Pattern.quote("/baz"),
+                            pattern.pattern());
 
                     Matcher matcher = pattern.matcher("/\\Efoo\\E/value1/bar/value2/baz");
                     assertTrue(matcher.matches());
@@ -157,7 +225,18 @@ class EndpointTest {
 
                     Pattern pattern = Endpoint.PathPattern.ofParameterizedPath(input);
 
-                    assertEquals(quote("/foo/") + "(?<param1>[^/]+)" + quote("/bar\\E/") + "(?<param2>[^/]+)" + quote("/baz"), pattern.pattern());
+                    assertEquals("\\Q/foo/\\E"
+                            + "(?<param1>[^/]+)"
+                            + "\\Q/bar\\E\\\\E\\Q/\\E"
+                            + "(?<param2>[^/]+)"
+                            + "\\Q/baz\\E",
+                            pattern.pattern());
+                    assertEquals(Pattern.quote("/foo/")
+                            + "(?<param1>[^/]+)"
+                            + Pattern.quote("/bar\\E/")
+                            + "(?<param2>[^/]+)"
+                            + Pattern.quote("/baz"),
+                            pattern.pattern());
 
                     Matcher matcher = pattern.matcher("/foo/value1/bar\\E/value2/baz");
                     assertTrue(matcher.matches());
@@ -171,7 +250,18 @@ class EndpointTest {
 
                     Pattern pattern = Endpoint.PathPattern.ofParameterizedPath(input);
 
-                    assertEquals(quote("/foo/") + "(?<param1>[^/]+)" + quote("/\\Ebar\\E/") + "(?<param2>[^/]+)" + quote("/baz"), pattern.pattern());
+                    assertEquals("\\Q/foo/\\E"
+                            + "(?<param1>[^/]+)"
+                            + "\\Q/\\E\\\\E\\Qbar\\E\\\\E\\Q/\\E"
+                            + "(?<param2>[^/]+)"
+                            + "\\Q/baz\\E",
+                            pattern.pattern());
+                    assertEquals(Pattern.quote("/foo/")
+                            + "(?<param1>[^/]+)"
+                            + Pattern.quote("/\\Ebar\\E/")
+                            + "(?<param2>[^/]+)"
+                            + Pattern.quote("/baz"),
+                            pattern.pattern());
 
                     Matcher matcher = pattern.matcher("/foo/value1/\\Ebar\\E/value2/baz");
                     assertTrue(matcher.matches());
@@ -185,7 +275,19 @@ class EndpointTest {
 
                     Pattern pattern = Endpoint.PathPattern.ofParameterizedPath(input);
 
-                    assertEquals(quote("/foo/") + "(?<param1>[^/]+)" + quote("/bar/") + "(?<param2>[^/]+)" + quote("/baz\\E"), pattern.pattern());
+                    assertEquals("\\Q/foo/\\E"
+                            + "(?<param1>[^/]+)"
+                            + "\\Q/bar/\\E"
+                            + "(?<param2>[^/]+)"
+                            + "\\Q/baz\\E\\\\E",
+                            pattern.pattern());
+                    assertEquals(Pattern.quote("/foo/")
+                            + "(?<param1>[^/]+)"
+                            + Pattern.quote("/bar/")
+                            + "(?<param2>[^/]+)"
+                            // Pattern.quote returns a string that ends with \\E\Q\E, but the created pattern omits the trailing \Q\E
+                            + Pattern.quote("/baz\\E").replace("\\\\E\\Q\\E", "\\\\E"),
+                            pattern.pattern());
 
                     Matcher matcher = pattern.matcher("/foo/value1/bar/value2/baz\\E");
                     assertTrue(matcher.matches());
@@ -199,7 +301,19 @@ class EndpointTest {
 
                     Pattern pattern = Endpoint.PathPattern.ofParameterizedPath(input);
 
-                    assertEquals(quote("/foo/") + "(?<param1>[^/]+)" + quote("/bar/") + "(?<param2>[^/]+)" + quote("/\\Ebaz\\E"), pattern.pattern());
+                    assertEquals("\\Q/foo/\\E"
+                            + "(?<param1>[^/]+)"
+                            + "\\Q/bar/\\E"
+                            + "(?<param2>[^/]+)"
+                            + "\\Q/\\E\\\\E\\Qbaz\\E\\\\E",
+                            pattern.pattern());
+                    assertEquals(Pattern.quote("/foo/")
+                            + "(?<param1>[^/]+)"
+                            + Pattern.quote("/bar/")
+                            + "(?<param2>[^/]+)"
+                            // Pattern.quote returns a string that ends with \\E\Q\E, but the created pattern omits the trailing \Q\E
+                            + Pattern.quote("/\\Ebaz\\E").replace("\\\\E\\Q\\E", "\\\\E"),
+                            pattern.pattern());
 
                     Matcher matcher = pattern.matcher("/foo/value1/bar/value2/\\Ebaz\\E");
                     assertTrue(matcher.matches());
