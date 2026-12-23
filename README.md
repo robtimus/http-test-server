@@ -43,11 +43,24 @@ try (HttpTestServer server = HttpTestServer.start()) {
 
 ## Using HTTP test servers in tests
 
-After an HTTP test server is started, you can retrieve its base URI using `server.baseUri()` to configure your HTTP client. However, by default, every request will result in a 501 (Not Implemented) response. You need to add an _endpoint_ to handle requests: a combination of a URI pattern and a [`RequestHandler`](https://robtimus.github.io/http-test-server/apidocs/com.github.robtimus.test.httpserver/com/github/robtimus/test/httpserver/RequestHandler.html). The latter gives you access to the request and response. For instance:
+After an HTTP test server is started, you can retrieve its base URI using `server.baseUri()` to configure your HTTP client. However, by default, every request will result in a 501 (Not Implemented) response. You need to add an _endpoint_ to handle requests: a combination of a path pattern and a [`RequestHandler`](https://robtimus.github.io/http-test-server/apidocs/com.github.robtimus.test.httpserver/com/github/robtimus/test/httpserver/RequestHandler.html). The latter gives you access to the request and response. For instance:
 
 ```java
 server.addEndpoint("/.*", (request, response) -> {
     // read from request and/or configure response as needed
+});
+```
+
+### Path parameters
+
+Any named-capturing group gets turned into a path parameter which is made available in the `RequestHandler` using `request.path().parameter(name)`.
+Because creating path patterns with many named-capturing groups may be tedious, `Endpoint.PathPattern.ofParameterizedPath` can be used to create a path pattern using a format that resembles paths in JAX-RS or Spring Boot. For instance:
+
+```java
+Pattern pattern = Endpoint.PathPattern.ofParameterizedPath("/path/{value}/trailing/{trailing}", Map.of("trailing", ".*"));
+addEndpoint(pattern, (request, response) -> {
+    // request.path().parameter("value") returns "value",
+    // and request.path().parameter("trailing") returns "foo/bar".
 });
 ```
 

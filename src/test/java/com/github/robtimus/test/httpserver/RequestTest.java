@@ -46,6 +46,7 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
@@ -55,7 +56,6 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.regex.MatchResult;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -79,7 +79,6 @@ import org.apache.hc.core5.http.io.entity.BufferedHttpEntity;
 import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.apache.hc.core5.http.message.BasicNameValuePair;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -210,6 +209,7 @@ class RequestTest extends HttpTestServerTestBase {
             String unencodedValue = "value with spaces, 😀 and &?";
             String encodedValue = "value+with+spaces,%20%F0%9F%98%80%20and+%26%3F";
             assertEquals(unencodedValue, URLDecoder.decode(encodedValue, UTF_8));
+
             URI uri = baseUri();
             ClassicHttpRequest httpRequest = new HttpGet(
                     URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort() + "/path/" + encodedValue));
@@ -241,24 +241,35 @@ class RequestTest extends HttpTestServerTestBase {
             });
         }
 
-        @Nested
-        class ComplexPathTest {
+        @Test
+        void testParameterizedPath() throws IOException {
+            URI uri = baseUri();
+            ClassicHttpRequest httpRequest = new HttpGet(
+                    URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + uri.getPort() + "/path/value/trailing/foo/bar"));
 
-            private static Pattern pattern;
-            private static Request.Path requestPath;
+            FailureCaptor captor = FailureCaptor.create();
 
-            @BeforeAll
-            static void init() {
-                pattern = Pattern.compile("([A-Za-z]+)-(?<name>[A-Za-z]+)-(\\d+)-(?<number>\\d+)");
-                Matcher matcher = pattern.matcher("ABCD-efgh-123-456");
-                assertTrue(matcher.matches());
-                requestPath = new Request.Path(matcher);
-            }
+            Pattern pattern = Endpoint.PathPattern.ofParameterizedPath("/path/{value}/trailing/{trailing}", Map.of("trailing", ".*"));
+            addEndpoint(pattern, captor.captureFailure((request, response) -> {
+                Request.Path requestPath = request.path();
+                MatchResult matchResult = requestPath.matchResult();
 
-            @Test
-            void testMatchedPattern() {
-                assertSame(pattern, requestPath.matchedPattern());
-            }
+                assertEquals(pattern, requestPath.matchedPattern());
+                assertEquals(2, matchResult.groupCount());
+                assertEquals("/path/value/trailing/foo/bar", requestPath.toString());
+                assertEquals("/path/value/trailing/foo/bar", matchResult.group(0));
+                assertEquals("value", matchResult.group(1));
+                assertEquals("value", requestPath.parameter("value"));
+                assertEquals("foo/bar", matchResult.group(2));
+                assertEquals("foo/bar", requestPath.parameter("trailing"));
+
+                response.setStatusCode(204);
+            }));
+
+            sendRequest(httpRequest, httpResponse -> {
+                captor.throwFailure();
+                assertEquals(204, httpResponse.getCode());
+            });
         }
     }
 

@@ -17,9 +17,11 @@
 
 package com.github.robtimus.test.httpserver;
 
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /**
  * An endpoint for an {@link HttpTestServer}.
@@ -28,6 +30,7 @@ import java.util.regex.Pattern;
  * @param pathPattern The {@linkplain #pathPattern() path pattern} for the new endpoint.
  * @param requestHandler The {@linkplain #requestHandler() request handler} for the new endpoint.
  */
+@SuppressWarnings("nls")
 public record Endpoint(Pattern pathPattern, RequestHandler requestHandler) {
 
     /**
@@ -104,6 +107,101 @@ public record Endpoint(Pattern pathPattern, RequestHandler requestHandler) {
          */
         public Config maxPriority() {
             return priority(MAX_PRIORITY);
+        }
+    }
+
+    /**
+     * A utility class for creating {@linkplain Endpoint#pathPattern() path patterns}.
+     *
+     * @author Rob Spoor
+     */
+    public static final class PathPattern {
+
+        private static final String DEFAULT_PARAMETER_REGEX = "[^/]+";
+
+        private PathPattern() {
+        }
+
+        /**
+         * Creates a {@linkplain Endpoint#pathPattern() path pattern} from a parameterized path.
+         * This method is equivalent to calling {@link #ofParameterizedPath(String, Map)} with no parameter regex overrides.
+         *
+         * @param parameterizedPath The parameterized path from which to create a path pattern.
+         * @return A path pattern created from the given parameterized path.
+         * @throws NullPointerException If the given parameterized path is {@code null}.
+         * @throws IllegalArgumentException If the given parameterized path does not have the correct format.
+         * @throws PatternSyntaxException If any parameter name is not valid for use as capturing group names.
+         */
+        public static Pattern ofParameterizedPath(String parameterizedPath) {
+            return ofParameterizedPath(parameterizedPath, Map.of());
+        }
+
+        /**
+         * Creates a {@linkplain Endpoint#pathPattern() path pattern} from a parameterized path. This path should be a literal path with parameters
+         * marked by occurrences of <code>{<em>name</em>}</code>. Each of these parameters will be turned into a named-capturing group in the
+         * resulting path pattern, and their values can be read using {@link Request.Path#parameter(String)}.
+         * <p>
+         * By default, each parameter will be restricted using regex <code>[^/]+</code>. This can be overridden by providing a map entry for each
+         * parameter that needs an overridden restricting regex.
+         *
+         * @param parameterizedPath The parameterized path from which to create a path pattern.
+         * @param parameterRegexes A mapping of parameter names to a regex for these parameters.
+         * @return A path pattern created from the given parameterized path.
+         * @throws NullPointerException If the given parameterized path or map is {@code null}.
+         * @throws IllegalArgumentException If the given parameterized path does not have the correct format.
+         * @throws PatternSyntaxException If any parameter name is not valid for use as capturing group names,
+         *                                or if any parameter regex override is invalid.
+         */
+        public static Pattern ofParameterizedPath(String parameterizedPath, Map<String, String> parameterRegexes) {
+            StringBuilder regex = new StringBuilder();
+            int index = 0;
+            int indexOfCurlyOpen = parameterizedPath.indexOf('{', index);
+            while (indexOfCurlyOpen != -1) {
+                int indexOfCurlyClose = parameterizedPath.indexOf('}', indexOfCurlyOpen + 1);
+                if (indexOfCurlyClose == -1) {
+                    throw new IllegalArgumentException("Unterminated parameter found at index %d".formatted(indexOfCurlyOpen));
+                }
+                String parameterName = parameterizedPath.substring(indexOfCurlyOpen + 1, indexOfCurlyClose);
+                String parameterRegex = getParameterRegex(parameterRegexes, parameterName);
+
+                appendLiteral(regex, parameterizedPath, index, indexOfCurlyOpen);
+                regex.append("(?<").append(parameterName).append('>').append(parameterRegex).append(')'); //$NON-NLS-1$
+
+                index = indexOfCurlyClose + 1;
+                indexOfCurlyOpen = parameterizedPath.indexOf('{', index);
+            }
+            appendLiteral(regex, parameterizedPath, index, parameterizedPath.length());
+
+            return Pattern.compile(regex.toString());
+        }
+
+        private static String getParameterRegex(Map<String, String> parameterRegexes, String parameterName) {
+            String parameterRegex = parameterRegexes.get(parameterName);
+            if (parameterRegex == null) {
+                return DEFAULT_PARAMETER_REGEX;
+            }
+            // Compile the parameter regex to ensure it's valid, and will not attempt to interfere with the built regex
+            Pattern.compile(parameterRegex);
+            return parameterRegex;
+        }
+
+        private static void appendLiteral(StringBuilder regex, String parameterizedPath, int start, int end) {
+            // The following is based on Pattern.quote but will use the existing StringBuilder
+            int indexOfQuoteEnd = parameterizedPath.indexOf("\\E", start);
+            if (indexOfQuoteEnd == -1 || indexOfQuoteEnd >= end) {
+                regex.append("\\Q").append(parameterizedPath, start, end).append("\\E");
+                return;
+            }
+
+            regex.append("\\Q");
+            int index = start;
+            do {
+                regex.append(parameterizedPath, index, indexOfQuoteEnd).append("\\E\\\\E\\Q");
+                index = indexOfQuoteEnd + 2;
+                indexOfQuoteEnd = parameterizedPath.indexOf("\\E", index);
+            } while (indexOfQuoteEnd != -1 && indexOfQuoteEnd < end);
+
+            regex.append(parameterizedPath, index, end).append("\\E");
         }
     }
 }
