@@ -1,0 +1,4 @@
+module:com.github.robtimus.test.httpserver
+com.github.robtimus.test.httpserver
+com.github.robtimus.test.httpserver.auth
+com.github.robtimus.test.httpserver.httpbin
