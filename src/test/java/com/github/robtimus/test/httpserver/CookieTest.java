@@ -24,10 +24,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.OptionalLong;
+import org.eclipse.jetty.http.HttpDateTime;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -169,7 +169,7 @@ class CookieTest {
             assertTrue(cookie.httpOnly());
 
             String expected = "name=value; Path=/path; Domain=example.org; Expires=%s; Max-Age=3600; Secure; HttpOnly; SameSite=%s".formatted(
-                    DateTimeFormatter.RFC_1123_DATE_TIME.format(expires.atZone(ZoneOffset.UTC)),
+                    HttpDateTime.format(expires.atZone(ZoneOffset.UTC)),
                     sameSite.value().getAttributeValue());
 
             assertEquals(expected, cookie.toString());
